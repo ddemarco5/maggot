@@ -426,12 +426,12 @@ void *fdx8vb_Lock( FDX8VB_t *pVB, u32 nStartVtxIndex, u32 nVtxCount ) {
 	pVB->nLockBytes = nVtxBytes * nVtxCount;
 
 	if( !pVB->bDynamic ) {
-		pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, &pnLockedDestBuf, 0 );
+		pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, (void **)&pnLockedDestBuf, 0 );
 	} else {
 		#if FANG_PLATFORM_WIN
-			pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, &pnLockedDestBuf, nStartVtxIndex ? D3DLOCK_NOOVERWRITE : D3DLOCK_DISCARD );
+			pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, (void **)&pnLockedDestBuf, nStartVtxIndex ? D3DLOCK_NOOVERWRITE : D3DLOCK_DISCARD );
 		#else
-			pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, &pnLockedDestBuf, D3DLOCK_NOOVERWRITE );
+			pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, (void **)&pnLockedDestBuf, D3DLOCK_NOOVERWRITE );
 		#endif
 	}
 
@@ -499,11 +499,11 @@ FDX8VB_t *fdx8vb_Select( FDX8VB_t *pVB, BOOL bSetVShader/*=FALSE*/, BOOL bUseLig
 			{
 				_bSoftwareVBEnabled = !!pVB->bSoftwareVP;
 				#if FANG_PLATFORM_WIN
-					FDX8_pDev->SetRenderState( D3DRS_SOFTWAREVERTEXPROCESSING, _bSoftwareVBEnabled );
+					FDX8_pDev->SetSoftwareVertexProcessing( _bSoftwareVBEnabled );
 				#endif
 			}
 
-			FDX8_pDev->SetStreamSource( 0, pVB->pDXVB, pVB->nBytesPerVertex );
+			FDX8_pDev->SetStreamSource( 0, pVB->pDXVB, 0, pVB->nBytesPerVertex );
 			if (bSetVShader)
 			{
 				FDX8_SetVertexShader( pVB->hVertexShader );
@@ -514,16 +514,16 @@ FDX8VB_t *fdx8vb_Select( FDX8VB_t *pVB, BOOL bSetVShader/*=FALSE*/, BOOL bUseLig
 		else 
 		{
 			// No VB has been specified...
-			FDX8_pDev->SetStreamSource( 0, NULL, 0 );
-			FDX8_pDev->SetStreamSource( 1, NULL, 0 );
-			FDX8_pDev->SetStreamSource( 2, NULL, 0 );
+			FDX8_pDev->SetStreamSource( 0, NULL, 0, 0 );
+			FDX8_pDev->SetStreamSource( 1, NULL, 0, 0 );
+			FDX8_pDev->SetStreamSource( 2, NULL, 0, 0 );
 
 			_bStream1Set = FALSE;
 
 			if( _bSoftwareVBEnabled ) 
 			{
 				#if FANG_PLATFORM_WIN
-					FDX8_pDev->SetRenderState( D3DRS_SOFTWAREVERTEXPROCESSING, FALSE );
+					FDX8_pDev->SetSoftwareVertexProcessing( FALSE );
 				#endif
 				_bSoftwareVBEnabled = FALSE;
 			}
@@ -539,12 +539,12 @@ FDX8VB_t *fdx8vb_Select( FDX8VB_t *pVB, BOOL bSetVShader/*=FALSE*/, BOOL bUseLig
 	if ( bUseLightMapSTs && pVB->pLMUVStream )
 	{
 		FASSERT( (!pVB->nLMTCCount && !pVB->pLMUVStream) || (pVB->nLMTCCount && pVB->pLMUVStream) );
-		FDX8_pDev->SetStreamSource( 1, (IDirect3DVertexBuffer8 *)pVB->pLMUVStream, pVB->nLMTCCount * sizeof(FDX8LightMapST_t) );
+		FDX8_pDev->SetStreamSource( 1, (IDirect3DVertexBuffer8 *)pVB->pLMUVStream, 0, pVB->nLMTCCount * sizeof(FDX8LightMapST_t) );
 		_bStream1Set = TRUE;
 	}
 	else if ( _bStream1Set )
 	{
-		FDX8_pDev->SetStreamSource( 1, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 1, NULL, 0, 0 );
 		_bStream1Set = FALSE;
 	}
 
@@ -552,12 +552,12 @@ FDX8VB_t *fdx8vb_Select( FDX8VB_t *pVB, BOOL bSetVShader/*=FALSE*/, BOOL bUseLig
 
 	if ( bUseBasisVectors && pVB->pBasisStream )
 	{
-		FDX8_pDev->SetStreamSource( 2, (IDirect3DVertexBuffer8 *)pVB->pBasisStream, sizeof(FDX8BasisVectors_t) );
+		FDX8_pDev->SetStreamSource( 2, (IDirect3DVertexBuffer8 *)pVB->pBasisStream, 0, sizeof(FDX8BasisVectors_t) );
 		_bStream2Set = TRUE;
 	}
 	else if ( _bStream2Set )
 	{
-		FDX8_pDev->SetStreamSource( 2, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 2, NULL, 0, 0 );
 		_bStream2Set = FALSE;
 	}
 
@@ -601,7 +601,7 @@ static void _PreReset( void ) {
 			}
 
 			if( pVB == _pSelectedVB ) {
-				FDX8_pDev->SetStreamSource( 0, NULL, 0 );
+				FDX8_pDev->SetStreamSource( 0, NULL, 0, 0 );
 			}
 
 			FDX8_SAFE_RELEASE( pVB->pDXVB );
@@ -637,22 +637,22 @@ static void _PostReset( void ) {
 
 			// Re-lock the VB...
 			if( pVB->bLocked ) {
-				pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, (BYTE **)&pVB->pLockBuf, D3DLOCK_NOOVERWRITE );
+				pVB->pDXVB->Lock( pVB->nLockOffset, pVB->nLockBytes, (void **)&pVB->pLockBuf, D3DLOCK_NOOVERWRITE );
 			}
 		}
 	}
 
 	// Restore the currently-selected VB...
 	if( _pSelectedVB ) {
-		FDX8_pDev->SetStreamSource( 0, _pSelectedVB->pDXVB, _pSelectedVB->nBytesPerVertex );
+		FDX8_pDev->SetStreamSource( 0, _pSelectedVB->pDXVB, 0, _pSelectedVB->nBytesPerVertex );
 		FDX8_SetVertexShader( _pSelectedVB->hVertexShader );
 		fdx8sh_SetVertexType(_pSelectedVB->hVertexShader);
 	} else {
-		FDX8_pDev->SetStreamSource( 0, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 0, NULL, 0, 0 );
 	}
 
 	#if FANG_PLATFORM_WIN
-		FDX8_pDev->SetRenderState( D3DRS_SOFTWAREVERTEXPROCESSING, _bSoftwareVBEnabled );
+		FDX8_pDev->SetSoftwareVertexProcessing( _bSoftwareVBEnabled );
 	#endif
 }
 
@@ -668,7 +668,7 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 		_pSelectedVB = NULL;
 
 		#if FANG_PLATFORM_WIN
-			FDX8_pDev->SetRenderState( D3DRS_SOFTWAREVERTEXPROCESSING, FALSE );
+			FDX8_pDev->SetSoftwareVertexProcessing( FALSE );
 		#endif
 		_bSoftwareVBEnabled = FALSE;
 

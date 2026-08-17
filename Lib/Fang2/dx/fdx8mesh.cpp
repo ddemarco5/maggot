@@ -94,7 +94,7 @@ static FResLoadReg_t _ResLoadRegistration;
 
 static FMeshCullDir_e _nCurrentCullDir;
 
-static const _aD3DVertexBlendFlags[_D3D_VTX_BLEND_FLAG_COUNT] = 
+static const D3DVERTEXBLENDFLAGS _aD3DVertexBlendFlags[_D3D_VTX_BLEND_FLAG_COUNT] =
 {
 	D3DVBF_DISABLE,		// 0 segment matrices
 	D3DVBF_DISABLE,		// 1 segment matrix
@@ -303,7 +303,7 @@ void CFMeshInst::SetColorStreams( u32 nStreamCount, ColorStream_t *paStreams )
 		}
 
 		u8 *pData;
-		((IDirect3DVertexBuffer8 **)m_papColorStreams)[i]->Lock( 0, 0, &pData, 0 );
+		((IDirect3DVertexBuffer8 **)m_papColorStreams)[i]->Lock( 0, 0, (void **)&pData, 0 );
 		if ( !pData )
 		{
 			DEVPRINTF( "CFMeshInst::SetColorStreams() - Mesh %s : Unable to lock DX VB for color streams.  Color streams ignored.\n", m_pMesh->szName );
@@ -506,7 +506,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 	}
 	else if ( _bStream3Active )
 	{
-		FDX8_pDev->SetStreamSource( 3, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 3, NULL, 0, 0 );
 		fdx8sh_ToggleExternalColorStream( FALSE );
 		_bStream3Active = FALSE;
 	}
@@ -567,7 +567,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			// Activate the color stream for this cluster, if there is one
 			if ( m_papColorStreams && nColorStreamVBIndex != pCluster->nVBIndex )
 			{
-				FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[pCluster->nVBIndex], sizeof(DWORD) );
+				FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[pCluster->nVBIndex], 0, sizeof(DWORD) );
 				nColorStreamVBIndex = pCluster->nVBIndex;
 				_bStream3Active = TRUE;
 			}
@@ -576,7 +576,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			if ( nCurrentIB != pCluster->nIBIndex )
 			{
 				nCurrentIB = pCluster->nIBIndex;
-				FDX8_pDev->SetIndices( (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+				fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
 			}
 
 			D3DXMATRIX boneMtx;
@@ -660,7 +660,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			// Render the tri-list...
 			if ( pCluster->TriList.nTriCount )
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -682,7 +682,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			FDX8MeshStrip_t *pStrip;
 			for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 					D3DPT_TRIANGLESTRIP,
 					pStrip->nVtxIndexMin,
 					pStrip->nVtxIndexRange,
@@ -835,7 +835,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		if ( nCurrentIB != pCluster->nIBIndex )
 		{
 			nCurrentIB = pCluster->nIBIndex;
-			FDX8_pDev->SetIndices( (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+			fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
 		}
 
 		D3DXMATRIX boneMtx;
@@ -920,7 +920,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		// Render the tri-list...
 		if ( pCluster->TriList.nTriCount )
 		{
-			if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+			if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 				D3DPT_TRIANGLELIST,
 				pCluster->TriList.nVtxIndexMin,
 				pCluster->TriList.nVtxIndexRange,
@@ -942,7 +942,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		FDX8MeshStrip_t *pStrip;
 		for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 		{
-			if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+			if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 				D3DPT_TRIANGLESTRIP,
 				pStrip->nVtxIndexMin,
 				pStrip->nVtxIndexRange,
@@ -1071,7 +1071,7 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		if ( nCurrentIB != pCluster->nIBIndex )
 		{
 			nCurrentIB = pCluster->nIBIndex;
-			FDX8_pDev->SetIndices( (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+			fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
 		}
 
 		D3DXMATRIX boneMtx;
@@ -1155,7 +1155,7 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		// Render the tri-list...
 		if ( pCluster->TriList.nTriCount )
 		{
-			if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+			if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 				D3DPT_TRIANGLELIST,
 				pCluster->TriList.nVtxIndexMin,
 				pCluster->TriList.nVtxIndexRange,
@@ -1177,7 +1177,7 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		FDX8MeshStrip_t *pStrip;
 		for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 		{
-			if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+			if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 				D3DPT_TRIANGLESTRIP,
 				pStrip->nVtxIndexMin,
 				pStrip->nVtxIndexRange,
@@ -1263,13 +1263,13 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 	s32 nColorStreamVBIndex = -1;
 	if ( m_papColorStreams && !FMesh_bRenderShadows )
 	{
-		FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[0], sizeof(DWORD) );
+		FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[0], 0, sizeof(DWORD) );
 		fdx8sh_ToggleExternalColorStream( TRUE );
 		_bStream3Active = TRUE;
 	}
 	else if ( _bStream3Active )
 	{
-		FDX8_pDev->SetStreamSource( 3, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 3, NULL, 0, 0 );
 		fdx8sh_ToggleExternalColorStream( FALSE );
 		_bStream3Active = FALSE;
 	}
@@ -1327,7 +1327,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			// Activate the color stream for this cluster, if there is one
 			if ( m_papColorStreams && nColorStreamVBIndex != pCluster->nVBIndex )
 			{
-				FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[pCluster->nVBIndex], sizeof(DWORD) );
+				FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[pCluster->nVBIndex], 0, sizeof(DWORD) );
 				nColorStreamVBIndex = pCluster->nVBIndex;
 			}
 
@@ -1335,7 +1335,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			if ( nCurrentIB != pCluster->nIBIndex )
 			{
 				nCurrentIB = pCluster->nIBIndex;
-				FDX8_pDev->SetIndices( (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+				fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
 			}
 
 			D3DXMATRIX boneMtx;
@@ -1418,7 +1418,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			// Render the tri-list...
 			if ( pCluster->TriList.nTriCount )
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -1440,7 +1440,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			FDX8MeshStrip_t *pStrip;
 			for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 					D3DPT_TRIANGLESTRIP,
 					pStrip->nVtxIndexMin,
 					pStrip->nVtxIndexRange,
@@ -1578,13 +1578,13 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 	s32 nColorStreamVBIndex = -1;
 	if ( m_papColorStreams )
 	{
-		FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[0], sizeof(DWORD) );
+		FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[0], 0, sizeof(DWORD) );
 		fdx8sh_ToggleExternalColorStream( TRUE );
 		_bStream3Active = TRUE;
 	}
 	else if ( _bStream3Active )
 	{
-		FDX8_pDev->SetStreamSource( 3, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 3, NULL, 0, 0 );
 		fdx8sh_ToggleExternalColorStream( FALSE );
 		_bStream3Active = FALSE;
 	}
@@ -1722,7 +1722,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				// Setup the color streams
 				if ( m_papColorStreams && nColorStreamVBIndex != pCluster->nVBIndex )
 				{
-					FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[pCluster->nVBIndex], sizeof(DWORD) );
+					FDX8_pDev->SetStreamSource( 3, ((IDirect3DVertexBuffer8 **)m_papColorStreams)[pCluster->nVBIndex], 0, sizeof(DWORD) );
 					nColorStreamVBIndex = pCluster->nVBIndex;
 					_bStream3Active = TRUE;
 				}
@@ -1731,7 +1731,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				if ( nCurrentIB != pCluster->nIBIndex )
 				{
 					nCurrentIB = pCluster->nIBIndex;
-					FDX8_pDev->SetIndices( (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+					fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
 				}
 
 				D3DXMATRIX boneMtx;
@@ -1814,7 +1814,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				// Render the tri-list...
 				if ( pCluster->TriList.nTriCount )
 				{
-					if ( FAILED(FDX8_pDev->DrawIndexedPrimitive(
+					if ( FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 						D3DPT_TRIANGLELIST,
 						pCluster->TriList.nVtxIndexMin,
 						pCluster->TriList.nVtxIndexRange,
@@ -1836,7 +1836,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				FDX8MeshStrip_t *pStrip;
 				for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 				{
-					if ( FAILED(FDX8_pDev->DrawIndexedPrimitive(
+					if ( FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 						D3DPT_TRIANGLESTRIP,
 						pStrip->nVtxIndexMin,
 						pStrip->nVtxIndexRange,
@@ -1947,7 +1947,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 	s32 nColorStreamVBIndex = -1;
 	if ( _bStream3Active )
 	{
-		FDX8_pDev->SetStreamSource( 3, NULL, 0 );
+		FDX8_pDev->SetStreamSource( 3, NULL, 0, 0 );
 		fdx8sh_ToggleExternalColorStream( FALSE );
 	}
 
@@ -1997,7 +1997,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 			if ( nCurrentIB != pCluster->nIBIndex )
 			{
 				nCurrentIB = pCluster->nIBIndex;
-				FDX8_pDev->SetIndices( (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+				fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
 			}
 
 			D3DXMATRIX boneMtx;
@@ -2080,7 +2080,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 			// Render the tri-list...
 			if ( pCluster->TriList.nTriCount )
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 					D3DPT_TRIANGLELIST,
 					pCluster->TriList.nVtxIndexMin,
 					pCluster->TriList.nVtxIndexRange,
@@ -2103,7 +2103,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 			FDX8MeshStrip_t *pStrip;
 			for ( nStrip=0, pStrip = pCluster->paStripBuffer; nStrip < pCluster->nStripCount; nStrip++, pStrip++ ) 
 			{
-				if (FAILED(FDX8_pDev->DrawIndexedPrimitive(
+				if (FAILED(fdx9_DrawIndexedPrimitive( FDX8_pDev,
 					D3DPT_TRIANGLESTRIP,
 					pStrip->nVtxIndexMin,
 					pStrip->nVtxIndexRange,

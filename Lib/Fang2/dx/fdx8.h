@@ -333,7 +333,7 @@ FINLINE HRESULT FDX8_SetVertexShader( u32 nShader )
 		FDX8_uCurrentVertexShader = nShader;
 	#endif
 
-	return FDX8_pDev->SetVertexShader( nShader );
+	return fdx9_SetVertexShader( FDX8_pDev, nShader );
 }
 
 #if FDX8_CACHE_STATES
@@ -351,7 +351,7 @@ FINLINE HRESULT FDX8_SetVertexShader( u32 nShader )
 			FASSERT( nStage < FDX8_MAX_TEX_STAGES );											\
 			if( FDX8_anTextureState[nStage][FDX8_TEXTURESTATE_##szUppercaseName] != nValue ) {	\
 				FDX8_anTextureState[nStage][FDX8_TEXTURESTATE_##szUppercaseName] = nValue;		\
-				FDX8_pDev->SetTextureStageState( nStage, D3DTSS_##szUppercaseName, nValue );	\
+				fdx9_SetTextureStageState( FDX8_pDev, nStage, D3DTSS_##szUppercaseName, nValue );	\
 			}																					\
 		}
 
@@ -395,7 +395,7 @@ FINLINE HRESULT FDX8_SetVertexShader( u32 nShader )
 		inline void fdx8_SetTextureState_##szUppercaseName( u32 nStage, DWORD nValue ) {		\
 			FASSERT( nStage < FDX8_MAX_TEX_STAGES );											\
 			FDX8_anTextureState[nStage][FDX8_TEXTURESTATE_##szUppercaseName] = nValue;			\
-			FDX8_pDev->SetTextureStageState( nStage, D3DTSS_##szUppercaseName, nValue );		\
+			fdx9_SetTextureStageState( FDX8_pDev, nStage, D3DTSS_##szUppercaseName, nValue );		\
 		}
 
 	inline void fdx8_LightEnable( u32 nLightIndex, BOOL bEnable ) {

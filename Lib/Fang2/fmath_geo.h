@@ -214,13 +214,9 @@ class CFSphere
 	public:
 		f32 m_fRadius;			// Radius of sphere
 
-		union 
-		{
-			struct 
-			{
-				CFVec3 m_Pos;	// Position of sphere
-			};
-		};
+		// (was wrapped in an anonymous union/struct, which deletes the implicit
+		// assignment operator under modern C++)
+		CFVec3 m_Pos;	// Position of sphere
 
 		CFSphere();
 		CFSphere( const CFVec3& rCenter, const f32 fRadius );
@@ -369,16 +365,11 @@ FCLASS_ALIGN_PREFIX class CFProjSphere
 
 class CFRect2D {
 public:
-	union {
-		struct {
-			CFVec2 UpperLeft;
-			CFVec2 LowerRight;
-		};
-		struct {
-			CFVec2 m_UpperLeft;
-			CFVec2 m_LowerRight;
-		};
-	};
+	// (was a union of two identically-laid-out anonymous structs providing both
+	// naming styles, which deletes the implicit copy/assignment operators under
+	// modern C++; callers of the m_ aliases were renamed)
+	CFVec2 UpperLeft;
+	CFVec2 LowerRight;
 
 	CFRect2D();
 	CFRect2D( const CFVec2 &UpperLeftVec, const CFVec2 &LowerRightVec );

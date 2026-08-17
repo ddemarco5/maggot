@@ -351,7 +351,7 @@ FViewportPlanesMask_t CFPSpriteGroup::Render( BOOL bPerformFrustumTest, FViewpor
 		afPointScaleAndFogFactors[3] = fUnitFogEndZ / (fUnitFogEndZ - fUnitFogStartZ);
 	}
 
-	FDX8_pDev->SetPixelShader(0);
+	fdx9_SetPixelShader( FDX8_pDev,0);
 
 	// Store vertex shader constants...
 	FDX8_pDev->SetVertexShaderConstant( 0, &ProjViewMtx44, sizeof(ProjViewMtx44)>>4 );
@@ -1070,7 +1070,7 @@ void fpsprite_Renderer_Open( void )
 	fdx8_SetTextureState_COLORARG2( _TEXSTAGE, D3DTA_DIFFUSE  );
 	fdx8_SetTextureState_ALPHAARG2( _TEXSTAGE, D3DTA_DIFFUSE  );
 
-	FDX8_pDev->SetPixelShader( 0 );
+	fdx9_SetPixelShader( FDX8_pDev, 0 );
 	fdx8sh_SetVertexType( 0 );  // Clear the shader vertex type cache
 }
 
@@ -1143,7 +1143,7 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 			#else
 				nUsage = FDX8_bHardwareVertexShaders ? 0 : D3DUSAGE_SOFTWAREPROCESSING;
 			#endif
-			if( FAILED( FDX8_pDev->CreateVertexShader( _VertexShaderDecl, dwFdxsh_pspriteVertexShader, &_hPSpriteVSH, nUsage ) ) ) {
+			if( FAILED( fdx9_CreateVertexShader( FDX8_pDev, _VertexShaderDecl, dwFdxsh_pspriteVertexShader, &_hPSpriteVSH, nUsage ) ) ) {
 				// Unable to compile shader...
 				DEVPRINTF( "fdx8psprite.cpp::_WindowCreatedCallback(): Could not compile vertex shader.\n" );
 				_bWindowCreated = FALSE;
@@ -1184,7 +1184,7 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 
 	case FDX8VID_EVENT_WINDOW_DESTROYED:
 		if( !FPSprite_bEmulated ) {
-			FDX8_pDev->DeleteVertexShader( _hPSpriteVSH );
+			fdx9_DeleteVertexShader( FDX8_pDev, _hPSpriteVSH );
 		}
 
 		_bWindowCreated = FALSE;

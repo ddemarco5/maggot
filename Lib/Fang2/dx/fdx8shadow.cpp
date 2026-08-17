@@ -218,12 +218,12 @@ void fdx8shadow_SetupVertexShaders()
 	for (i=0; i<fdx8shadow_nNumVertexShaders; i++)
 	{
 		#if FANG_PLATFORM_XB
-			if (FAILED(FDX8_pDev->CreateVertexShader((const DWORD *)fdx8shadow_VShaderDecl, (const DWORD *)fdx8shadow_apVShaderFunc[i], (DWORD *)&fdx8shadow_anVShader_Handle[i], D3DUSAGE_PERSISTENTDIFFUSE)))
+			if (FAILED(fdx9_CreateVertexShader( FDX8_pDev,(const DWORD *)fdx8shadow_VShaderDecl, (const DWORD *)fdx8shadow_apVShaderFunc[i], (DWORD *)&fdx8shadow_anVShader_Handle[i], D3DUSAGE_PERSISTENTDIFFUSE)))
 			{
 				fang_DevPrintf( "fdx8shadow::_SetupVertexShaders() - CreateVertexShader Error Shader Index: %d.\n", i );
 			}
 		#else
-			if (FAILED(FDX8_pDev->CreateVertexShader((const DWORD *)fdx8shadow_VShaderDecl, (const DWORD *)fdx8shadow_apVShaderFunc[i], (DWORD *)&fdx8shadow_anVShader_Handle[i], 0)))
+			if (FAILED(fdx9_CreateVertexShader( FDX8_pDev,(const DWORD *)fdx8shadow_VShaderDecl, (const DWORD *)fdx8shadow_apVShaderFunc[i], (DWORD *)&fdx8shadow_anVShader_Handle[i], 0)))
 			{
 				fang_DevPrintf( "fdx8shadow::_SetupVertexShaders() - CreateVertexShader Error Shader Index: %d.\n", i );
 			}
@@ -236,7 +236,7 @@ void fdx8shadow_DeleteVertexShaders()
 	u32 i;
 	for (i=0; i<fdx8shadow_nNumVertexShaders; i++)
 	{
-		FDX8_pDev->DeleteVertexShader(fdx8shadow_anVShader_Handle[i]);
+		fdx9_DeleteVertexShader( FDX8_pDev,fdx8shadow_anVShader_Handle[i]);
 	}
 }
 
@@ -246,12 +246,12 @@ void fdx8shadow_SetupPixelShaders()
 	for (i=0; i<fdx8shadow_nNumPixelShaders; i++)
 	{
 	#if FANG_PLATFORM_WIN
-		if (FAILED(FDX8_pDev->CreatePixelShader((const DWORD *)fdx8shadow_apPShaderFunc[i], (DWORD *)&fdx8shadow_anPShader_Handle[i])))
+		if (FAILED(fdx9_CreatePixelShader( FDX8_pDev,(const DWORD *)fdx8shadow_apPShaderFunc[i], (DWORD *)&fdx8shadow_anPShader_Handle[i])))
 		{
 			fang_DevPrintf( "fdx8shadow::_SetupPixelShaders() - CreatePixelShader Error Shader Index: %d.\n", i );
 		}
 	#else
-		if (FAILED(FDX8_pDev->CreatePixelShader((const D3DPIXELSHADERDEF *)fdx8shadow_apPShaderFunc[i], (DWORD *)&fdx8shadow_anPShader_Handle[i])))
+		if (FAILED(fdx9_CreatePixelShader( FDX8_pDev,(const D3DPIXELSHADERDEF *)fdx8shadow_apPShaderFunc[i], (DWORD *)&fdx8shadow_anPShader_Handle[i])))
 		{
 			fang_DevPrintf( "fdx8shadow::_SetupPixelShaders() - CreatePixelShader Error Shader Index: %d.\n", i );
 		}
@@ -264,7 +264,7 @@ void fdx8shadow_DeletePixelShaders()
 	u32 i;
 	for (i=0; i<fdx8shadow_nNumVertexShaders; i++)
 	{
-		FDX8_pDev->DeletePixelShader(fdx8shadow_anPShader_Handle[i]);
+		fdx9_DeletePixelShader( FDX8_pDev,fdx8shadow_anPShader_Handle[i]);
 	}
 }
 
@@ -1003,10 +1003,10 @@ void fshadow_BeginShadowRender()
 
 	fsh_ResetShaderCache();
 
-	FDX8_pDev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|0);
-	FDX8_pDev->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|1);
-	FDX8_pDev->SetTextureStageState(2, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|2);
-	FDX8_pDev->SetTextureStageState(3, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|3);
+	fdx9_SetTextureStageState( FDX8_pDev,0, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|0);
+	fdx9_SetTextureStageState( FDX8_pDev,1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|1);
+	fdx9_SetTextureStageState( FDX8_pDev,2, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|2);
+	fdx9_SetTextureStageState( FDX8_pDev,3, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU|3);
 
 	FDX8_pDev->SetVertexShaderConstant(CV_LARGE, &D3DXVECTOR4(256, 256, 256, 256), 1);
 	FDX8_pDev->SetVertexShaderConstant(CV_ZERO, D3DXVECTOR4(0.0f, 0.0f, 0.0f, 0.0f), 1);
@@ -1022,9 +1022,9 @@ void fshadow_BeginShadowRender()
 			//Special mode, fake it by saying clamp.
 			ftex_SetTexAddress(i, FALSE, FALSE);
 
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_BORDERCOLOR, 0x0);
-            FDX8_pDev->SetTextureStageState(i, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_BORDERCOLOR, 0x0);
+            fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
 		#endif
 	}
 
@@ -1039,8 +1039,8 @@ void fshadow_EndShadowRender()
 		u32 i;
 		for (i=0; i<4; i++)
 		{
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
 		}
 	#endif
 }
@@ -1071,7 +1071,7 @@ BOOL fshadow_SetupShadowPass(u32 nPass, BOOL bWorldGeo)
 	if (nShaderIdx != _nCurShaderIdx)
 	{
 		FDX8_SetVertexShader(fdx8shadow_anVShader_Handle[nShaderIdx]);
-		if ( FAILED(hr = FDX8_pDev->SetPixelShader(fdx8shadow_anPShader_Handle[nShaderIdx])) )
+		if ( FAILED(hr = fdx9_SetPixelShader( FDX8_pDev,fdx8shadow_anPShader_Handle[nShaderIdx])) )
 		{
 			fang_DevPrintf( "fdx8shadow::SetPixelShader() - FAILED: %d\n", hr );
 		}

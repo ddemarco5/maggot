@@ -1635,15 +1635,14 @@ static void _Enumerate( void )
 		FASSERT( FANG_PLATFORM_XB==0 || FANG_PLATFORM_XB==1 );
 		for( bScanningFullscreen=FANG_PLATFORM_XB; bScanningFullscreen<2; bScanningFullscreen++ ) 
 		{
-			if( !bScanningFullscreen && !(DeviceCaps.Caps2 & D3DCAPS2_CANRENDERWINDOWED) ) 
-			{
-				// This adapter cannot render to a window, so don't enumerate window modes...
-				continue;
-			}
+			// DX9 removed D3DCAPS2_CANRENDERWINDOWED: every HAL device can
+			// render windowed, so the old capability check is gone.
 
 			if( bScanningFullscreen ) 
 			{
-				nD3DMaxModes = FDX8_pD3D->GetAdapterModeCount( nD3DAdapterIndex );
+				// DX9 enumerates modes per-format; X8R8G8B8 is the universal
+				// desktop format on modern hardware.
+				nD3DMaxModes = FDX8_pD3D->GetAdapterModeCount( nD3DAdapterIndex, D3DFMT_X8R8G8B8 );
 				if( nD3DMaxModes == 0 ) 
 				{
 					// No modes for this adapter. Skip it...
@@ -1668,7 +1667,7 @@ static void _Enumerate( void )
 
 				if( bScanningFullscreen ) 
 				{
-					if( FAILED( FDX8_pD3D->EnumAdapterModes( nD3DAdapterIndex, nD3DModeIndex, &DisplayMode ) ) ) 
+					if( FAILED( FDX8_pD3D->EnumAdapterModes( nD3DAdapterIndex, D3DFMT_X8R8G8B8, nD3DModeIndex, &DisplayMode ) ) )
 					{
 						// Could not enumerate this adapter mode. Skip it...
 						continue;

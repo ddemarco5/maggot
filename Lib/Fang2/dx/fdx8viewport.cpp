@@ -932,14 +932,14 @@ static void _SetRenderTarget( FTexDef_t *pTexDef ) {
 	if( pTexDef == NULL ) {
 		// Set render target to back buffer...
 
-		FDX8_pDev->SetRenderTarget( FDX8_pSurfBack, FDX8_pSurfDepthStencil );
+		fdx9_SetRenderTarget( FDX8_pDev, FDX8_pSurfBack, FDX8_pSurfDepthStencil );
 	} else {
 		// Set render target to texture...
 
 		IDirect3DSurface8 *pD3DSurface;
 
 		pTexDef->pTexData->pD3DTexture->GetSurfaceLevel( 0, &pD3DSurface );
-		FDX8_pDev->SetRenderTarget( pD3DSurface, pTexDef->pTexData->pD3DDepthStencil );
+		fdx9_SetRenderTarget( FDX8_pDev, pD3DSurface, pTexDef->pTexData->pD3DDepthStencil );
 		pD3DSurface->Release();
 	}
 

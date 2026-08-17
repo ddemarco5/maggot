@@ -412,6 +412,31 @@ HRESULT fdx9_CopyRects( IDirect3DDevice9 *pDev, IDirect3DSurface9 *pSrc, const R
 // ZBias mapping (DX8 int 0..16 -> DX9 float depth bias)
 //////////////////////////////////////////////////////////////////////////////////////
 
+static UINT _BytesPerPixel( D3DFORMAT fmt );
+
+UINT fdx9_EstimateSurfaceSize( const D3DSURFACE_DESC *pDesc )
+{
+    switch ( pDesc->Format )
+    {
+        case D3DFMT_DXT1:
+            return ((pDesc->Width + 3) / 4) * ((pDesc->Height + 3) / 4) * 8;
+        case D3DFMT_DXT2:
+        case D3DFMT_DXT3:
+        case D3DFMT_DXT4:
+        case D3DFMT_DXT5:
+            return ((pDesc->Width + 3) / 4) * ((pDesc->Height + 3) / 4) * 16;
+        default:
+        {
+            UINT nBPP = _BytesPerPixel( pDesc->Format );
+            if ( nBPP == 0 )
+            {
+                nBPP = 4;
+            }
+            return pDesc->Width * pDesc->Height * nBPP;
+        }
+    }
+}
+
 DWORD fdx9_MapZBiasValue( DWORD nZBias )
 {
     // Empirical factor used by d3d8-on-d3d9 wrappers: each DX8 zbias unit is

@@ -435,13 +435,13 @@ void fdx8draw_Color_SetFunc( FDrawColorFunc_e nColorFunc ) {
 
 		if ( _nPShader_Intensity )
 		{
-			FDX8_pDev->SetPixelShader(_nPShader_Intensity);
+			fdx9_SetPixelShader( FDX8_pDev,_nPShader_Intensity);
 		}
 		else
 		{
 			DEVPRINTF("fdx8draw: Intensity shader is invalid! Reverting to FDRAW_COLORFUNC_DECALTEX_AI.\n");
 	
-			FDX8_pDev->SetPixelShader(0);
+			fdx9_SetPixelShader( FDX8_pDev,0);
 
 			fdx8_SetTextureState_COLOROP( 0, (D3DTEXTUREOP)_aMap_ColorFunc_COLOROP[FDRAW_COLORFUNC_DECALTEX_AI].nD3DValue );
 			fdx8_SetTextureState_COLORARG1( 0, _aMap_ColorFunc_COLORARG1[FDRAW_COLORFUNC_DECALTEX_AI].nD3DValue );
@@ -455,7 +455,7 @@ void fdx8draw_Color_SetFunc( FDrawColorFunc_e nColorFunc ) {
 	}
 	else
 	{
-		FDX8_pDev->SetPixelShader(0);
+		fdx9_SetPixelShader( FDX8_pDev,0);
 
 		fdx8_SetTextureState_COLOROP( 0, (D3DTEXTUREOP)_aMap_ColorFunc_COLOROP[nColorFunc].nD3DValue );
 		fdx8_SetTextureState_COLORARG1( 0, _aMap_ColorFunc_COLORARG1[nColorFunc].nD3DValue );
@@ -1534,7 +1534,7 @@ void fdx8draw_Renderer_Open( void ) {
 	fdx8_SetTextureState_ALPHAOP( 1, D3DTOP_DISABLE );
 
 	#if FANG_PLATFORM_XB
-		FDX8_pDev->SetPixelShader( 0 );
+		fdx9_SetPixelShader( FDX8_pDev, 0 );
 		FDX8_SetVertexShader( D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE2(0) );
 		fdx8sh_SetVertexType( 0 );  // Clear the shader vertex type cache
 	#endif
@@ -1560,7 +1560,7 @@ void fdx8draw_Renderer_Open( void ) {
 }
 
 void fdx8draw_Renderer_Close( void ) {
-	FDX8_pDev->SetPixelShader(0);
+	fdx9_SetPixelShader( FDX8_pDev,0);
 }
 
 static u32 _CreateIntensityShader()
@@ -1569,9 +1569,9 @@ static u32 _CreateIntensityShader()
 	HRESULT hr;
 
 	#if FANG_PLATFORM_WIN
-		hr = FDX8_pDev->CreatePixelShader((const DWORD *)(dwFdx8IntensityPixelShader), (DWORD *)&nHandle);
+		hr = fdx9_CreatePixelShader( FDX8_pDev,(const DWORD *)(dwFdx8IntensityPixelShader), (DWORD *)&nHandle);
 	#else
-		hr = FDX8_pDev->CreatePixelShader((const D3DPIXELSHADERDEF *)(dwCompiledPShaderfxbIntensityPixelShader), (DWORD *)&nHandle);
+		hr = fdx9_CreatePixelShader( FDX8_pDev,(const D3DPIXELSHADERDEF *)(dwCompiledPShaderfxbIntensityPixelShader), (DWORD *)&nHandle);
 	#endif
 
 	if ( FAILED(hr) )

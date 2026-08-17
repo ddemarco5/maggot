@@ -1912,10 +1912,10 @@ void fsh_Open( void )
 	fdx8_SetRenderState_STENCILMASK( 0xffffffff );
 	fdx8_SetRenderState_STENCILWRITEMASK( 0xffffffff );
 
-	FDX8_pDev->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
-	FDX8_pDev->SetTextureStageState( 1, D3DTSS_TEXCOORDINDEX, 1 );
-	FDX8_pDev->SetTextureStageState( 2, D3DTSS_TEXCOORDINDEX, 2 );
-	FDX8_pDev->SetTextureStageState( 3, D3DTSS_TEXCOORDINDEX, 3 );
+	fdx9_SetTextureStageState( FDX8_pDev, 0, D3DTSS_TEXCOORDINDEX, 0 );
+	fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_TEXCOORDINDEX, 1 );
+	fdx9_SetTextureStageState( FDX8_pDev, 2, D3DTSS_TEXCOORDINDEX, 2 );
+	fdx9_SetTextureStageState( FDX8_pDev, 3, D3DTSS_TEXCOORDINDEX, 3 );
 
 	ftex_SetTexAddress(0, TRUE, TRUE);
 	ftex_SetTexAddress(1, TRUE, TRUE);
@@ -2247,13 +2247,13 @@ FSTATIC void _SetupVertexShaders()
 	for (i=0; i<_nNumVertexShaders; i++)
 	{
 		#if FANG_PLATFORM_XB
-		if (FAILED(FDX8_pDev->CreateVertexShader((const DWORD *)_apVShaderDecl[i], (const DWORD *)_apVShaderFunc[i], (DWORD *)&_anVShader_Handle[i], 0)))//D3DUSAGE_PERSISTENTDIFFUSE|D3DUSAGE_PERSISTENTSPECULAR)))
+		if (FAILED(fdx9_CreateVertexShader( FDX8_pDev,(const DWORD *)_apVShaderDecl[i], (const DWORD *)_apVShaderFunc[i], (DWORD *)&_anVShader_Handle[i], 0)))//D3DUSAGE_PERSISTENTDIFFUSE|D3DUSAGE_PERSISTENTSPECULAR)))
 		{
 			fang_DevPrintf( "fdx8sh::_SetupVertexShaders() - CreateVertexShader Error Shader Index: %d.\n", i );
 			_apVShaderFunc[i] = 0;
 		}
 		#else
-		if (FAILED(FDX8_pDev->CreateVertexShader((const DWORD *)_apVShaderDecl[i], (const DWORD *)_apVShaderFunc[i], (DWORD *)&_anVShader_Handle[i], 0)))
+		if (FAILED(fdx9_CreateVertexShader( FDX8_pDev,(const DWORD *)_apVShaderDecl[i], (const DWORD *)_apVShaderFunc[i], (DWORD *)&_anVShader_Handle[i], 0)))
 		{
 			fang_DevPrintf( "fdx8sh::_SetupVertexShaders() - CreateVertexShader Error Shader Index: %d.\n", i );
 			_apVShaderFunc[i] = 0;
@@ -2280,7 +2280,7 @@ FSTATIC void _DeleteVertexShaders()
 	{
 		if (_anVShader_Handle[i])
 		{
-			FDX8_pDev->DeleteVertexShader( _anVShader_Handle[i] );
+			fdx9_DeleteVertexShader( FDX8_pDev, _anVShader_Handle[i] );
 		}
 	}
 }
@@ -2510,12 +2510,12 @@ FSTATIC void _SetupPixelShaders()
 	for (i=0; i<_nNumPixelShaders; i++)
 	{
 	#if FANG_PLATFORM_WIN
-		if (FAILED(FDX8_pDev->CreatePixelShader((const DWORD *)_apPShaderFunc[i], (DWORD *)&_anPShader_Handle[i])))
+		if (FAILED(fdx9_CreatePixelShader( FDX8_pDev,(const DWORD *)_apPShaderFunc[i], (DWORD *)&_anPShader_Handle[i])))
 		{
 			fang_DevPrintf( "fdx8sh::_SetupPixelShaders() - CreatePixelShader Error Shader Index: %d.\n", i );
 		}
 	#else
-		if (FAILED(FDX8_pDev->CreatePixelShader((const D3DPIXELSHADERDEF *)_apPShaderFunc[i], (DWORD *)&_anPShader_Handle[i])))
+		if (FAILED(fdx9_CreatePixelShader( FDX8_pDev,(const D3DPIXELSHADERDEF *)_apPShaderFunc[i], (DWORD *)&_anPShader_Handle[i])))
 		{
 			fang_DevPrintf( "fdx8sh::_SetupPixelShaders() - CreatePixelShader Error Shader Index: %d.\n", i );
 		}
@@ -2531,7 +2531,7 @@ FSTATIC void _DeletePixelShaders()
 	{
 		if (_anPShader_Handle[i])
 		{
-			FDX8_pDev->DeletePixelShader( _anPShader_Handle[i] );
+			fdx9_DeletePixelShader( FDX8_pDev, _anPShader_Handle[i] );
 		}
 	}
 }
@@ -2543,7 +2543,7 @@ FSTATIC void _SetPixelShader_Fast(u32 nShaderIdx)
 	u32 nShader = _anPShader_Handle[nShaderIdx-1];
 	if (_nCurrentPixelShader != nShader)
 	{
-		FDX8_pDev->SetPixelShader(nShader);	
+		fdx9_SetPixelShader( FDX8_pDev,nShader);	
 
 		//I have to set my pixel shader constants if the shader changes.
 		//The XBox flushes all shader constants when the shader is set.
@@ -2644,7 +2644,7 @@ FSTATIC void _SetPixelShader(u32 nShaderIdx)
 		}
 		if (_nCurrentPixelShader != nShader)
 		{
-			FDX8_pDev->SetPixelShader(nShader);
+			fdx9_SetPixelShader( FDX8_pDev,nShader);
 		}
 	}
 	else
@@ -2656,7 +2656,7 @@ FSTATIC void _SetPixelShader(u32 nShaderIdx)
 			nShader = _anPShader_Handle[ _BasePShaderRemap[ nShaderIdx ]-1 ];
 			if (_nCurrentPixelShader != nShader)
 			{
-				FDX8_pDev->SetPixelShader(nShader);
+				fdx9_SetPixelShader( FDX8_pDev,nShader);
 
 				//I have to set my pixel shader constants if the shader changes.
 				//The XBox flushes all shader constants when the shader is set.
@@ -2727,7 +2727,7 @@ FSTATIC void _SetPixelShader(u32 nShaderIdx)
 				nShader = _anPShader_Handle[nShaderIdx-1];
 				if (_nCurrentPixelShader != nShader)
 				{
-					FDX8_pDev->SetPixelShader(nShader);
+					fdx9_SetPixelShader( FDX8_pDev,nShader);
 
 					//I have to set my pixel shader constants if the shader changes.
 					//The XBox flushes all shader constants when the shader is set.
@@ -4292,10 +4292,10 @@ FSTATIC void _HandleSpecularPass( void )
 		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS(1, D3DTTFF_DISABLE);
 		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS(2, D3DTTFF_DISABLE);
 
-		FDX8_pDev->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_TEXCOORDINDEX, 1 );
-		FDX8_pDev->SetTextureStageState( 2, D3DTSS_TEXCOORDINDEX, 2 );
-		FDX8_pDev->SetTextureStageState( 3, D3DTSS_TEXCOORDINDEX, 3 );
+		fdx9_SetTextureStageState( FDX8_pDev, 0, D3DTSS_TEXCOORDINDEX, 0 );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_TEXCOORDINDEX, 1 );
+		fdx9_SetTextureStageState( FDX8_pDev, 2, D3DTSS_TEXCOORDINDEX, 2 );
+		fdx9_SetTextureStageState( FDX8_pDev, 3, D3DTSS_TEXCOORDINDEX, 3 );
 
 		_GenerateDirectionalShaderData(FSh_pSpecularLight);
 	}
@@ -4336,10 +4336,10 @@ FSTATIC void _HandleSpecularPass( void )
 		FDX8_pDev->SetVertexShaderConstant(CV_MATPOWER, D3DXVECTOR4(fPwr, fPwr, fPwr, fPwr), 1);
 		FDX8_pDev->SetVertexShaderConstant(CV_EYE_VECTOR, D3DXVECTOR4(0, 0, -1, 1.0f), 1);
 
-		FDX8_pDev->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_TEXCOORDINDEX, 1 );
-		FDX8_pDev->SetTextureStageState( 2, D3DTSS_TEXCOORDINDEX, 2 );
-		FDX8_pDev->SetTextureStageState( 3, D3DTSS_TEXCOORDINDEX, 3 );
+		fdx9_SetTextureStageState( FDX8_pDev, 0, D3DTSS_TEXCOORDINDEX, 0 );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_TEXCOORDINDEX, 1 );
+		fdx9_SetTextureStageState( FDX8_pDev, 2, D3DTSS_TEXCOORDINDEX, 2 );
+		fdx9_SetTextureStageState( FDX8_pDev, 3, D3DTSS_TEXCOORDINDEX, 3 );
 
 		if (FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_SMASK])
 		{
@@ -4420,10 +4420,10 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 	{
 		pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
 
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.05f ) );
 
 		FDX8_SetVertexShader(_anVShader_Handle[VSHADER_PASSTHRU_TC1]);
 		_nCurrentVtxShader = _anVShader_Handle[VSHADER_PASSTHRU_TC1];
@@ -4436,10 +4436,10 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 		pShTexInst = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[0];
 		pShTexInst2 = (FShTexInst_t *)FSh_pnSurfaceInputRegisters[2];
 
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.05f ) );
 
 		FDX8_SetVertexShader(_anVShader_Handle[VSHADER_PASSTHRU_TC1]);
 		_nCurrentVtxShader = _anVShader_Handle[VSHADER_PASSTHRU_TC1];
@@ -4451,10 +4451,10 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 	}
 	else if (_nShaderID == FSHADERS_LIQUID_TEXTURE)
 	{
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.05f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.05f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.05f ) );
 
 		FDX8_SetVertexShader(_anVShader_Handle[VSHADER_PASSTHRU_TC1]);
 		_nCurrentVtxShader = _anVShader_Handle[VSHADER_PASSTHRU_TC1];
@@ -4467,7 +4467,7 @@ void _HandleProcedural(u32 vShader, u32 pShader, CFLiquidVolume *pLiquid)
 		//This is a multi-pass procedural surface shader. The ONLY multipass surface shader for generic meshs.
 		for (i=0; i<4; i++)
 		{
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | i);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | i);
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS(i, D3DTTFF_DISABLE);
 		}
 
@@ -4584,7 +4584,7 @@ void _HandleFastShader()
 		}
 		if (_nCurrentPixelShader != pShader)
 		{
-			FDX8_pDev->SetPixelShader( _anPShader_Handle[pShader-1] );
+			fdx9_SetPixelShader( FDX8_pDev, _anPShader_Handle[pShader-1] );
 			_nCurrentPixelShader = pShader;
 
 			//I have to set my pixel shader constants if the shader changes.
@@ -4647,7 +4647,7 @@ void _HandleFastShader()
 	{
 		for (i=0; i<2; i++)
 		{
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | i);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | i);
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS(i, D3DTTFF_DISABLE);
 		}
 
@@ -4977,7 +4977,7 @@ void _SetPassDXState()
 	{
 		for (i=0; i<4; i++)
 		{
-			FDX8_pDev->SetTextureStageState(i, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | i);
+			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | i);
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS(i, D3DTTFF_DISABLE);
 		}
 
@@ -5305,7 +5305,7 @@ void fsh_RenderFogPass()
 	
 	FDX8_SetVertexShader(D3DFVF_XYZ | D3DFVF_TEX4);
 	_nCurrentVtxShader = D3DFVF_XYZ | D3DFVF_TEX4;
-	FDX8_pDev->SetPixelShader(0);
+	fdx9_SetPixelShader( FDX8_pDev,0);
 	_nCurrentPixelShader = 0;
 
 	fdx8_SetRenderState_ALPHABLENDENABLE(TRUE);
@@ -6310,10 +6310,10 @@ BOOL _SetupMoltenStates(fsh_Render_Plane_t *pPlane, CFTexInst *pEMBM, f32 fScrol
 	f32 afData[4];
 	afData[0] = afData[1] = afData[2] = afData[3] = 1.0f;
 	
-	FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.01f ) );
-    FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
-    FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
-    FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.01f ) );
+	fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.01f ) );
+    fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
+    fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
+    fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.01f ) );
 
 	if (pPlane->pLayer0	&& pPlane->pLayer1)
 	{
@@ -6355,10 +6355,10 @@ BOOL _SetupMoltenStates(fsh_Render_Plane_t *pPlane, CFTexInst *pEMBM, f32 fScrol
 BOOL _SetupMoltenLayers(fsh_Render_Plane_t *pPlane, CFTexInst *pEMBM, f32 fScrollX, f32 fScrollY)
 {
 	BOOL bRet = FALSE;
-	FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.025f ) );
-    FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
-    FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
-    FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.025f ) );
+	fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.025f ) );
+    fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
+    fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
+    fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.025f ) );
 
 	ftex_SetTexAddress(0, TRUE, TRUE);
 	ftex_SetTexAddress(1, TRUE, TRUE);
@@ -6596,7 +6596,7 @@ void fsh_RenderPlane(u32 nPlaneID, f32 fScaleU, f32 fScaleV, f32 fScrollU, f32 f
 	
 	FDX8_SetVertexShader(D3DFVF_XYZ | D3DFVF_TEX4);
 	_nCurrentVtxShader = D3DFVF_XYZ | D3DFVF_TEX4;
-	FDX8_pDev->SetPixelShader(0);
+	fdx9_SetPixelShader( FDX8_pDev,0);
 	_nCurrentPixelShader = 0;
 
 	fdx8_SetRenderState_TEXTUREFACTOR(0xffffffff);//pPlane->d3dClr);
@@ -6740,7 +6740,7 @@ void fsh_RenderPlane(u32 nPlaneID, f32 fScaleU, f32 fScaleV, f32 fScrollU, f32 f
 		}
 	}
 
-	FDX8_pDev->SetStreamSource(0, NULL, 0);
+	FDX8_pDev->SetStreamSource( 0, NULL, 0, 0);
 	fdx8vb_UncacheSelected();
 
 	fdx8_SetRenderState_CULLMODE( D3DCULL_CCW );
@@ -6858,7 +6858,7 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 
 			FDX8_SetVertexShader(D3DFVF_XYZ | D3DFVF_TEX2);
 			_nCurrentVtxShader = D3DFVF_XYZ | D3DFVF_TEX2;
-			FDX8_pDev->SetPixelShader(0);
+			fdx9_SetPixelShader( FDX8_pDev,0);
 			_nCurrentPixelShader = 0;
 
 			if (nType&RP_TEXTURE)
@@ -6899,10 +6899,10 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 		f32 afData[4];
 		afData[0] = afData[1] = afData[2] = afData[3] = 1.0f;
 		
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.01f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
-		FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.01f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.01f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
+		fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.01f ) );
 
 		if (pLayer0	&& pLayer1)
 		{
@@ -6936,10 +6936,10 @@ void fsh_DrawLiquidMesh(u32 nType, u16 nVtx, u16 nPrim, void *pMesh, u16 *pIdx, 
 		if (nQuad > 1)
 		{
 			//Setup Molten layers.
-			FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.025f ) );
-			FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
-			FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
-			FDX8_pDev->SetTextureStageState( 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.025f ) );
+			fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT00,   F2DW( 0.025f ) );
+			fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT01,   F2DW( 0.0f ) );
+			fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT10,   F2DW( 0.0f ) );
+			fdx9_SetTextureStageState( FDX8_pDev, 1, D3DTSS_BUMPENVMAT11,   F2DW( 0.025f ) );
 
 			ftex_SetTexAddress(0, TRUE, TRUE);
 			ftex_SetTexAddress(1, TRUE, TRUE);

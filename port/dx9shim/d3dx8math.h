@@ -38,6 +38,7 @@ typedef struct D3DXVECTOR4
 
     D3DXVECTOR4() {}
     D3DXVECTOR4( float fx, float fy, float fz, float fw ) { x = fx; y = fy; z = fz; w = fw; }
+    D3DXVECTOR4( const float *pf ) { x = pf[0]; y = pf[1]; z = pf[2]; w = pf[3]; }
 
     operator float* () { return &x; }
     operator const float* () const { return &x; }
@@ -47,6 +48,16 @@ typedef struct D3DXMATRIX : public D3DMATRIX
 {
     D3DXMATRIX() {}
     D3DXMATRIX( const D3DMATRIX &mat ) { *(D3DMATRIX *)this = mat; }
+    D3DXMATRIX( float f11, float f12, float f13, float f14,
+                float f21, float f22, float f23, float f24,
+                float f31, float f32, float f33, float f34,
+                float f41, float f42, float f43, float f44 )
+    {
+        _11 = f11; _12 = f12; _13 = f13; _14 = f14;
+        _21 = f21; _22 = f22; _23 = f23; _24 = f24;
+        _31 = f31; _32 = f32; _33 = f33; _34 = f34;
+        _41 = f41; _42 = f42; _43 = f43; _44 = f44;
+    }
 
     float& operator () ( UINT iRow, UINT iCol )       { return m[iRow][iCol]; }
     float  operator () ( UINT iRow, UINT iCol ) const { return m[iRow][iCol]; }

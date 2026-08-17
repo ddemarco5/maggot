@@ -2022,7 +2022,8 @@ FTexDef_t *ftex_CreateTexture( const FTexInfo_t *pTexInfo, const void *pSrcImage
 	{
 		D3DSURFACE_DESC Desc;
 		pTexData->pD3DTexture->GetLevelDesc( i, &Desc );
-		nAlloc += Desc.Size;
+		// DX9 removed D3DSURFACE_DESC::Size; estimate from format and dimensions.
+		nAlloc += fdx9_EstimateSurfaceSize( &Desc );
 	}
 
 	if ( Fheap_nTexPoolCount < FHEAP_TEX_MEM_TRACKERS_POOL_SIZE )
@@ -2990,19 +2991,19 @@ void ftex_SetTexAddress( u32 nStageNum, BOOL bWrapU, BOOL bWrapV, BOOL bWrapW )
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_WRAP_S ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_WRAP_S );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSU, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_S)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSU, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_S)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_WRAP_T ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_WRAP_T );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSV, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_T)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSV, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_T)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_WRAP_U ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_WRAP_U );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSW, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_U)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSW, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_U)] );
 	}
 }
 
@@ -3142,44 +3143,44 @@ void fdx8tex_SetTexture( u32 nStageNum, CFTexInst *pTexInst, u32 nTCIndex )
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_WRAP_S ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_WRAP_S );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSU, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_S)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSU, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_S)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_WRAP_T ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_WRAP_T );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSV, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_T)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSV, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_T)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_WRAP_U ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_WRAP_U );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSW, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_U)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSW, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_U)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_MAGFILTER_NO_BILINEAR ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_MAGFILTER_NO_BILINEAR );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MAGFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MAGFILTER_NO_BILINEAR)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MAGFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MAGFILTER_NO_BILINEAR)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_MINFILTER_NO_BILINEAR ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_MINFILTER_NO_BILINEAR );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MINFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_BILINEAR)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MINFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_BILINEAR)] );
 	}
 
 	if( (nTexInstFlags ^ _aSetTexState[nStageNum].TexInst.GetFlags()) & CFTexInst::FLAG_MINFILTER_NO_TRILINEAR ) 
 	{
 		_aSetTexState[nStageNum].TexInst.FlipFlags( CFTexInst::FLAG_MINFILTER_NO_TRILINEAR );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MIPFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_TRILINEAR)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MIPFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_TRILINEAR)] );
 	}
 
 	if( pTexInst->GetMipmapBias() != _aSetTexState[nStageNum].TexInst.GetMipmapBias() ) 
 	{
 		_aSetTexState[nStageNum].TexInst.SetMipmapBias( pTexInst->GetMipmapBias() );
 		fMipmapBias = _aSetTexState[nStageNum].TexInst.GetMipmapBias();
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MIPMAPLODBIAS, *((DWORD *)(&fMipmapBias)) );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MIPMAPLODBIAS, *((DWORD *)(&fMipmapBias)) );
 	}
 }
 
@@ -3265,7 +3266,7 @@ void fdx8tex_CopyRectFromBackBuffer( s32 nSrcUpperLeftX, s32 nSrcUpperLeftY, FTe
 	SourceRect.bottom = nSrcLowerRightY;
 
 	pDstRenderTarget->pTexData->pD3DTexture->GetSurfaceLevel( 0, &pDstD3DSurface );
-	hResult = FDX8_pDev->CopyRects( FDX8_pSurfBack, &SourceRect, 1, pDstD3DSurface, &DestUpperLeftPoint );
+	hResult = fdx9_CopyRects( FDX8_pDev, FDX8_pSurfBack, &SourceRect, 1, pDstD3DSurface, &DestUpperLeftPoint );
 	pDstD3DSurface->Release();
 }
 
@@ -3309,7 +3310,7 @@ static void _DXSetTexture( u32 nStageNum, FTexDef_t *pTexDef, u32 nTCIndex )
 	if( nTCIndex != _aSetTexState[nStageNum].nTCIndex ) 
 	{
 		_aSetTexState[nStageNum].nTCIndex = nTCIndex;
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_TEXCOORDINDEX, _aSetTexState[nStageNum].nTCIndex );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_TEXCOORDINDEX, _aSetTexState[nStageNum].nTCIndex );
 	}
 }
 
@@ -3538,23 +3539,23 @@ static void _RestoreTextureStateForStage( u32 nStageNum )
 {
 	f32 fMipmapBias;
 
-	FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_TEXCOORDINDEX, _aSetTexState[nStageNum].nTCIndex );
+	fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_TEXCOORDINDEX, _aSetTexState[nStageNum].nTCIndex );
 
 	if( _aSetTexState[nStageNum].TexInst.GetTexDef()==NULL || !(_aSetTexState[nStageNum].TexInst.GetTexDef()->TexInfo.nFlags & FTEX_FLAG_RENDERTARGET) ) {
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSU, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_S)] );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSV, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_T)] );
-		FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_ADDRESSW, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_U)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSU, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_S)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSV, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_T)] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_ADDRESSW, _aDXTexAddress[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_WRAP_U)] );
 	} 
 	else 
 	{
 		ftex_SetTexAddress(nStageNum, FALSE, FALSE, FALSE);
 	}
 
-	FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MAGFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MAGFILTER_NO_BILINEAR)] );
-	FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MINFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_BILINEAR)] );
-	FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MIPFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_TRILINEAR)] );
+	fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MAGFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MAGFILTER_NO_BILINEAR)] );
+	fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MINFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_BILINEAR)] );
+	fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MIPFILTER, _aDXTexFilter[!(_aSetTexState[nStageNum].TexInst.GetFlags() & CFTexInst::FLAG_MINFILTER_NO_TRILINEAR)] );
 	fMipmapBias = _aSetTexState[nStageNum].TexInst.GetMipmapBias();
-	FDX8_pDev->SetTextureStageState( nStageNum, D3DTSS_MIPMAPLODBIAS, *((DWORD *)(&fMipmapBias)) );
+	fdx9_SetTextureStageState( FDX8_pDev, nStageNum, D3DTSS_MIPMAPLODBIAS, *((DWORD *)(&fMipmapBias)) );
 
 	if( _aSetTexState[nStageNum].TexInst.GetTexDef() ) 
 	{
@@ -4899,7 +4900,7 @@ BOOL CFTexInst::BeginRender_FullScreen()
 				return FALSE;
 			}
 		}
-		if ( SUCCEEDED(FDX8_pDev->SetRenderTarget(pSurface, pDepth)) )
+		if ( SUCCEEDED(fdx9_SetRenderTarget( FDX8_pDev,pSurface, pDepth)) )
 		{
 			pSurface->Release();
 		}
@@ -4938,7 +4939,7 @@ BOOL CFTexInst::BeginRender_FullScreen()
 //
 void CFTexInst::EndRender_FullScreen(BOOL bAutoClearRGBA, BOOL bAutoClearDepth)
 {
-	FDX8_pDev->SetRenderTarget(_pSurface, _pDepth);
+	fdx9_SetRenderTarget( FDX8_pDev,_pSurface, _pDepth);
 	
 	//Restore Viewport
 	fviewport_SetCallback(NULL);
@@ -4977,7 +4978,7 @@ BOOL CFTexInst::BeginRender()
 		{
 			return FALSE;
 		}
-		if (SUCCEEDED(FDX8_pDev->SetRenderTarget(pSurface, pDepth)))
+		if (SUCCEEDED(fdx9_SetRenderTarget( FDX8_pDev,pSurface, pDepth)))
 		{
 			pSurface->Release();
 		}
@@ -5018,7 +5019,7 @@ BOOL CFTexInst::BeginRender()
 //
 void CFTexInst::EndRender(BOOL bAutoClearRGBA, BOOL bAutoClearDepth)
 {
-	FDX8_pDev->SetRenderTarget(_pSurface, _pDepth);
+	fdx9_SetRenderTarget( FDX8_pDev,_pSurface, _pDepth);
 
 	//Restore Viewport
 	fviewport_SetCallback(NULL);
@@ -5209,7 +5210,7 @@ BOOL ftex_HandleRenderTargets( void )
 		fviewport_SetCallback(NULL);
 		/*if (bRestoreRenderTarget)
 		{
-			FDX8_pDev->SetRenderTarget(_pSurface, _pDepth);
+			fdx9_SetRenderTarget( FDX8_pDev,_pSurface, _pDepth);
 		}
 		*/
 		_pSurface->Release();

@@ -38,7 +38,10 @@ typedef IDirect3DSwapChain9     IDirect3DSwapChain8;
 
 typedef IDirect3D9              *LPDIRECT3D8;
 typedef IDirect3DDevice9        *LPDIRECT3DDEVICE8;
+typedef IDirect3DBaseTexture9   *LPDIRECT3DBASETEXTURE8;
 typedef IDirect3DTexture9       *LPDIRECT3DTEXTURE8;
+typedef IDirect3DCubeTexture9   *LPDIRECT3DCUBETEXTURE8;
+typedef IDirect3DVolumeTexture9 *LPDIRECT3DVOLUMETEXTURE8;
 typedef IDirect3DSurface9       *LPDIRECT3DSURFACE8;
 typedef IDirect3DVertexBuffer9  *LPDIRECT3DVERTEXBUFFER8;
 typedef IDirect3DIndexBuffer9   *LPDIRECT3DINDEXBUFFER8;
@@ -82,6 +85,10 @@ typedef D3DLIGHT9               D3DLIGHT8;
 // (Handled in dx9shim.cpp via fdx9_SetRenderState wrapper - see below.)
 #define D3DRS_ZBIAS ((D3DRENDERSTATETYPE)D3DRS_DEPTHBIAS)
 
+// DX8 D3DRS_PATCHSEGMENTS (164) has no DX9 equivalent; keeping the raw value
+// makes the SetRenderState a harmless no-op (unknown states are ignored).
+#define D3DRS_PATCHSEGMENTS ((D3DRENDERSTATETYPE)164)
+
 // DX8 texture-stage states that DX9 moved to sampler states. We give them
 // unique out-of-band values; fdx9_SetTextureStageState dispatches to
 // SetSamplerState for them. Values chosen to not collide with real D3DTSS_*.
@@ -100,6 +107,9 @@ typedef D3DLIGHT9               D3DLIGHT8;
 // DX8 texture filter type names removed in DX9
 #define D3DTEXF_FLATCUBIC   D3DTEXF_LINEAR
 #define D3DTEXF_GAUSSIANCUBIC D3DTEXF_LINEAR
+
+// DX8 cap names that were renamed/removed in DX9
+#define D3DPRASTERCAPS_ZBIAS D3DPRASTERCAPS_DEPTHBIAS
 
 //////////////////////////////////////////////////////////////////////////////////////
 // DX8 vertex shader declaration tokens (removed in DX9)
@@ -199,6 +209,9 @@ extern HRESULT fdx9_CopyRects( IDirect3DDevice9 *pDev, IDirect3DSurface9 *pSrc, 
 // DX8 int zbias [0..16] -> DX9 float depth bias bit pattern.
 extern DWORD fdx9_MapZBiasValue( DWORD nZBias );
 
+// DX9 removed D3DSURFACE_DESC::Size; estimate a surface's byte size.
+extern UINT fdx9_EstimateSurfaceSize( const D3DSURFACE_DESC *pDesc );
+
 //////////////////////////////////////////////////////////////////////////////////////
 // Same-name method macros for calls that only changed arity in DX9.
 // (Function-like macros do not recursively expand, so e.g. CreateTexture
@@ -228,6 +241,12 @@ extern DWORD fdx9_MapZBiasValue( DWORD nZBias );
         GetDisplayMode(0,pMode)
 #define GetFrontBuffer(pSurf) \
         GetFrontBufferData(0,pSurf)
+#define CheckDeviceMultiSampleType(adapter,devtype,fmt,windowed,mstype) \
+        CheckDeviceMultiSampleType(adapter,devtype,fmt,windowed,mstype,NULL)
+#define SetGammaRamp(flags,pRamp) \
+        SetGammaRamp(0,flags,pRamp)
+#define GetGammaRamp(pRamp) \
+        GetGammaRamp(0,pRamp)
 #define ResourceManagerDiscardBytes(n) \
         EvictManagedResources()
 #define SetVertexShaderConstant(reg,pData,count) \

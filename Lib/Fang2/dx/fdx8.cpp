@@ -320,7 +320,7 @@ void fdx8_InitD3DState( void )
 
 	#define __InitTextureState( nStage, StateName, nValue )														\
 		FDX8_anTextureState[ nStage ][ FDX8_TEXTURESTATE_##StateName ] = nValue;								\
-		FDX8_pDev->SetTextureStageState( nStage, D3DTSS_##StateName, FDX8_anTextureState[ nStage ][ FDX8_TEXTURESTATE_##StateName ] );
+		fdx9_SetTextureStageState( FDX8_pDev, nStage, D3DTSS_##StateName, FDX8_anTextureState[ nStage ][ FDX8_TEXTURESTATE_##StateName ] );
 
 	_ClearStateMemory();
 
@@ -452,13 +452,13 @@ void fdx8_InitD3DState( void )
 		FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_COLORARG0 ] = D3DTA_CURRENT;
 		FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_ALPHAARG0 ] = D3DTA_CURRENT;
 		if( FDX8_bDXTexStageArg0Supported ) {
-			FDX8_pDev->SetTextureStageState( i, D3DTSS_COLORARG0, FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_COLORARG0 ] );
-			FDX8_pDev->SetTextureStageState( i, D3DTSS_ALPHAARG0, FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_ALPHAARG0 ] );
+			fdx9_SetTextureStageState( FDX8_pDev, i, D3DTSS_COLORARG0, FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_COLORARG0 ] );
+			fdx9_SetTextureStageState( FDX8_pDev, i, D3DTSS_ALPHAARG0, FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_ALPHAARG0 ] );
 		}
 
 		FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_RESULTARG ] = D3DTA_CURRENT;
 		if( FDX8_bDXTexStageResultArgSupported ) {
-			FDX8_pDev->SetTextureStageState( i, D3DTSS_RESULTARG, FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_RESULTARG ] );
+			fdx9_SetTextureStageState( FDX8_pDev, i, D3DTSS_RESULTARG, FDX8_anTextureState[ i ][ FDX8_TEXTURESTATE_RESULTARG ] );
 		}
 
 	}
