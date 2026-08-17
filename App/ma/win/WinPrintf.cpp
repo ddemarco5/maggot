@@ -161,7 +161,7 @@ void CWinPrintf::_PrintString( const char *s ) {
 	}
 
 	char *c, n[50];
-	while( c = strchr( s, '\x00a' ) ) {
+	while( c = (char *)strchr( s, '\x00a' ) ) {
 		if( m_bShowLineNums && m_bPrintLineNum ) {
 			sprintf( n, "%4i ", m_nLineCount );
 			ReplaceSel( n );

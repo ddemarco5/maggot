@@ -1,4 +1,5 @@
 param(
+    [string]$Defines,
     [string]$Out,
     [string]$Guid,
     [string]$Type,        # lib | exe
@@ -72,6 +73,7 @@ if ($Mfc) {
 [void]$sb.AppendLine('  </ItemDefinitionGroup>')
 
 $commonDefs = 'WIN32;_WINDOWS;_FANGDEF_PLATFORM_WIN;_FANGDEF_ENABLE_DEV_FEATURES;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE'
+if ($Defines) { $commonDefs = "$Defines;$commonDefs" }
 foreach ($cfg in 'Debug','Release') {
     $cfgDef = if ($cfg -eq 'Debug') { '_DEBUG' } else { 'NDEBUG' }
     [void]$sb.AppendLine("  <ItemDefinitionGroup Condition=`"'`$(Configuration)'=='$cfg'`">")
