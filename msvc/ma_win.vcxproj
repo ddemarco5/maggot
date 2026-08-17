@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{5A010003-0000-4000-8000-000000000003}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+    <UseOfMfc>Dynamic</UseOfMfc>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)out\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)out\obj\$(ProjectName)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>..\App\ma;..\Lib\Fang2;..\Lib\SmallAMX;..\port\dx9shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ExceptionHandling>false</ExceptionHandling>
+      <ConformanceMode>false</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>_DEBUG;WIN32;_WINDOWS;_FANGDEF_PLATFORM_WIN;_FANGDEF_ENABLE_DEV_FEATURES;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <StringPooling>true</StringPooling>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>NDEBUG;WIN32;_WINDOWS;_FANGDEF_PLATFORM_WIN;_FANGDEF_ENABLE_DEV_FEATURES;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\App\ma\Actor.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AI3DBotMover.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIApi.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBotMover.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBrain.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBrainman.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBrainmems.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBrainPercep.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBrainReact.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBrainUtils.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBTATable.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIBuilder.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AICarMover.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIControlGoals.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AICorrosive.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIEdgeLock.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIEnviro.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIFormations.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIFSM.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIGameUtils.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIGraph.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AiGraphSearcher.cpp" />
+    <ClCompile Include="..\App\ma\Ai\aigroup.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIHazard.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIKnowledge.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIMain.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIMover.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIPath.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIPatrolPath.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIRooms.cpp" />
+    <ClCompile Include="..\App\ma\Ai\airulesEG.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIRulesGround.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIRulesJumper.cpp" />
+    <ClCompile Include="..\App\ma\Ai\airulesprobe.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AITactics.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIThought.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIThoughts3DBot.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIThoughtsGeneric.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIThoughtsGround.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIWeaponCtrl.cpp" />
+    <ClCompile Include="..\App\ma\Ai\AIZombieBoss.cpp" />
+    <ClCompile Include="..\App\ma\AlarmSys.cpp" />
+    <ClCompile Include="..\App\ma\BarterSound.cpp" />
+    <ClCompile Include="..\App\ma\BarterSystem.cpp" />
+    <ClCompile Include="..\App\ma\BarterTypes.cpp" />
+    <ClCompile Include="..\App\ma\BlinkGlow.cpp" />
+    <ClCompile Include="..\App\ma\BlinkSpeed.cpp" />
+    <ClCompile Include="..\App\ma\bot.cpp" />
+    <ClCompile Include="..\App\ma\bot_data.cpp" />
+    <ClCompile Include="..\App\ma\botAAgun.cpp" />
+    <ClCompile Include="..\App\ma\botAAgun_data.cpp" />
+    <ClCompile Include="..\App\ma\botanim.cpp" />
+    <ClCompile Include="..\App\ma\botcorrosive.cpp" />
+    <ClCompile Include="..\App\ma\botcorrosive_data.cpp" />
+    <ClCompile Include="..\App\ma\BotDispenser.cpp" />
+    <ClCompile Include="..\App\ma\botEliteGuard.cpp" />
+    <ClCompile Include="..\App\ma\botEliteGuard_data.cpp" />
+    <ClCompile Include="..\App\ma\BotFx.cpp" />
+    <ClCompile Include="..\App\ma\botglitch.cpp" />
+    <ClCompile Include="..\App\ma\botglitch_data.cpp" />
+    <ClCompile Include="..\App\ma\botgrunt.cpp" />
+    <ClCompile Include="..\App\ma\botgrunt_data.cpp" />
+    <ClCompile Include="..\App\ma\botjumper.cpp" />
+    <ClCompile Include="..\App\ma\botjumper_data.cpp" />
+    <ClCompile Include="..\App\ma\botkrunk.cpp" />
+    <ClCompile Include="..\App\ma\botkrunk_data.cpp" />
+    <ClCompile Include="..\App\ma\botminer.cpp" />
+    <ClCompile Include="..\App\ma\botminer_data.cpp" />
+    <ClCompile Include="..\App\ma\botmortar.cpp" />
+    <ClCompile Include="..\App\ma\botmortar_data.cpp" />
+    <ClCompile Include="..\App\ma\botmozer.cpp" />
+    <ClCompile Include="..\App\ma\botmozer_data.cpp" />
+    <ClCompile Include="..\App\ma\botpart.cpp" />
+    <ClCompile Include="..\App\ma\botpred.cpp" />
+    <ClCompile Include="..\App\ma\botpred_data.cpp" />
+    <ClCompile Include="..\App\ma\botprobe.cpp" />
+    <ClCompile Include="..\App\ma\botprobe_data.cpp" />
+    <ClCompile Include="..\App\ma\botscientist.cpp" />
+    <ClCompile Include="..\App\ma\botscientist_data.cpp" />
+    <ClCompile Include="..\App\ma\botscout.cpp" />
+    <ClCompile Include="..\App\ma\botscout_data.cpp" />
+    <ClCompile Include="..\App\ma\botslosh.cpp" />
+    <ClCompile Include="..\App\ma\botslosh_data.cpp" />
+    <ClCompile Include="..\App\ma\botsnarq.cpp" />
+    <ClCompile Include="..\App\ma\botsnarq_data.cpp" />
+    <ClCompile Include="..\App\ma\botswarmer.cpp" />
+    <ClCompile Include="..\App\ma\botswarmer_data.cpp" />
+    <ClCompile Include="..\App\ma\botswarmerboss.cpp" />
+    <ClCompile Include="..\App\ma\botswarmerboss_data.cpp" />
+    <ClCompile Include="..\App\ma\BotTalkAction.cpp" />
+    <ClCompile Include="..\App\ma\BotTalkData.cpp" />
+    <ClCompile Include="..\App\ma\BotTalkInst.cpp" />
+    <ClCompile Include="..\App\ma\bottitan.cpp" />
+    <ClCompile Include="..\App\ma\bottitan_data.cpp" />
+    <ClCompile Include="..\App\ma\botzom.cpp" />
+    <ClCompile Include="..\App\ma\botzom_data.cpp" />
+    <ClCompile Include="..\App\ma\botzom_part.cpp" />
+    <ClCompile Include="..\App\ma\botzombieboss.cpp" />
+    <ClCompile Include="..\App\ma\botzombieboss_data.cpp" />
+    <ClCompile Include="..\App\ma\BuilderHelp.cpp" />
+    <ClCompile Include="..\App\ma\CamActor.cpp" />
+    <ClCompile Include="..\App\ma\CamBarter.cpp" />
+    <ClCompile Include="..\App\ma\CamBot.cpp" />
+    <ClCompile Include="..\App\ma\CamCutscene.cpp" />
+    <ClCompile Include="..\App\ma\CamDebug.cpp" />
+    <ClCompile Include="..\App\ma\CamManual.cpp" />
+    <ClCompile Include="..\App\ma\CamSimple.cpp" />
+    <ClCompile Include="..\App\ma\ColiseumMiniGame.cpp" />
+    <ClCompile Include="..\App\ma\collectable.cpp" />
+    <ClCompile Include="..\App\ma\cutscene.cpp" />
+    <ClCompile Include="..\App\ma\Damage.cpp" />
+    <ClCompile Include="..\App\ma\difficulty.cpp" />
+    <ClCompile Include="..\App\ma\Door.cpp" />
+    <ClCompile Include="..\App\ma\e3menu.cpp" />
+    <ClCompile Include="..\App\ma\eboomer.cpp" />
+    <ClCompile Include="..\App\ma\ebotfire.cpp" />
+    <ClCompile Include="..\App\ma\ebox.cpp" />
+    <ClCompile Include="..\App\ma\econsole.cpp" />
+    <ClCompile Include="..\App\ma\edebris.cpp" />
+    <ClCompile Include="..\App\ma\edetpackdrop.cpp" />
+    <ClCompile Include="..\App\ma\ejumppad.cpp" />
+    <ClCompile Include="..\App\ma\eline.cpp" />
+    <ClCompile Include="..\App\ma\ELiquidMesh.cpp" />
+    <ClCompile Include="..\App\ma\ELiquidVolume.cpp" />
+    <ClCompile Include="..\App\ma\entity.cpp" />
+    <ClCompile Include="..\App\ma\entitycontrol.cpp" />
+    <ClCompile Include="..\App\ma\EParticle.cpp" />
+    <ClCompile Include="..\App\ma\eparticlepool.cpp" />
+    <ClCompile Include="..\App\ma\epoint.cpp" />
+    <ClCompile Include="..\App\ma\eproj.cpp" />
+    <ClCompile Include="..\App\ma\eproj_arrow.cpp" />
+    <ClCompile Include="..\App\ma\eproj_cleaner.cpp" />
+    <ClCompile Include="..\App\ma\eproj_grenade.cpp" />
+    <ClCompile Include="..\App\ma\eproj_mortar.cpp" />
+    <ClCompile Include="..\App\ma\eproj_saw.cpp" />
+    <ClCompile Include="..\App\ma\eproj_slower.cpp" />
+    <ClCompile Include="..\App\ma\eproj_swarmer.cpp" />
+    <ClCompile Include="..\App\ma\eshield.cpp" />
+    <ClCompile Include="..\App\ma\esphere.cpp" />
+    <ClCompile Include="..\App\ma\espline.cpp" />
+    <ClCompile Include="..\App\ma\ESwitch.cpp" />
+    <ClCompile Include="..\App\ma\explosion.cpp" />
+    <ClCompile Include="..\App\ma\flamer.cpp" />
+    <ClCompile Include="..\App\ma\fxempblast.cpp" />
+    <ClCompile Include="..\App\ma\fxMagmaBomb.cpp" />
+    <ClCompile Include="..\App\ma\FXMeshBuild.cpp" />
+    <ClCompile Include="..\App\ma\fxshockwave.cpp" />
+    <ClCompile Include="..\App\ma\fxslower.cpp" />
+    <ClCompile Include="..\App\ma\FXStreamer.cpp" />
+    <ClCompile Include="..\App\ma\game.cpp" />
+    <ClCompile Include="..\App\ma\gamecam.cpp" />
+    <ClCompile Include="..\App\ma\GameError.cpp" />
+    <ClCompile Include="..\App\ma\gameloop.cpp" />
+    <ClCompile Include="..\App\ma\gamepad.cpp" />
+    <ClCompile Include="..\App\ma\gamesave.cpp" />
+    <ClCompile Include="..\App\ma\gcoll.cpp" />
+    <ClCompile Include="..\App\ma\GeneralCorrosiveGame.cpp" />
+    <ClCompile Include="..\App\ma\GoodieBag.cpp" />
+    <ClCompile Include="..\App\ma\GoodieProps.cpp" />
+    <ClCompile Include="..\App\ma\gstring.cpp" />
+    <ClCompile Include="..\App\ma\guid.cpp" />
+    <ClCompile Include="..\App\ma\Hud2.cpp" />
+    <ClCompile Include="..\App\ma\HudWeaponProfile.cpp" />
+    <ClCompile Include="..\App\ma\Item.cpp" />
+    <ClCompile Include="..\App\ma\ItemInst.cpp" />
+    <ClCompile Include="..\App\ma\ItemRepository.cpp" />
+    <ClCompile Include="..\App\ma\LaserBeam.cpp" />
+    <ClCompile Include="..\App\ma\launcher.cpp" />
+    <ClCompile Include="..\App\ma\letterbox.cpp" />
+    <ClCompile Include="..\App\ma\level.cpp" />
+    <ClCompile Include="..\App\ma\leveltest.cpp" />
+    <ClCompile Include="..\App\ma\LightPool.cpp" />
+    <ClCompile Include="..\App\ma\loadingscreen.cpp" />
+    <ClCompile Include="..\App\ma\MagnetDevice.cpp" />
+    <ClCompile Include="..\App\ma\MAScriptTypes.cpp" />
+    <ClCompile Include="..\App\ma\MenuTypes.cpp" />
+    <ClCompile Include="..\App\ma\meshentity.cpp" />
+    <ClCompile Include="..\App\ma\MG_FinalBattle.cpp" />
+    <ClCompile Include="..\App\ma\MG_HoldYourGround.cpp" />
+    <ClCompile Include="..\App\ma\msgbox.cpp" />
+    <ClCompile Include="..\App\ma\MultiplayerMgr.cpp" />
+    <ClCompile Include="..\App\ma\MuzzleFlash.cpp" />
+    <ClCompile Include="..\App\ma\PauseScreen.cpp" />
+    <ClCompile Include="..\App\ma\PickLevel.cpp" />
+    <ClCompile Include="..\App\ma\player.cpp" />
+    <ClCompile Include="..\App\ma\potmark.cpp" />
+    <ClCompile Include="..\App\ma\ProTrack.cpp" />
+    <ClCompile Include="..\App\ma\PsPool.cpp" />
+    <ClCompile Include="..\App\ma\reticle.cpp" />
+    <ClCompile Include="..\App\ma\RoboBuddy.cpp" />
+    <ClCompile Include="..\App\ma\save.cpp" />
+    <ClCompile Include="..\App\ma\ShadowedText.cpp" />
+    <ClCompile Include="..\App\ma\Shady.cpp" />
+    <ClCompile Include="..\App\ma\ShadyAnim.cpp" />
+    <ClCompile Include="..\App\ma\site_botStateFns.cpp" />
+    <ClCompile Include="..\App\ma\site_botWeapon.cpp" />
+    <ClCompile Include="..\App\ma\site_FloorSentry.cpp" />
+    <ClCompile Include="..\App\ma\site_Pillbox.cpp" />
+    <ClCompile Include="..\App\ma\site_Ratgun.cpp" />
+    <ClCompile Include="..\App\ma\site_WallSentry.cpp" />
+    <ClCompile Include="..\App\ma\skybox.cpp" />
+    <ClCompile Include="..\App\ma\Slim.cpp" />
+    <ClCompile Include="..\App\ma\sloshtank.cpp" />
+    <ClCompile Include="..\App\ma\sound.cpp" />
+    <ClCompile Include="..\App\ma\SpaceDock.cpp" />
+    <ClCompile Include="..\App\ma\SpawnSys.cpp" />
+    <ClCompile Include="..\App\ma\splat.cpp" />
+    <ClCompile Include="..\App\ma\SplineActor.cpp" />
+    <ClCompile Include="..\App\ma\SplitScreen.cpp" />
+    <ClCompile Include="..\App\ma\SpyVsSpy.cpp" />
+    <ClCompile Include="..\App\ma\SpyVsSpyDDR.cpp" />
+    <ClCompile Include="..\App\ma\SSTable.cpp" />
+    <ClCompile Include="..\App\ma\swarmerbossgame.cpp" />
+    <ClCompile Include="..\App\ma\TalkSystem2.cpp" />
+    <ClCompile Include="..\App\ma\testbots.cpp" />
+    <ClCompile Include="..\App\ma\tether.cpp" />
+    <ClCompile Include="..\App\ma\tracer.cpp" />
+    <ClCompile Include="..\App\ma\Tripwire.cpp" />
+    <ClCompile Include="..\App\ma\user_albert.cpp" />
+    <ClCompile Include="..\App\ma\user_john.cpp" />
+    <ClCompile Include="..\App\ma\user_justin.cpp" />
+    <ClCompile Include="..\App\ma\user_mike.cpp" />
+    <ClCompile Include="..\App\ma\user_pat.cpp" />
+    <ClCompile Include="..\App\ma\user_steve.cpp" />
+    <ClCompile Include="..\App\ma\vehicle.cpp" />
+    <ClCompile Include="..\App\ma\vehicleloader.cpp" />
+    <ClCompile Include="..\App\ma\vehicleloader_data.cpp" />
+    <ClCompile Include="..\App\ma\vehiclerat.cpp" />
+    <ClCompile Include="..\App\ma\vehiclerat_data.cpp" />
+    <ClCompile Include="..\App\ma\vehiclesentinel.cpp" />
+    <ClCompile Include="..\App\ma\vehiclesentinel_data.cpp" />
+    <ClCompile Include="..\App\ma\weapon.cpp" />
+    <ClCompile Include="..\App\ma\weapon_blaster.cpp" />
+    <ClCompile Include="..\App\ma\weapon_chaingun.cpp" />
+    <ClCompile Include="..\App\ma\weapon_cleaner.cpp" />
+    <ClCompile Include="..\App\ma\weapon_emp.cpp" />
+    <ClCompile Include="..\App\ma\weapon_flamer.cpp" />
+    <ClCompile Include="..\App\ma\weapon_gren.cpp" />
+    <ClCompile Include="..\App\ma\weapon_hand.cpp" />
+    <ClCompile Include="..\App\ma\weapon_laser.cpp" />
+    <ClCompile Include="..\App\ma\weapon_magmabomb.cpp" />
+    <ClCompile Include="..\App\ma\weapon_mortar.cpp" />
+    <ClCompile Include="..\App\ma\weapon_quadlaser.cpp" />
+    <ClCompile Include="..\App\ma\weapon_recruiter.cpp" />
+    <ClCompile Include="..\App\ma\weapon_ripper.cpp" />
+    <ClCompile Include="..\App\ma\weapon_rivet.cpp" />
+    <ClCompile Include="..\App\ma\weapon_rocket.cpp" />
+    <ClCompile Include="..\App\ma\weapon_scope.cpp" />
+    <ClCompile Include="..\App\ma\weapon_spew.cpp" />
+    <ClCompile Include="..\App\ma\weapon_staff.cpp" />
+    <ClCompile Include="..\App\ma\weapon_tether.cpp" />
+    <ClCompile Include="..\App\ma\weapon_wrench.cpp" />
+    <ClCompile Include="..\App\ma\win\fangpch.cpp" />
+    <ClCompile Include="..\App\ma\win\FileInfo.cpp" />
+    <ClCompile Include="..\App\ma\win\InputEmulation.cpp" />
+    <ClCompile Include="..\App\ma\win\ma_win.cpp" />
+    <ClCompile Include="..\App\ma\win\ma_winDlg.cpp" />
+    <ClCompile Include="..\App\ma\win\MasterFileCompile.cpp" />
+    <ClCompile Include="..\App\ma\win\PickAsset.cpp" />
+    <ClCompile Include="..\App\ma\win\pickdir.cpp" />
+    <ClCompile Include="..\App\ma\win\ScreenGrab.cpp" />
+    <ClCompile Include="..\App\ma\win\screenshot.cpp" />
+    <ClCompile Include="..\App\ma\win\Settings.cpp" />
+    <ClCompile Include="..\App\ma\win\StdAfx.cpp" />
+    <ClCompile Include="..\App\ma\win\VidMode.cpp" />
+    <ClCompile Include="..\App\ma\win\winprintf.cpp" />
+    <ClCompile Include="..\App\ma\Workable.cpp" />
+    <ClCompile Include="..\App\ma\wpr_datatypes.cpp" />
+    <ClCompile Include="..\App\ma\wpr_drawutils.cpp" />
+    <ClCompile Include="..\App\ma\wpr_languageselect.cpp" />
+    <ClCompile Include="..\App\ma\wpr_levelcomplete.cpp" />
+    <ClCompile Include="..\App\ma\wpr_startupoptions.cpp" />
+    <ClCompile Include="..\App\ma\wpr_system.cpp" />
+    <ClCompile Include="..\App\ma\ZipLine.cpp" />
+    <ClCompile Include="..\App\ma\zombiebossGame.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
