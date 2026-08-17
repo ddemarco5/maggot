@@ -1,0 +1,34 @@
+# Build output
+[Dd]ebug/
+[Rr]elease/
+[Pp]roduction/
+[Tt]est/
+QA/
+[Bb]uild/
+x64/
+Win32/
+*.obj
+*.pch
+*.pdb
+*.idb
+*.ilk
+*.exp
+*.map
+*.res
+*.tlb
+
+# VS user/IDE cruft (old and new)
+*.ncb
+*.opt
+*.plg
+*.aps
+*.suo
+*.user
+.vs/
+*.VC.db
+*.VC.opendb
+
+# SourceSafe leftovers
+vssver.scc
+mssccprj.scc
+*.scc
