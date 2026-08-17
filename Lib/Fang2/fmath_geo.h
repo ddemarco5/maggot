@@ -251,13 +251,9 @@ class CFSphere
 FCLASS_ALIGN_PREFIX class CFSphereA 
 {
 	public:
-		union 
-		{
-			struct 
-			{
-				CFVec3A m_Pos;	// Position of sphere
-			};
-		};
+		// (was wrapped in an anonymous union/struct, which deletes the implicit
+		// assignment operator under modern C++)
+		CFVec3A m_Pos;	// Position of sphere
 
 		f32 m_fRadius;			// Radius of sphere
 
