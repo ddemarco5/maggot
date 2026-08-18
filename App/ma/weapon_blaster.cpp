@@ -346,6 +346,13 @@ const FGameData_TableEntry_t CWeaponBlaster::m_aUserPropVocab[] = {
 
 	FGAMEDATA_VOCAB_DAMAGE,			// pDamageProfile
 
+	// PC port: retail carries two extra plain floats here, recovered from the
+	// shipped executable (port/xbevocab/vocab_BlasterL1.inl entries 38 and 39,
+	// flags 0x401, unclamped). Their purpose is unidentified; they are parsed so
+	// the sound and decal entries below land on the right columns.
+	0x00000401u, 4, 0, 0,			// fRetailField38
+	0x00000401u, 4, 0, 0,			// fRetailField39
+
 	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupFire
 	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupEmpty
 	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupCock

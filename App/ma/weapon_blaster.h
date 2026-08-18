@@ -129,6 +129,10 @@ private:
 
 		CDamageProfile *pDamageProfile;		// Damage profile for each pellet
 
+		// PC port: retail-only pair, see the vocabulary in weapon_blaster.cpp
+		f32 fRetailField38;
+		f32 fRetailField39;
+
 		// Sound Effects
 		CFSoundGroup *pSoundGroupFire;		// Fire sound
 		CFSoundGroup *pSoundGroupEmpty;		// Empty sound
