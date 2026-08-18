@@ -136,93 +136,44 @@ static const u32 _uNumCollectableTypes		= sizeof( _collectableTypes ) / sizeof( 
 
 static CCollectableBuilder _CollectableBuilder;
 
+// PC port: this must match the recovered vocabulary below field for field, in
+// order and in size - fgamedata writes into it sequentially. pszMeshAnimName
+// and fHUDScaleSpecialEUK are no longer carried by the retail data, so they are
+// defaulted after the parse instead of being read from it.
 typedef struct {
 	cchar *pszMeshName;
 	u32 uPoolSize;
 	s32 nAmmoCount;
+	s32 nAmmoCountSecondary;		// retail addition, shares nAmmoCount's type
 	CFSoundGroup *pPickupSound;
 	CFSoundGroup *pPickupSoundWeapon;
 	CFSoundGroup *pRespawnSound;
 	cchar *pszParticleName;
 	cchar *pszRespawnParticleName;
 	cchar *pszEUKMeshName;
-	cchar *pszMeshAnimName;
 	f32 fHUDScale;
-	f32 fHUDScaleSpecialEUK;
+	u32 uRetailTrailing;			// retail addition, replaced fHUDScaleSpecialEUK
 } CollectableUserProp_t;
 
+// PC port: transcribed verbatim from the retail Xbox executable, located by
+// shape with port/xbevocab/xbescan.pl (signature SFFFSSSSSSFF matched exactly
+// one array in the whole image). Relative to this source drop, retail inserted
+// a second ammo-style s32 after nAmmoCount, dropped pszMeshAnimName, and made
+// the trailing field a u32 rather than a second HUD scale. nFlags is a plain
+// u32, so the recovered values are written as-is.
 const FGameData_TableEntry_t CCollectableType::m_aGameDataVocab[] = {
-	// pszMeshName
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL | FGAMEDATA_FLAGS_STRING_NONE_TO_NULL,
-	sizeof( cchar * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// uPoolSize
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_CONVERT_TO_U32 | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_10000,
-
-	// nAmmoCount
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_CONVERT_TO_S32 | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( s32 ),
-	F32_DATATABLE_Neg1,
-	F32_DATATABLE_10000,
-
-	// pPickupSound
-	FGAMEDATA_VOCAB_SOUND_GROUP,
-
-	// pPickupSoundWeapon
-	FGAMEDATA_VOCAB_SOUND_GROUP,
-
-	// pRespawnSound
-	FGAMEDATA_VOCAB_SOUND_GROUP,
-
-	// pszParticleName
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL | FGAMEDATA_FLAGS_STRING_NONE_TO_NULL,
-	sizeof( cchar * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// pszParticleRespawnName
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL | FGAMEDATA_FLAGS_STRING_NONE_TO_NULL,
-	sizeof( cchar * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// pszEUKMeshName
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL | FGAMEDATA_FLAGS_STRING_NONE_TO_NULL,
-	sizeof( cchar * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// pszMeshAnimName
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL | FGAMEDATA_FLAGS_STRING_NONE_TO_NULL,
-	sizeof( cchar * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// fHUDScale
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_POS_EPSILON,
-	F32_DATATABLE_10000,
-
-	// fHUDScaleSpecialEUK
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_POS_EPSILON,
-	F32_DATATABLE_10000,
+	0x00001400u, 4,  0,  0,		// [ 0] pszMeshName
+	0x02000101u, 4,  0, 29,		// [ 1] uPoolSize            (-> u32)
+	0x04000101u, 4,  8, 29,		// [ 2] nAmmoCount           (-> s32)
+	0x04000101u, 4,  8, 29,		// [ 3] nAmmoCountSecondary  (-> s32, retail addition)
+	0x00081000u, 4,  0,  0,		// [ 4] pPickupSound         (sound group)
+	0x00081000u, 4,  0,  0,		// [ 5] pPickupSoundWeapon   (sound group)
+	0x00081000u, 4,  0,  0,		// [ 6] pRespawnSound        (sound group)
+	0x00001400u, 4,  0,  0,		// [ 7] pszParticleName
+	0x00001400u, 4,  0,  0,		// [ 8] pszRespawnParticleName
+	0x00001400u, 4,  0,  0,		// [ 9] pszEUKMeshName
+	0x00000501u, 4,  1, 29,		// [10] fHUDScale
+	0x02000101u, 4,  0, 29,		// [11] uRetailTrailing      (-> u32, retail addition)
 
 	// End of table:
 	FGAMEDATA_VAR_TYPE_COUNT| 0, 0, F32_DATATABLE_0, F32_DATATABLE_0
@@ -2127,9 +2078,9 @@ void CCollectable::_LoadFromGameData( FGameDataTableHandle_t hTable ) {
     pType->m_pszParticleName			= UserProp.pszParticleName;
 	pType->m_pszParticleRespawnName		= UserProp.pszRespawnParticleName;
 	pType->m_pszEUKMeshName				= UserProp.pszEUKMeshName;
-	pType->m_pszMeshAnimName			= UserProp.pszMeshAnimName;
+	pType->m_pszMeshAnimName			= NULL;				// PC port: not present in retail data
 	pType->m_fHUDScale					= UserProp.fHUDScale;
-	pType->m_fHUDScaleSpecialEUK		= UserProp.fHUDScaleSpecialEUK;
+	pType->m_fHUDScaleSpecialEUK		= UserProp.fHUDScale;	// PC port: retail carries only one HUD scale
 
 	flinklist_AddTail( &m_CollectableTypeList, pType );
 
