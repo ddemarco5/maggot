@@ -1223,21 +1223,29 @@ static BOOL _ReadMasterDir( void ) {
 	return FALSE;
 #endif
 
-	// make sure that the master file's file type compiler versions jive with the runtime version numbers
-	if( Header.nFntCompilerVersion != FDATA_PRJFILE_FNT_VERSION ||
-		Header.nCsvCompilerVersion != FDATA_PRJFILE_CSV_VERSION ||
-		Header.nApeCompilerVersion != nApeVersion ||
-		Header.nTgaCompilerVersion != nTgaVersion ||
-		Header.nMtxCompilerVersion != FDATA_PRJFILE_MTX_VERSION ||
-		Header.nSmaCompilerVersion != FDATA_PRJFILE_SMA_VERSION ||
-		Header.nGtCompilerVersion != FDATA_PRJFILE_GT_VERSION ||
-		Header.nWvbCompilerVersion != FDATA_PRJFILE_WVB_VERSION ||
-		Header.nFprCompilerVersion != FDATA_PRJFILE_FPR_VERSION ||
-		Header.nCamCompilerVersion != FDATA_PRJFILE_CAM_VERSION ) {
-		// One or more file type compiler versions don't match...
-		DEVPRINTF( "ffile_ModuleStartup(): One or more file type compiler version mismatchs in '%s', please re-PASM.\n", Fang_ConfigDefs.pszFile_MasterFilePathName );
-		DEVPRINTF( "                       Switching to Directory Mode.\n" );
-		return FALSE;
+	// PC port: the retail disc's data is a few compiler revisions newer than
+	// this source drop expects (every type +1, GT +2; TGA matches). Warn per
+	// type instead of refusing the master file; actual format divergence gets
+	// handled in the individual loaders as it is discovered.
+	{
+		struct { cchar *pszType; u32 nFile, nRuntime; } aVers[] = {
+			{ "FNT", Header.nFntCompilerVersion, FDATA_PRJFILE_FNT_VERSION },
+			{ "CSV", Header.nCsvCompilerVersion, FDATA_PRJFILE_CSV_VERSION },
+			{ "APE", Header.nApeCompilerVersion, nApeVersion },
+			{ "TGA", Header.nTgaCompilerVersion, nTgaVersion },
+			{ "MTX", Header.nMtxCompilerVersion, FDATA_PRJFILE_MTX_VERSION },
+			{ "SMA", Header.nSmaCompilerVersion, FDATA_PRJFILE_SMA_VERSION },
+			{ "GT",  Header.nGtCompilerVersion,  FDATA_PRJFILE_GT_VERSION },
+			{ "WVB", Header.nWvbCompilerVersion, FDATA_PRJFILE_WVB_VERSION },
+			{ "FPR", Header.nFprCompilerVersion, FDATA_PRJFILE_FPR_VERSION },
+			{ "CAM", Header.nCamCompilerVersion, FDATA_PRJFILE_CAM_VERSION },
+		};
+		for( u32 nVer = 0; nVer < sizeof(aVers)/sizeof(aVers[0]); nVer++ ) {
+			if( aVers[nVer].nFile != aVers[nVer].nRuntime ) {
+				DEVPRINTF( "ffile_ModuleStartup(): %s compiler version mismatch (file 0x%02x, runtime 0x%02x) - continuing anyway.\n",
+						   aVers[nVer].pszType, aVers[nVer].nFile, aVers[nVer].nRuntime );
+			}
+		}
 	}
 
 	// Compute dir size...

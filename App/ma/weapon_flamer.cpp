@@ -200,49 +200,102 @@ const FGameData_TableEntry_t CWeaponFlamer::m_aUserPropVocab[] = {
 
 	FGAMEDATA_VOCAB_MESH,			// pMeshEjectClip
 
-	// fSoundRadius:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_10000000,
+	// Retail data inserted seven effect-name strings here (ToastIgnite,
+	// BotIgnite, ToastTrail, ToastImpact, None, None, None); fSoundRadius was
+	// removed from the CSV and is defaulted in InitSystem().
 
-	// hFiringSound:
+	// pszToastIgniteFx:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// pszBotIgniteFx:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// pszToastTrailFx:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// pszToastImpactFx:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// pszRetailUnused1:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// pszRetailUnused2:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// pszRetailUnused3:
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
+	sizeof( char * ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// hFiringSound (TstFire):
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
 	sizeof( u32 ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
-	// hFadeOutSound:
+	// hFadeOutSound (TstTail):
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
 	sizeof( u32 ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
-	// hAttachClipSound:
+	// hBurnSound (TstBurn, retail-added):
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
 	sizeof( u32 ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
-	// hSlapInSound:
+	// hEmptyClickSound (TstMT):
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
 	sizeof( u32 ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
-	// hEjectSound:
+	// hEjectSound (TstEject):
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
 	sizeof( u32 ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_0,
 
-	// hEmptyClickSound:
+	// hAttachClipSound (TstClip):
+	FGAMEDATA_VAR_TYPE_STRING|
+	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
+	sizeof( u32 ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_0,
+
+	// hSlapInSound (TstSlap):
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
 	sizeof( u32 ),
@@ -291,6 +344,11 @@ BOOL CWeaponFlamer::InitSystem( void ) {
 	if( !fgamedata_ReadFileUsingMap( m_aUserPropMapTable, _USER_PROP_FILENAME ) ) {
 		DEVPRINTF( "CWeaponFlamer::InitSystem(): Could not read user properties from file '%s'.\n", _USER_PROP_FILENAME );
 		goto _ExitWithError;
+	}
+
+	// fSoundRadius was dropped from the retail CSV; use a sensible default.
+	for( i=0; i<EUK_COUNT_FLAMER; i++ ) {
+		m_aUserProps[i].fSoundRadius = 300.0f;
 	}
 
 	// Do this for each EUK level...

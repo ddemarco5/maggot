@@ -28,6 +28,7 @@
 #include "ftext.h"
 #include "ffile.h"
 #include "floop.h"
+#include <intrin.h>
 #include "fpadio.h"
 #include "fpad.h"
 #include "fmath.h"
@@ -558,6 +559,8 @@ void gameloop_GetBackgroundColor( CFColorRGB &rRGB ) {
 }
 
 void gameloop_ScheduleExit( void ) {
+	// PC port diagnostic: identify who schedules the exit.
+	fang_DevPrintf( "gameloop_ScheduleExit(): called from %p\n", _ReturnAddress() );
 	_bExitGameloop = TRUE;
 }
 
@@ -911,6 +914,8 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	fperf_TimerReport( FPERF_SIM, FPERF_TIMER_START );
 
 	if( bExitRequest || _bExitGameloop ) {
+		// PC port diagnostic:
+		fang_DevPrintf( "_GameMain(): exiting (bExitRequest=%d, _bExitGameloop=%d)\n", bExitRequest, _bExitGameloop );
 		return FALSE;
 	}
 

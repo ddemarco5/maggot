@@ -415,20 +415,10 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 
 	if( ! uCount )
 	{
-		DEVPRINTF( "[ FPADIO ] Error %u: Nothing has been enumerated !!!\n", __LINE__ );
-		ReleaseMutex( _hPollingThreadMutex );
-		ResumeThread( _hPollingThread );
-		do
-		{
-			Sleep( 10 );
-			GetExitCodeThread( _hPollingThread, &dwExitCode );
-
-		} while( STILL_ACTIVE == dwExitCode );
-		CloseHandle( _hPollingThreadMutex );
-		CloseHandle( _hSamplesAndDevicesMutex );
-		FDX8_SAFE_RELEASE( _pDInput );
-		fres_ReleaseFrame( oTempResFrame );
-		return FPADIO_ERROR;
+		// PC port: don't hard-fail when no game controller is attached. The
+		// game boots with zero pads (hot-plug/keyboard support comes later);
+		// the original dev build refused to start here.
+		DEVPRINTF( "[ FPADIO ] No game controllers attached - continuing without pads.\n" );
 	}
 	//
 	////
@@ -535,11 +525,14 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 	{
 		if( ( _aoDevices[ uIndex ].bAcquired ) &&
 			( FPADIO_INPUT_EMULATION_PLATFORM_NONE != poInit->DX8ONLY_uInputEmulationPlatform ) &&
+			// PC port: an unset emulation device name means "no emulation";
+			// the original strstr(name, "") matched every device and then
+			// asserted on the zero-length string.
+			( poInit->DX8ONLY_pszInputEmulationDevName ) &&
+			( *( poInit->DX8ONLY_pszInputEmulationDevName ) ) &&
 			( strstr( _aoDevices[ uIndex ].oInfo.szName, (char *)poInit->DX8ONLY_pszInputEmulationDevName ) ) )
 		{
 			FASSERT_MSG( poInit->DX8ONLY_pauInputEmulationMap,          "[ FPADIO ] Error: NULL pointer !!!" );
-			FASSERT_MSG( poInit->DX8ONLY_pszInputEmulationDevName,      "[ FPADIO ] Error: NULL pointer !!!" );
-			FASSERT_MSG( *( poInit->DX8ONLY_pszInputEmulationDevName ), "[ FPADIO ] Error: Zero length string !!!" );
 
 			_auInputEmulationPlatform[ uIndex ] = poInit->DX8ONLY_uInputEmulationPlatform;
 

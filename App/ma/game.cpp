@@ -2088,9 +2088,15 @@ BOOL _LoadPhraseTable( void ) {
 	}
 	// get the number of fields in the table
 	i = fgamedata_GetNumFields( hTable );
-	if( i != GAMEPHRASE_NUM_COMMON_STRINGS ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : The phrases table in '%s' didn't contain %d strings as expected.\n", _pszGamePhrasesTableName, GAMEPHRASE_NUM_COMMON_STRINGS );
+	// PC port: retail data carries more phrases than this source drop knows
+	// about; only the first GAMEPHRASE_NUM_COMMON_STRINGS are used, so accept
+	// a larger table (but never a smaller one).
+	if( i < GAMEPHRASE_NUM_COMMON_STRINGS ) {
+		DEVPRINTF( "game::_LoadPhrasesTable() : The phrases table in '%s' contains %d strings, expected at least %d.\n", _pszGamePhrasesTableName, i, GAMEPHRASE_NUM_COMMON_STRINGS );
 		goto _EXIT_WITH_ERROR;
+	}
+	if( i != GAMEPHRASE_NUM_COMMON_STRINGS ) {
+		DEVPRINTF( "game::_LoadPhrasesTable() : Note: phrases table has %d strings (source expects %d) - using the first %d.\n", i, GAMEPHRASE_NUM_COMMON_STRINGS, GAMEPHRASE_NUM_COMMON_STRINGS );
 	}	
 	// walk the string table adding each string to the string table and recording a ptr to them
 	for( i=0; i < GAMEPHRASE_NUM_COMMON_STRINGS; i++ ) {

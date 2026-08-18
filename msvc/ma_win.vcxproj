@@ -347,6 +347,7 @@
     <ClCompile Include="..\App\ma\wpr_system.cpp" />
     <ClCompile Include="..\App\ma\ZipLine.cpp" />
     <ClCompile Include="..\App\ma\zombiebossGame.cpp" />
+    <ClCompile Include="..\port\crashlog\crashlog.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\App\ma\win\ma_win.rc" />

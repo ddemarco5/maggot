@@ -581,7 +581,24 @@ int main( int argc, char **argv )
             return 1;
         }
 
-        aBody.push_back( pOp->nOpcode | nInstrFlags );
+        // DX8 allowed masked writes to the scalar rastout registers (oFog.x,
+        // oPts.x); the DX9 validator requires them unmasked.
+        if ( opDst.nRegType == D3DSPR_RASTOUT && opDst.nRegNum != 0 )
+        {
+            opDst.nWriteMask = D3DSP_WRITEMASK_ALL;
+        }
+
+        // vs_1_1 has no SUB (it arrived in vs_2_0); nvasm expanded it to an
+        // ADD with the second source negated. Do the same.
+        DWORD nOpcode = pOp->nOpcode;
+        bool bNegateLastSrc = false;
+        if ( !g_bPixelShader && nOpcode == D3DSIO_SUB )
+        {
+            nOpcode = D3DSIO_ADD;
+            bNegateLastSrc = true;
+        }
+
+        aBody.push_back( nOpcode | nInstrFlags );
         aBody.push_back( _EmitDest( opDst, nDstMod ) );
         for ( int i = 1; i < pOp->nArgs; i++ )
         {
@@ -590,6 +607,10 @@ int main( int argc, char **argv )
             {
                 fprintf( stderr, "shasm: %s: bad source '%s' in: %s\n", sIn.c_str(), aArgs[i].c_str(), s.c_str() );
                 return 1;
+            }
+            if ( bNegateLastSrc && i == pOp->nArgs - 1 )
+            {
+                opSrc.nSrcMod = (opSrc.nSrcMod == D3DSPSM_NEG) ? D3DSPSM_NONE : D3DSPSM_NEG;
             }
             aBody.push_back( _EmitSrc( opSrc ) );
         }

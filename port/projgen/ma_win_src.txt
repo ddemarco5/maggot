@@ -273,3 +273,4 @@
 ../App/ma/wpr_system.cpp
 ../App/ma/ZipLine.cpp
 ../App/ma/zombiebossGame.cpp
+../port/crashlog/crashlog.cpp

@@ -652,6 +652,22 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 		// make sure that the field and entry data types jive
 		if( !_DoFieldAndEntryTypesMatch( pField, pEntry ) ) {
 			DEVPRINTF( "fgamedata_GetTableData(): Data type mismatch - Field %d of table '%s' is not of the type desired.\n", nFieldIndex, fgamedata_GetTableName(hTableHandle) );
+			// PC port diagnostic: dump the whole table so drift against the
+			// newer retail data can be identified (fields carry their source
+			// string values).
+			{
+				u32 nDump;
+				for( nDump = 0; nDump < pTable->nNumFields; nDump++ ) {
+					FDataGamFile_Field_t *pDumpField = &pTable->paFields[nDump];
+					if( pDumpField->nDataType == FDATA_GAMEFILE_DATA_TYPE_FLOAT ) {
+						DEVPRINTF( "    field %2d: FLOAT  %f\n", nDump, pDumpField->fValue );
+					} else if( pDumpField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) {
+						DEVPRINTF( "    field %2d: STRING '%s'\n", nDump, pDumpField->pszValue );
+					} else {
+						DEVPRINTF( "    field %2d: type %d\n", nDump, pDumpField->nDataType );
+					}
+				}
+			}
 			return FALSE;
 		}
 		

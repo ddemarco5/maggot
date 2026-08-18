@@ -101,15 +101,27 @@ private:
 
 		FMesh_t *pMeshEjectClip;			// Eject clip mesh
 
-		f32 fSoundRadius;					// Distance sound from this weapon travels
+		// Retail data (APE 0x45-era) inserted seven effect-name strings here
+		// (this source drop predates them; wired up as discovered):
+		cchar *pszToastIgniteFx;			// 'ToastIgnite'
+		cchar *pszBotIgniteFx;				// 'BotIgnite'
+		cchar *pszToastTrailFx;				// 'ToastTrail'
+		cchar *pszToastImpactFx;			// 'ToastImpact'
+		cchar *pszRetailUnused1;			// 'None' in retail data
+		cchar *pszRetailUnused2;			// 'None' in retail data
+		cchar *pszRetailUnused3;			// 'None' in retail data
 
-		// Sound Effects
+		// Sound Effects (retail order: TstFire/TstTail/TstBurn/TstMT/TstEject/TstClip/TstSlap)
 		FSndFx_FxHandle_t hFiringSound;		// The looping sound made when firing
 		FSndFx_FxHandle_t hFadeOutSound;	// The sound made when done firing
+		FSndFx_FxHandle_t hBurnSound;		// Retail-added burn loop
+		FSndFx_FxHandle_t hEmptyClickSound;	// The sound made when the trigger is pulled while there is no ammo
+		FSndFx_FxHandle_t hEjectSound;		// The sound made when the clip is ejected
 		FSndFx_FxHandle_t hAttachClipSound;	// The sound made when the clip is attached
 		FSndFx_FxHandle_t hSlapInSound;		// The sound made when the clip is slapped in
-		FSndFx_FxHandle_t hEjectSound;		// The sound made when the clip is ejected
-		FSndFx_FxHandle_t hEmptyClickSound;	// The sound made when the trigger is pulled while there is no ammo
+
+		// No longer present in retail CSV; defaulted in InitSystem():
+		f32 fSoundRadius;					// Distance sound from this weapon travels
 	} _UserProps_t;
 
 

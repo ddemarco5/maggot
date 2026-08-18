@@ -181,6 +181,21 @@ CMa_winDlg *CMa_winDlg::m_pMainDialog = NULL;
 
 static void _DevPrintf( cchar *pszFormat, FANG_VA_LIST Args ) {
 	_pWinPrintf->Printf( pszFormat, Args );
+
+	// PC port: tee dev output into ma_win.log beside the executable so boot
+	// progress survives a crash.
+	static FILE *_pLogFile;
+	if( !_pLogFile ) {
+		static char szLogPath[MAX_PATH];
+		GetModuleFileName( NULL, szLogPath, MAX_PATH );
+		char *pszSlash = strrchr( szLogPath, '\\' );
+		strcpy( pszSlash ? pszSlash + 1 : szLogPath, "ma_win.log" );
+		_pLogFile = fopen( szLogPath, "wt" );
+	}
+	if( _pLogFile ) {
+		vfprintf( _pLogFile, pszFormat, Args );
+		fflush( _pLogFile );
+	}
 }
 
 long CMa_winDlg::OnGameloopExit( WPARAM wParam, LPARAM lParam ) {
@@ -254,7 +269,16 @@ BOOL CMa_winDlg::OnInitDialog()
 	// TODO: Add extra initialization here
 	::SetProp( GetSafeHwnd(), Mawin_pszExeName, (HANDLE)1 );
 
-	CSettings::SetSettingsFilename( "ma_win.ini" );
+	// Resolve the settings file next to the executable. (A bare relative name
+	// makes Get/WritePrivateProfileString use C:\Windows, which is read-only
+	// on modern systems.)
+	{
+		static char szIniPath[MAX_PATH];
+		GetModuleFileName( NULL, szIniPath, MAX_PATH );
+		char *pszSlash = strrchr( szIniPath, '\\' );
+		strcpy( pszSlash ? pszSlash + 1 : szIniPath, "ma_win.ini" );
+		CSettings::SetSettingsFilename( szIniPath );
+	}
 	CSettings::SetApplicationName( "ma_win" );
 
 	// get the default values from our settings file
@@ -373,7 +397,16 @@ BOOL CMa_winDlg::OnInitDialog()
 	fang_Init();
 	Fang_ConfigDefs.nRes_HeapBytes = ( (64)*1024*1024 );// add 24 extra megs for windows uncompressed audio
 	Fang_ConfigDefs.pszFile_MasterFilePathName = m_sMasterFile;
-	Fang_ConfigDefs.pszMovie_BasePathName = _MASTER_MOVIE_PATH;
+	// Movies live in a "Movies" directory beside the master file (matches the
+	// Xbox disc layout) instead of the original dev machine's C:\art\MOVIES.
+	{
+		static char szMoviePath[MAX_PATH];
+		strncpy( szMoviePath, (cchar *)m_sMasterFile, MAX_PATH - 16 );
+		szMoviePath[MAX_PATH - 16] = 0;
+		char *pszSlash = strrchr( szMoviePath, '\\' );
+		strcpy( pszSlash ? pszSlash + 1 : szMoviePath, "Movies\\" );
+		Fang_ConfigDefs.pszMovie_BasePathName = szMoviePath;
+	}
 	Fang_ConfigDefs.pFang_FcnPrintf = _DevPrintf;
 	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 36 * 1024));
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;

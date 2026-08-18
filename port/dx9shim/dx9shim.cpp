@@ -238,6 +238,11 @@ HRESULT fdx9_DeleteVertexShader( IDirect3DDevice9 *pDev, DWORD nHandle )
 
 HRESULT fdx9_CreatePixelShader( IDirect3DDevice9 *pDev, const DWORD *pFunction, DWORD *pHandle )
 {
+    if ( !pFunction )
+    {
+        return D3DERR_INVALIDCALL;
+    }
+
     UINT nSlot;
     for ( nSlot = 0; nSlot < DX9SHIM_MAX_PSHADERS; nSlot++ )
     {
