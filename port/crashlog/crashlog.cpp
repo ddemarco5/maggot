@@ -135,7 +135,9 @@ static void _WriteStack( FILE *pFile, HANDLE hThread, CONTEXT *pContext )
 // Crash reporting
 //////////////////////////////////////////////////////////////////////////////////////
 
-static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
+static volatile LONG _bCrashReported;
+
+static void _WriteCrashReport( EXCEPTION_POINTERS *pInfo, const char *pszWhen )
 {
     char szPath[MAX_PATH];
     _BuildLogPath( szPath, "crash.log" );
@@ -143,12 +145,12 @@ static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
     FILE *pFile = fopen( szPath, "wt" );
     if ( !pFile )
     {
-        return EXCEPTION_CONTINUE_SEARCH;
+        return;
     }
 
     EXCEPTION_RECORD *pRec = pInfo->ExceptionRecord;
-    fprintf( pFile, "Unhandled exception 0x%08lx at 0x%p\n",
-             pRec->ExceptionCode, pRec->ExceptionAddress );
+    fprintf( pFile, "%s exception 0x%08lx at 0x%p\n",
+             pszWhen, pRec->ExceptionCode, pRec->ExceptionAddress );
     if ( pRec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && pRec->NumberParameters >= 2 )
     {
         fprintf( pFile, "Access violation %s address 0x%p\n",
@@ -160,7 +162,42 @@ static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
     _WriteStack( pFile, GetCurrentThread(), &Context );
 
     fclose( pFile );
+}
+
+static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
+{
+    if ( InterlockedExchange( (LONG *)&_bCrashReported, 1 ) == 0 )
+    {
+        _WriteCrashReport( pInfo, "Unhandled" );
+    }
+
     return EXCEPTION_CONTINUE_SEARCH;   // let WER/debugger see it too
+}
+
+// The game thread runs under MFC, whose message loop can catch structured
+// exceptions before the unhandled filter above ever sees them - the process
+// then unwinds and exits with no report written. A first-chance vectored
+// handler runs before any of that, so the fault gets recorded either way.
+// Only hard faults are logged, and the exception is always passed along
+// untouched so normal handling is unaffected.
+static LONG CALLBACK _VectoredHandler( EXCEPTION_POINTERS *pInfo )
+{
+    DWORD nCode = pInfo->ExceptionRecord->ExceptionCode;
+
+    if ( nCode == EXCEPTION_ACCESS_VIOLATION ||
+         nCode == EXCEPTION_ILLEGAL_INSTRUCTION ||
+         nCode == EXCEPTION_PRIV_INSTRUCTION ||
+         nCode == EXCEPTION_STACK_OVERFLOW ||
+         nCode == EXCEPTION_INT_DIVIDE_BY_ZERO ||
+         nCode == EXCEPTION_ARRAY_BOUNDS_EXCEEDED )
+    {
+        if ( InterlockedExchange( (LONG *)&_bCrashReported, 1 ) == 0 )
+        {
+            _WriteCrashReport( pInfo, "First-chance" );
+        }
+    }
+
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -243,6 +280,7 @@ struct CrashLogInstaller_t
     CrashLogInstaller_t()
     {
         SetUnhandledExceptionFilter( _CrashFilter );
+        AddVectoredExceptionHandler( 1 /*call first*/, _VectoredHandler );
 
         DWORD nThreadId;
         HANDLE hThread = CreateThread( NULL, 0, _WatchdogThread, NULL, 0, &nThreadId );

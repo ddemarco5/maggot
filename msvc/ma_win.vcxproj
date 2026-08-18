@@ -30,8 +30,8 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
-    <OutDir>$(SolutionDir)out\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)out\obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <OutDir>$(SolutionDir)..\..\build\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)..\..\build\obj\$(ProjectName)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -49,8 +49,12 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
       <AdditionalDependencies>fang2win.lib;smallamx.lib;d3d9.lib;dinput8.lib;dxguid.lib;winmm.lib;dsound.lib;msacm32.lib;ws2_32.lib;binkw32.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalLibraryDirectories>$(SolutionDir)out\$(Configuration);..\Lib\Bink;..\App\ma\win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\..\build\$(Configuration);..\Lib\Bink;..\App\ma\win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul</Command>
+      <Message>Staging binkw32.dll</Message>
+    </PostBuildEvent>
     <ResourceCompile>
       <PreprocessorDefinitions>_AFXDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>..\App\ma;..\Lib\Fang2;..\Lib\SmallAMX;..\port\dx9shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

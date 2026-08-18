@@ -41,7 +41,7 @@
 // screenshot vars
 static u32 _nScreenshotFlag = _SINGLE_SHOT;// default to single shot
 static BOOL _bScreenShotsSystemOK = FALSE;
-static ScreenGrabOutputType_e _nType = SCREEN_GRAB_OUTPUT_TYPE_TGA;// default to tga
+static ScreenGrabOutputType_e _nType = SCREEN_GRAB_OUTPUT_TYPE_JPEG;// PC port: default to jpeg (a TGA frame is 1.4MB)
 
 //===================
 // private prototypes

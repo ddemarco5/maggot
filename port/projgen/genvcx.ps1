@@ -44,8 +44,10 @@ if ($mfcLine) { [void]$sb.Append($mfcLine) }
 [void]$sb.AppendLine('  </PropertyGroup>')
 [void]$sb.AppendLine('  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />')
 [void]$sb.AppendLine('  <PropertyGroup>')
-[void]$sb.AppendLine('    <OutDir>$(SolutionDir)out\$(Configuration)\</OutDir>')
-[void]$sb.AppendLine('    <IntDir>$(SolutionDir)out\obj\$(ProjectName)\$(Configuration)\</IntDir>')
+# Build output goes to the top-level build\ folder described in PORT_PLAN §8
+# (SolutionDir is src\msvc\, so ..\.. is the project root).
+[void]$sb.AppendLine('    <OutDir>$(SolutionDir)..\..\build\$(Configuration)\</OutDir>')
+[void]$sb.AppendLine('    <IntDir>$(SolutionDir)..\..\build\obj\$(ProjectName)\$(Configuration)\</IntDir>')
 [void]$sb.AppendLine('  </PropertyGroup>')
 [void]$sb.AppendLine('  <ItemDefinitionGroup>')
 [void]$sb.AppendLine('    <ClCompile>')
@@ -67,6 +69,13 @@ if ($mfcLine) { [void]$sb.Append($mfcLine) }
 if ($Libs)    { [void]$sb.AppendLine("      <AdditionalDependencies>$Libs;%(AdditionalDependencies)</AdditionalDependencies>") }
 if ($LibDirs) { [void]$sb.AppendLine("      <AdditionalLibraryDirectories>$LibDirs;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>") }
 [void]$sb.AppendLine('    </Link>')
+if ($Type -eq 'exe') {
+    # Keep the game's runtime DLL beside the executable.
+    [void]$sb.AppendLine('    <PostBuildEvent>')
+    [void]$sb.AppendLine('      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul</Command>')
+    [void]$sb.AppendLine('      <Message>Staging binkw32.dll</Message>')
+    [void]$sb.AppendLine('    </PostBuildEvent>')
+}
 if ($Mfc) {
     [void]$sb.AppendLine('    <ResourceCompile>')
     [void]$sb.AppendLine('      <PreprocessorDefinitions>_AFXDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>')

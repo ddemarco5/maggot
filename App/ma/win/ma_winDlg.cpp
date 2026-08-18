@@ -299,8 +299,9 @@ BOOL CMa_winDlg::OnInitDialog()
 	UpdateArmServoCheckbox( Settings.m_nServoArmLevel );
 
 	// set the default screenshot radio button state
+	// PC port: JPEG by default - a TGA frame is 1.4MB and awkward to share.
 	((CButton *)GetDlgItem( IDC_SINGLE ))->SetCheck( TRUE );
-	((CButton *)GetDlgItem( IDC_TGA ))->SetCheck( TRUE );
+	((CButton *)GetDlgItem( IDC_JPEG ))->SetCheck( TRUE );
 	
 	// set the default animation playback radio button state
 	((CButton *)GetDlgItem( IDC_REALTIME_FPS ))->SetCheck( TRUE );
