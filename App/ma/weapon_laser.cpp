@@ -94,177 +94,83 @@ CFTexInst CWeaponLaser::m_aTracerTexInst[EUK_COUNT_LASER];
 
 // This table describes to fgamedata how our user property table is to be interpreted:
 const FGameData_TableEntry_t CWeaponLaser::m_aUserPropVocab[] = {
-	// apszMeshName[_MESH_WEAPON]:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// pszBonePrimaryFire:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// pszMuzzleFlashName:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// fClipAmmoMax:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_Neg1,
-	F32_DATATABLE_65534,
-
-	// fReserveAmmoMax:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_Neg1,
-	F32_DATATABLE_65534,
-
-	// fRoundsPerSec:
-	// fOORoundsPerSec:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO | FGAMEDATA_FLAGS_FLOAT_OO_X,
-	sizeof( f32 ) * 2,
-	F32_DATATABLE_Pt001,
-	F32_DATATABLE_1000,
-
-	// fWeaponCullDist:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// fRocketsInPoolCount:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_1,
-	F32_DATATABLE_1000,
-
-	// fMaxLiveRange:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_1,
-	F32_DATATABLE_100000,
-
-	// fUnitRecoil:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_1,
-
-	// fRocketCullDist:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// fRechargeRate:
-	// fOORechargeRate:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO | FGAMEDATA_FLAGS_FLOAT_OO_X,
-	sizeof( f32 ) * 2,
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// fRocketSpeed:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_1,
-	F32_DATATABLE_100000,
-
-	// fTracerLength
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_500,
-
-	// fTracerWidth
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_10,
-
-	// fDistFromWeaponOrigToMuzzle:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_1,
-	F32_DATATABLE_100000,
-
-	// fMinTargetAssistDist:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// fMaxTargetAssistDist:
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// pszL12_TexName
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// pszMuzzleTex
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// fMuzzleWidth
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// fMuzzleHeight
-	FGAMEDATA_VAR_TYPE_FLOAT|
-	FGAMEDATA_FLAGS_FLOAT_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
-	sizeof( f32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_100000,
-
-	// pszDamageProfile:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hFiringSound:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	FGAMEDATA_VOCAB_DECAL_DEF,
+	// PC port: transcribed verbatim from the retail executable via
+	// port/xbevocab/xbevocab.pl. Retail reworked this weapon (it gained charge
+	// and burst modes this source predates), so most float slots have no
+	// counterpart here and are simply parsed. See docs/laser-field-mapping.md.
+	0x00000400u,  4,   0,   0,	// [ 0] STRING
+	0x00000400u,  4,   0,   0,	// [ 1] STRING
+	0x00000400u,  4,   0,   0,	// [ 2] STRING
+	0x00000501u,  4,   0,   9,	// [ 3] FLOAT
+	0x00000501u,  4,   0,   9,	// [ 4] FLOAT
+	0x00000501u,  4,   0,   9,	// [ 5] FLOAT
+	0x00000501u,  4,   0,   9,	// [ 6] FLOAT
+	0x00000501u,  4,   8,  30,	// [ 7] FLOAT
+	0x00000d01u,  8,   4,  26,	// [ 8] FLOAT (paired: value + derived)
+	0x00000501u,  4,   0,   9,	// [ 9] FLOAT
+	0x00000501u,  4,   2,  33,	// [10] FLOAT
+	0x00000501u,  4,   2,  33,	// [11] FLOAT
+	0x00000501u,  4,   2,  22,	// [12] FLOAT
+	0x00000501u,  4,   2,  29,	// [13] FLOAT
+	0x00000501u,  4,   0,  32,	// [14] FLOAT
+	0x00000501u,  4,   0,  32,	// [15] FLOAT
+	0x00000901u,  4,   5,  32,	// [16] FLOAT
+	0x00000501u,  4,   5,  32,	// [17] FLOAT
+	0x00000501u,  4,   5,  32,	// [18] FLOAT
+	0x00000501u,  4,   0,   9,	// [19] FLOAT
+	0x00000501u,  4,   2,  33,	// [20] FLOAT
+	0x00000501u,  4,   2,  33,	// [21] FLOAT
+	0x00000501u,  4,   2,  22,	// [22] FLOAT
+	0x00000501u,  4,   2,  29,	// [23] FLOAT
+	0x00000501u,  4,   0,  32,	// [24] FLOAT
+	0x00000501u,  4,   0,  32,	// [25] FLOAT
+	0x00000901u,  4,   5,  32,	// [26] FLOAT
+	0x00000501u,  4,   5,  32,	// [27] FLOAT
+	0x00000501u,  4,   5,  32,	// [28] FLOAT
+	0x00000501u,  4,   0,   9,	// [29] FLOAT
+	0x00000501u,  4,   0,   9,	// [30] FLOAT
+	0x00000501u,  4,   0,   9,	// [31] FLOAT
+	0x00000501u,  4,   0,  32,	// [32] FLOAT
+	0x00000501u,  4,   0,  32,	// [33] FLOAT
+	0x00000501u,  4,   0,  32,	// [34] FLOAT
+	0x00000501u,  4,   5,  15,	// [35] FLOAT
+	0x00000501u,  4,   5,  15,	// [36] FLOAT
+	0x00000501u,  4,   0,   9,	// [37] FLOAT
+	0x00000501u,  4,   0,   9,	// [38] FLOAT
+	0x00000501u,  4,   0,  32,	// [39] FLOAT
+	0x00000501u,  4,   0,   9,	// [40] FLOAT
+	0x00000501u,  4,   0,  32,	// [41] FLOAT
+	0x00000501u,  4,   0,   9,	// [42] FLOAT
+	0x00000501u,  4,   0,  32,	// [43] FLOAT
+	0x00000501u,  4,   0,   9,	// [44] FLOAT
+	0x00000501u,  4,   0,  32,	// [45] FLOAT
+	0x00000501u,  4,   0,  32,	// [46] FLOAT
+	0x00005000u,  4,   0,   0,	// [47] STRING
+	0x00005000u,  4,   0,   0,	// [48] STRING
+	0x00005000u,  4,   0,   0,	// [49] STRING
+	0x00005000u,  4,   0,   0,	// [50] STRING
+	0x00005000u,  4,   0,   0,	// [51] STRING
+	0x00005000u,  4,   0,   0,	// [52] STRING
+	0x00000901u,  4,   4,  32,	// [53] FLOAT
+	0x00000901u,  4,   4,  32,	// [54] FLOAT
+	0x00004101u,  4,   0,  22,	// [55] FLOAT
+	0x00000401u,  4,   0,   0,	// [56] FLOAT
+	0x00000401u,  4,   0,   0,	// [57] FLOAT
+	0x00000401u,  4,   0,   0,	// [58] FLOAT
+	0x00101000u,  4,   0,   0,	// [59] STRING
+	0x00101000u,  4,   0,   0,	// [60] STRING
+	0x00101000u,  4,   0,   0,	// [61] STRING
+	0x00101000u,  4,   0,   0,	// [62] STRING
+	0x00041000u,  4,   0,   0,	// [63] STRING
+	0x00041000u,  4,   0,   0,	// [64] STRING
+	0x00081000u,  4,   0,   0,	// [65] STRING
+	0x00081000u,  4,   0,   0,	// [66] STRING
+	0x00081000u,  4,   0,   0,	// [67] STRING
+	0x00081000u,  4,   0,   0,	// [68] STRING
+	0x00081000u,  4,   0,   0,	// [69] STRING
+	0x00081000u,  4,   0,   0,	// [70] STRING
+	0x00800000u,  4,   0,   0,	// [71] STRING
+	0x00800000u,  4,   0,   0,	// [72] STRING
 
 	// End of table:
 	FGAMEDATA_VAR_TYPE_COUNT| 0, 0, F32_DATATABLE_0, F32_DATATABLE_0
