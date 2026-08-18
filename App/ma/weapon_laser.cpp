@@ -1117,10 +1117,24 @@ void CWeaponLaser::ClassHierarchyWork( void ) {
 		// Replenish the energy.
 		m_fRechargeCntDn -= FLoop_fPreviousLoopSecs;
 
-		while(m_fRechargeCntDn <= 0.0f)
+		// A recharge interval of zero never advances the countdown, so this
+		// loop would spin forever. It reads zero whenever this weapon's user
+		// properties failed to load - which is the case while w_laser.csv is
+		// still ahead of this build - and would do the same if the value were
+		// ever authored as zero.
+		f32 fRechargeInterval = m_aUserProps[m_nUpgradeLevel].fOORechargeRate;	// JUSTIN: Get this from a CSV.
+
+		if(fRechargeInterval > 0.0f)
 		{
-			m_fRechargeCntDn += m_aUserProps[m_nUpgradeLevel].fOORechargeRate;			// JUSTIN: Get this from a CSV.
-			SetClipAmmo(GetClipAmmo() + 1);
+			while(m_fRechargeCntDn <= 0.0f)
+			{
+				m_fRechargeCntDn += fRechargeInterval;
+				SetClipAmmo(GetClipAmmo() + 1);
+			}
+		}
+		else
+		{
+			m_fRechargeCntDn = 0.0f;
 		}
 	}
 

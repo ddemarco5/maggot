@@ -1,10 +1,20 @@
 //////////////////////////////////////////////////////////////////////////////////////
-// crashlog.cpp - Unhandled-exception logger for the PC port.
+// crashlog.cpp - Crash and hang diagnostics for the PC port.
 //
-// On any unhandled SEH exception, writes crash.log beside the executable with
-// the exception code/address and a symbolized x86 stack walk (dbghelp), using
-// the .pdb produced by the build. Installed by a global constructor, so simply
-// linking this file into the exe enables it.
+// Two facilities, both writing beside the executable and both relying only on
+// the system dbghelp plus the .pdb the build already produces:
+//
+//   crash.log - written from an unhandled-exception filter: the exception
+//               code/address and a symbolized stack walk. A call through a
+//               NULL pointer leaves no frame to start from, so the walk
+//               resumes at the return address on top of the stack.
+//
+//   hang.log  - written by a watchdog thread when the game loop stops calling
+//               crashlog_Pet() for _HANG_TIMEOUT_MS. It suspends the game
+//               thread, walks it, and lets it go again. This is how we get a
+//               stack out of a wedged build without a debugger attached.
+//
+// Installed by a global constructor, so linking this file in is enough.
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include <windows.h>
@@ -13,62 +23,70 @@
 
 #pragma comment( lib, "dbghelp.lib" )
 
-static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
+// Level loads legitimately stall the loop for ~20s, so keep well clear of that.
+#define _HANG_TIMEOUT_MS	45000
+
+static volatile DWORD _nGameThreadId;
+static volatile DWORD _nLastPetTicks;
+static volatile LONG  _bHangReported;
+static BOOL           _bSymbolsReady;
+
+//////////////////////////////////////////////////////////////////////////////////////
+
+static void _BuildLogPath( char *pszDest, const char *pszLeafName )
 {
-    char szPath[MAX_PATH];
-    GetModuleFileNameA( NULL, szPath, MAX_PATH );
-    char *pszSlash = strrchr( szPath, '\\' );
-    strcpy( pszSlash ? pszSlash + 1 : szPath, "crash.log" );
+    GetModuleFileNameA( NULL, pszDest, MAX_PATH );
+    char *pszSlash = strrchr( pszDest, '\\' );
+    strcpy( pszSlash ? pszSlash + 1 : pszDest, pszLeafName );
+}
 
-    FILE *pFile = fopen( szPath, "wt" );
-    if ( !pFile )
+static void _EnsureSymbols( void )
+{
+    if ( !_bSymbolsReady )
     {
-        return EXCEPTION_CONTINUE_SEARCH;
+        SymSetOptions( SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS );
+        SymInitialize( GetCurrentProcess(), NULL, TRUE );
+        _bSymbolsReady = TRUE;
     }
+}
 
-    EXCEPTION_RECORD *pRec = pInfo->ExceptionRecord;
-    fprintf( pFile, "Unhandled exception 0x%08lx at 0x%p\n",
-             pRec->ExceptionCode, pRec->ExceptionAddress );
-    if ( pRec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && pRec->NumberParameters >= 2 )
-    {
-        fprintf( pFile, "Access violation %s address 0x%p\n",
-                 pRec->ExceptionInformation[0] ? "writing" : "reading",
-                 (void *)pRec->ExceptionInformation[1] );
-    }
-
+// Walks one thread's stack and writes it symbolized. The context is modified
+// in place by StackWalk64, so callers must pass a copy they own.
+static void _WriteStack( FILE *pFile, HANDLE hThread, CONTEXT *pContext )
+{
     HANDLE hProcess = GetCurrentProcess();
-    SymSetOptions( SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS );
-    SymInitialize( hProcess, NULL, TRUE );
 
-    CONTEXT Context = *pInfo->ContextRecord;
+    _EnsureSymbols();
+
     STACKFRAME64 Frame;
     memset( &Frame, 0, sizeof( Frame ) );
-    Frame.AddrPC.Offset    = Context.Eip;
+    Frame.AddrPC.Offset    = pContext->Eip;
     Frame.AddrPC.Mode      = AddrModeFlat;
-    Frame.AddrFrame.Offset = Context.Ebp;
+    Frame.AddrFrame.Offset = pContext->Ebp;
     Frame.AddrFrame.Mode   = AddrModeFlat;
-    Frame.AddrStack.Offset = Context.Esp;
+    Frame.AddrStack.Offset = pContext->Esp;
     Frame.AddrStack.Mode   = AddrModeFlat;
 
     // A call through a NULL pointer leaves nothing to walk from: the return
     // address is sitting on top of the stack, so start there instead.
-    if ( Context.Eip == 0 )
+    if ( pContext->Eip == 0 )
     {
-        const DWORD *pnStack = (const DWORD *)Context.Esp;
+        const DWORD *pnStack = (const DWORD *)pContext->Esp;
 
         if ( !IsBadReadPtr( pnStack, sizeof( DWORD ) ) )
         {
             fprintf( pFile, "Called through a NULL pointer; resuming the walk at the caller.\n" );
             Frame.AddrPC.Offset = pnStack[0];
-            Context.Eip         = pnStack[0];
+            pContext->Eip       = pnStack[0];
         }
     }
 
     fprintf( pFile, "\nStack:\n" );
+
     for ( int i = 0; i < 64; i++ )
     {
-        if ( !StackWalk64( IMAGE_FILE_MACHINE_I386, hProcess, GetCurrentThread(),
-                           &Frame, &Context, NULL, SymFunctionTableAccess64,
+        if ( !StackWalk64( IMAGE_FILE_MACHINE_I386, hProcess, hThread,
+                           &Frame, pContext, NULL, SymFunctionTableAccess64,
                            SymGetModuleBase64, NULL ) || !Frame.AddrPC.Offset )
         {
             break;
@@ -94,6 +112,7 @@ static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
             IMAGEHLP_LINE64 Line;
             Line.SizeOfStruct = sizeof( Line );
             DWORD nLineDisp = 0;
+
             if ( SymGetLineFromAddr64( hProcess, Frame.AddrPC.Offset, &nLineDisp, &Line ) )
             {
                 fprintf( pFile, "  %2d %s!%s+0x%I64x  [%s:%lu]\n",
@@ -110,13 +129,127 @@ static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
                      Frame.AddrPC.Offset - nModBase );
         }
     }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////
+// Crash reporting
+//////////////////////////////////////////////////////////////////////////////////////
+
+static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
+{
+    char szPath[MAX_PATH];
+    _BuildLogPath( szPath, "crash.log" );
+
+    FILE *pFile = fopen( szPath, "wt" );
+    if ( !pFile )
+    {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    EXCEPTION_RECORD *pRec = pInfo->ExceptionRecord;
+    fprintf( pFile, "Unhandled exception 0x%08lx at 0x%p\n",
+             pRec->ExceptionCode, pRec->ExceptionAddress );
+    if ( pRec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && pRec->NumberParameters >= 2 )
+    {
+        fprintf( pFile, "Access violation %s address 0x%p\n",
+                 pRec->ExceptionInformation[0] ? "writing" : "reading",
+                 (void *)pRec->ExceptionInformation[1] );
+    }
+
+    CONTEXT Context = *pInfo->ContextRecord;
+    _WriteStack( pFile, GetCurrentThread(), &Context );
 
     fclose( pFile );
     return EXCEPTION_CONTINUE_SEARCH;   // let WER/debugger see it too
 }
 
+//////////////////////////////////////////////////////////////////////////////////////
+// Hang watchdog
+//////////////////////////////////////////////////////////////////////////////////////
+
+// Called once per game-loop iteration to say the loop is still turning.
+extern "C" void crashlog_Pet( void )
+{
+    _nGameThreadId = GetCurrentThreadId();
+    _nLastPetTicks = GetTickCount();
+    _bHangReported = 0;
+}
+
+static DWORD WINAPI _WatchdogThread( LPVOID pParam )
+{
+    (void)pParam;
+
+    for ( ;; )
+    {
+        Sleep( 1000 );
+
+        DWORD nThreadId = _nGameThreadId;
+
+        if ( !nThreadId || _bHangReported )
+        {
+            continue;   // loop has not started yet, or this hang is already reported
+        }
+
+        if ( ( GetTickCount() - _nLastPetTicks ) < _HANG_TIMEOUT_MS )
+        {
+            continue;
+        }
+
+        if ( InterlockedExchange( (LONG *)&_bHangReported, 1 ) != 0 )
+        {
+            continue;
+        }
+
+        HANDLE hThread = OpenThread( THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                                     FALSE, nThreadId );
+        if ( !hThread )
+        {
+            continue;
+        }
+
+        if ( SuspendThread( hThread ) != (DWORD)-1 )
+        {
+            CONTEXT Context;
+            memset( &Context, 0, sizeof( Context ) );
+            Context.ContextFlags = CONTEXT_FULL;
+
+            if ( GetThreadContext( hThread, &Context ) )
+            {
+                char szPath[MAX_PATH];
+                _BuildLogPath( szPath, "hang.log" );
+
+                FILE *pFile = fopen( szPath, "wt" );
+                if ( pFile )
+                {
+                    fprintf( pFile, "Game loop has not ticked for %lu ms - stack of thread %lu:\n",
+                             (unsigned long)( GetTickCount() - _nLastPetTicks ),
+                             (unsigned long)nThreadId );
+                    _WriteStack( pFile, hThread, &Context );
+                    fclose( pFile );
+                }
+            }
+
+            ResumeThread( hThread );
+        }
+
+        CloseHandle( hThread );
+    }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////
+
 struct CrashLogInstaller_t
 {
-    CrashLogInstaller_t() { SetUnhandledExceptionFilter( _CrashFilter ); }
+    CrashLogInstaller_t()
+    {
+        SetUnhandledExceptionFilter( _CrashFilter );
+
+        DWORD nThreadId;
+        HANDLE hThread = CreateThread( NULL, 0, _WatchdogThread, NULL, 0, &nThreadId );
+        if ( hThread )
+        {
+            CloseHandle( hThread );
+        }
+    }
 };
 static CrashLogInstaller_t _CrashLogInstaller;

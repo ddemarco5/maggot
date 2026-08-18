@@ -29,6 +29,7 @@
 #include "ffile.h"
 #include "floop.h"
 #include <intrin.h>
+extern "C" void crashlog_Pet( void );	// PC port: hang watchdog (port/crashlog)
 #include "fpadio.h"
 #include "fpad.h"
 #include "fmath.h"
@@ -908,6 +909,10 @@ static void _GameTerm( FLoopTermCode_t nTermCode, void *pParameter ) {
 // Called once per game loop.
 static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	GameloopInitParm_t *pParm = (GameloopInitParm_t *)pParameter;
+
+	// PC port: tell the hang watchdog (port/crashlog) the loop is still
+	// turning. If this stops being reached, it dumps this thread's stack.
+	crashlog_Pet();
 
 	fperf_TimerReport( FPERF_FRAME, FPERF_TIMER_END );
 	fperf_TimerReport( FPERF_FRAME, FPERF_TIMER_START );
