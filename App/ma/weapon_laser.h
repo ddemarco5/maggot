@@ -85,6 +85,12 @@ private:
 	typedef struct {						// NOTE: If you change this structure, you must also change _Anim_e and m_aUserPropVocab
 		cchar *apszMeshName[_MESH_COUNT];	// Mesh names
 
+		// Retail data carries two strings here that this source drop predates:
+		// the fire-point bone name and a muzzle-flash name. Parsed so the rest
+		// of the row lines up; wired up as needed.
+		cchar *pszBonePrimaryFire;			// e.g. "Primary_Fire"
+		cchar *pszMuzzleFlashName;			// e.g. "TF_1shot_01"
+
 		f32 fClipAmmoMax;					// Maximum number of clip rounds (<0 means infinite)
 		f32 fReserveAmmoMax;				// Maximum number of reserve rounds (<0 means infinite)
 		f32 fRoundsPerSec;					// Maximum fire rate

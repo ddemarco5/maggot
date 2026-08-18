@@ -2117,10 +2117,16 @@ BOOL _LoadPhraseTable( void ) {
 	}
 	// get the number of fields in the table
 	i = fgamedata_GetNumFields( hTable );
-	if( i != GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : The phrases table in '%s' didn't contain %d strings as expected.\n", _pszPlatformPhrasesTableName, GAMEPHRASE_NUM_PLATFORM_STRINGS );
+	// PC port: as with the common table above, retail data carries more strings
+	// than this source drop knows about; only the first
+	// GAMEPHRASE_NUM_PLATFORM_STRINGS are read.
+	if( i < GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
+		DEVPRINTF( "game::_LoadPhrasesTable() : The phrases table in '%s' contains %d strings, expected at least %d.\n", _pszPlatformPhrasesTableName, i, GAMEPHRASE_NUM_PLATFORM_STRINGS );
 		goto _EXIT_WITH_ERROR;
-	}	
+	}
+	if( i != GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
+		DEVPRINTF( "game::_LoadPhrasesTable() : Note: platform phrases table has %d strings (source expects %d) - using the first %d.\n", i, GAMEPHRASE_NUM_PLATFORM_STRINGS, GAMEPHRASE_NUM_PLATFORM_STRINGS );
+	}
 	// walk the string table adding each string to the string table and recording a ptr to them
 	for( i=0; i < GAMEPHRASE_NUM_PLATFORM_STRINGS; i++ ) {
 		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hTable, i, nDataType );

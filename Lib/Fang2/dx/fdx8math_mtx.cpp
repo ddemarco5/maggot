@@ -249,8 +249,13 @@ const CFMtx44A CFMtx44A::m_IdentityMtx(
 #pragma warning( disable : 4700 )
 CFMtx44A &CFMtx44A::ReceiveInverse( const CFMtx44A &rM ) {
 	__m128 minor0, minor1, minor2, minor3;
-	__m128 row0, row1, row2, row3;
-	__m128 det, tmp1;
+	// row1/row3/tmp1 are handed to _mm_loadl_pi before anything writes them.
+	// Every bit that gets read is overwritten by the paired _mm_loadh_pi, which
+	// is why the original code only suppressed warning C4700 - but the debug
+	// runtime checks trap the read itself, so zero them first.
+	__m128 row0, row2;
+	__m128 row1 = _mm_setzero_ps(), row3 = _mm_setzero_ps();
+	__m128 det, tmp1 = _mm_setzero_ps();
 	tmp1 = _mm_loadh_pi(_mm_loadl_pi(tmp1, (__m64*)(&rM.a[0])), (__m64*)(&rM.a[4]));
 	row1 = _mm_loadh_pi(_mm_loadl_pi(row1, (__m64*)(&rM.a[8])), (__m64*)(&rM.a[12]));
 	row0 = _mm_shuffle_ps(tmp1, row1, 0x88);
@@ -339,8 +344,13 @@ CFMtx44A &CFMtx44A::ReceiveInverse( const CFMtx44A &rM ) {
 #pragma warning( disable : 4700 )
 CFMtx44A &CFMtx44A::Invert( void ) {
 	__m128 minor0, minor1, minor2, minor3;
-	__m128 row0, row1, row2, row3;
-	__m128 det, tmp1;
+	// row1/row3/tmp1 are handed to _mm_loadl_pi before anything writes them.
+	// Every bit that gets read is overwritten by the paired _mm_loadh_pi, which
+	// is why the original code only suppressed warning C4700 - but the debug
+	// runtime checks trap the read itself, so zero them first.
+	__m128 row0, row2;
+	__m128 row1 = _mm_setzero_ps(), row3 = _mm_setzero_ps();
+	__m128 det, tmp1 = _mm_setzero_ps();
 	tmp1 = _mm_loadh_pi(_mm_loadl_pi(tmp1, (__m64*)(&a[0])), (__m64*)(&a[4]));
 	row1 = _mm_loadh_pi(_mm_loadl_pi(row1, (__m64*)(&a[8])), (__m64*)(&a[12]));
 	row0 = _mm_shuffle_ps(tmp1, row1, 0x88);
@@ -615,8 +625,13 @@ CFMtx43A &CFMtx43A::UnitMtxFromUnitVecPreserveAxes( const CFVec3A *pUnitVecZ ) {
 #pragma warning( disable : 4700 )
 CFMtx43A &CFMtx43A::ReceiveInverse( const CFMtx43A &rM ) {
 	__m128 minor0, minor1, minor2, minor3;
-	__m128 row0, row1, row2, row3;
-	__m128 det, tmp1;
+	// row1/row3/tmp1 are handed to _mm_loadl_pi before anything writes them.
+	// Every bit that gets read is overwritten by the paired _mm_loadh_pi, which
+	// is why the original code only suppressed warning C4700 - but the debug
+	// runtime checks trap the read itself, so zero them first.
+	__m128 row0, row2;
+	__m128 row1 = _mm_setzero_ps(), row3 = _mm_setzero_ps();
+	__m128 det, tmp1 = _mm_setzero_ps();
 	tmp1 = _mm_loadh_pi(_mm_loadl_pi(tmp1, (__m64*)(&rM.a[0])), (__m64*)(&rM.a[4]));
 	row1 = _mm_loadh_pi(_mm_loadl_pi(row1, (__m64*)(&rM.a[8])), (__m64*)(&rM.a[12]));
 	row0 = _mm_shuffle_ps(tmp1, row1, 0x88);
@@ -706,8 +721,13 @@ CFMtx43A &CFMtx43A::ReceiveInverse( const CFMtx43A &rM ) {
 #pragma warning( disable : 4700 )
 CFMtx43A &CFMtx43A::Invert( void ) {
 	__m128 minor0, minor1, minor2, minor3;
-	__m128 row0, row1, row2, row3;
-	__m128 det, tmp1;
+	// row1/row3/tmp1 are handed to _mm_loadl_pi before anything writes them.
+	// Every bit that gets read is overwritten by the paired _mm_loadh_pi, which
+	// is why the original code only suppressed warning C4700 - but the debug
+	// runtime checks trap the read itself, so zero them first.
+	__m128 row0, row2;
+	__m128 row1 = _mm_setzero_ps(), row3 = _mm_setzero_ps();
+	__m128 det, tmp1 = _mm_setzero_ps();
 	tmp1 = _mm_loadh_pi(_mm_loadl_pi(tmp1, (__m64*)(&a[0])), (__m64*)(&a[4]));
 	row1 = _mm_loadh_pi(_mm_loadl_pi(row1, (__m64*)(&a[8])), (__m64*)(&a[12]));
 	row0 = _mm_shuffle_ps(tmp1, row1, 0x88);

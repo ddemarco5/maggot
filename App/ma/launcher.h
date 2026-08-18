@@ -61,6 +61,10 @@ typedef enum {
 // If the game was launched by a demo launcher, this flag will be set
 extern BOOL Launcher_bDemoLaunched;
 
+// PC port: TRUE=take the Development Mode branch of the bootup menu without
+// waiting for a button press (set by the shell's "autorun" command line).
+extern BOOL Launcher_bAutoBootDevMode;
+
 extern BOOL launcher_InitSystem( void );
 extern void launcher_UninitSystem( void );
 

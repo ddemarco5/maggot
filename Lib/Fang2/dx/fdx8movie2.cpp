@@ -689,7 +689,6 @@ BOOL _BltWinFrame( void ) {
 
 	IDirect3DSurface8 *pDX8BackBuffer;
 	D3DLOCKED_RECT LockedRect;
-	DWORD dwBinkSurfaceType;
 	D3DSURFACE_DESC BackBufferSurfaceDesc;
 
 	//Get the backbuffer for determining attributes and flags
@@ -699,7 +698,10 @@ BOOL _BltWinFrame( void ) {
 		return FALSE;
 	}
 
-	dwBinkSurfaceType = BinkDX8SurfaceType( pDX8BackBuffer );
+	// The BinkDX8SurfaceType() query that stood here walked the surface through
+	// the DX8 vtable, which no longer matches the DX9 surface this returns, so
+	// it called into a bad slot. Its result was never read - the copy below
+	// hardcodes BINKSURFACE32 - so the query is simply gone.
 	if( FAILED( pDX8BackBuffer->GetDesc( &BackBufferSurfaceDesc ) ) ) {
 		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer Description!\n");
         pDX8BackBuffer->Release();

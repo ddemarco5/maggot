@@ -14,6 +14,7 @@
 #include "ffile.h"
 #include "screenshot.h"
 #include "gameloop.h"
+#include "launcher.h"
 #include "inputemulation.h"
 #include "bot.h"
 #include "ai/aibrain.h"
@@ -787,6 +788,10 @@ void CMa_winDlg::OnButtonRun() {
 		GameloopParms.uTimeoutInterval = 0;
 		//
 		///////////////////////////////////////////////
+
+		// PC port: "autorun" boots straight into Development Mode instead of
+		// waiting on the in-engine bootup menu.
+		Launcher_bAutoBootDevMode = Mawin_bAutoRun;
 
 		if( !gameloop_Start( &GameloopParms ) ) {
 			EnableControls( TRUE );

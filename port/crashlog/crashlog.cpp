@@ -50,6 +50,20 @@ static LONG WINAPI _CrashFilter( EXCEPTION_POINTERS *pInfo )
     Frame.AddrStack.Offset = Context.Esp;
     Frame.AddrStack.Mode   = AddrModeFlat;
 
+    // A call through a NULL pointer leaves nothing to walk from: the return
+    // address is sitting on top of the stack, so start there instead.
+    if ( Context.Eip == 0 )
+    {
+        const DWORD *pnStack = (const DWORD *)Context.Esp;
+
+        if ( !IsBadReadPtr( pnStack, sizeof( DWORD ) ) )
+        {
+            fprintf( pFile, "Called through a NULL pointer; resuming the walk at the caller.\n" );
+            Frame.AddrPC.Offset = pnStack[0];
+            Context.Eip         = pnStack[0];
+        }
+    }
+
     fprintf( pFile, "\nStack:\n" );
     for ( int i = 0; i < 64; i++ )
     {

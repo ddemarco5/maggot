@@ -132,8 +132,38 @@ BOOL _InitPathFinding(const char* pszLevelFilename)
 		s32 nCount = ffile_Read( hFile, nSizeBytes, aimain_pGraphFileData );
 		ffile_Close( hFile );
 		FASSERT(nCount == nSizeBytes);
+
+		// PC port: a .gt is the CAIGraph object itself, and its trailing arrays
+		// are addressed with this build's sizeof() values. The retail discs were
+		// written by a newer graph compiler (file version 0x0c against 0x0a
+		// here), so the blob can be smaller than the object it gets cast to and
+		// PointerizeBinaryData() would hand out pointers into unallocated
+		// memory. Check the file actually covers what the counts claim, and
+		// fall back to the empty graph below when it does not - the level still
+		// loads, without pathfinding.
 		aimain_pAIGraph = (CAIGraph*) aimain_pGraphFileData;
-		aimain_pAIGraph->PointerizeBinaryData();
+
+		BOOL bGraphFits = ( nSizeBytes >= (s32)sizeof(CAIGraph) );
+
+		if (bGraphFits)
+		{
+			u32 uNeededBytes = sizeof(CAIGraph)
+							 + sizeof(GraphVert) * (u32)aimain_pAIGraph->GetNumVerts()
+							 + sizeof(CGraphPoi) * (u32)aimain_pAIGraph->GetNumPoi();
+
+			bGraphFits = ( uNeededBytes <= (u32)nSizeBytes );
+		}
+
+		if (bGraphFits)
+		{
+			aimain_pAIGraph->PointerizeBinaryData();
+		}
+		else
+		{
+			DEVPRINTF( "aimain: '%s' does not match this build's graph layout (%d bytes) - continuing without pathfinding.\n",
+					   szGraphFileName, nSizeBytes );
+			aimain_pAIGraph = APE_NEW CAIGraph();
+		}
 	}
 	else
 	{	//there isn't any graph for this level.

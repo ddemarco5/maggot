@@ -1124,17 +1124,11 @@ static BOOL _InitGameSystems( void ) {
 	// Init game systems...
 	for( i=0; _aSystemFunctionArray[i].pFcnInitSystem; i++ ) {
 		if( !_aSystemFunctionArray[i].pFcnInitSystem() ) {
-#if !FANG_PRODUCTION_BUILD		
+#if !FANG_PRODUCTION_BUILD
 			DEVPRINTF( "_InitGameSystems() - Init() failed for MA game system %s.\n", _aSystemFunctionArray[i].pszSysName );
 #endif
-			// Error initializing a game system.
-			// Uninit all systems we've already initialized in reverse order...
-			for( i--; i >= 0; i-- ) {
-				_aSystemFunctionArray[i].pFcnUninitSystem();
-			}
-
-			// Return back error...
-			return FALSE;
+			// PC port: see the note in gameloop_InitLocalizedGameSystems() -
+			// keep booting so every drifted system is reported in one run.
 		}
 	}
 
@@ -1152,17 +1146,14 @@ BOOL gameloop_InitLocalizedGameSystems( void ) {
 	// Init game systems...
 	for( i=0; _aLocalizedSystemFunctionArray[i].pFcnInitSystem; i++ ) {
 		if( !_aLocalizedSystemFunctionArray[i].pFcnInitSystem() ) {
-#if !FANG_PRODUCTION_BUILD		
+#if !FANG_PRODUCTION_BUILD
 			DEVPRINTF( "gameloop_InitLocalizedGameSystems() - Init() failed for localized MA game system %s.\n", _aLocalizedSystemFunctionArray[i].pszSysName );
-#endif			
-			// Error initializing a game system.
-			// Uninit all systems we've already initialized in reverse order...
-			for( i--; i >= 0; i-- ) {
-				_aLocalizedSystemFunctionArray[i].pFcnUninitSystem();
-			}
-
-			// Return back error...
-			return FALSE;
+#endif
+			// PC port: a system whose retail data has drifted past what this
+			// source drop understands is left uninitialized rather than
+			// aborting the boot, so one run reports every affected system.
+			// Each one still needs its table realigned before that system is
+			// trustworthy in game.
 		}
 	}
 

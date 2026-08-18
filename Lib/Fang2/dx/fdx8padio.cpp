@@ -42,6 +42,43 @@
 #define _OO_ONE_MINUS_DEADZONE				( 1.0f / ( 1.0f - _DEADZONE_STICKS ) )
 
 
+//// PC port: built-in mapping for modern game controllers.
+//
+// The original Windows build only produced a usable pad if a developer first
+// filled in the shell's "Input Setup" dialog, which stores a per-physical-input
+// translation table. With that table empty, the sampler dropped raw DirectInput
+// values into the slots the game reads as canonical Xbox inputs, so buttons
+// landed on unrelated actions. The default mapping below removes that setup
+// step for any controller presenting the layout that XInput-class devices use
+// when enumerated through DirectInput. A configured Input Setup map still wins.
+
+#define _OFS_NONE							0xFF
+
+// Index of a DIJOYSTATE2 axis field, in s32 units (how auAxesOffset is stored).
+#define _DIJOFS_INDEX( FIELD )				( (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, FIELD ) ) >> 2 ) )
+
+#define _AXIS_PRESENT_X						0x01
+#define _AXIS_PRESENT_Y						0x02
+#define _AXIS_PRESENT_Z						0x04
+#define _AXIS_PRESENT_RX					0x08
+#define _AXIS_PRESENT_RY					0x10
+#define _AXIS_PRESENT_RZ					0x20
+
+// Button ordering shared by XInput-class controllers under DirectInput.
+#define _PAD_BUTTON_A						0
+#define _PAD_BUTTON_B						1
+#define _PAD_BUTTON_X						2
+#define _PAD_BUTTON_Y						3
+#define _PAD_BUTTON_SHOULDER_LEFT			4
+#define _PAD_BUTTON_SHOULDER_RIGHT			5
+#define _PAD_BUTTON_BACK					6
+#define _PAD_BUTTON_START					7
+#define _PAD_BUTTON_STICK_LEFT				8
+#define _PAD_BUTTON_STICK_RIGHT				9
+//
+////
+
+
 typedef struct {
 	BOOL bEnumerated, bAcquired;
 	LPDIRECTINPUTDEVICE8 poDIDevice;
@@ -51,6 +88,14 @@ typedef struct {
 	u32 uAxis, uButtons;
 
 	u8 auAxesOffset[ 8 ]; // Can't have more than 8 axes.
+
+	// Default-mapping state (see _ResolveDefaultPadMapping):
+	u32 uPOVs;								// POV hats the device reports
+	u32 uAxisPresentMask;					// _AXIS_PRESENT_* bits seen while enumerating axes
+	BOOL bUseDefaultMap;					// TRUE=fill canonical slots from the layout below
+	u8 nOfsStickLeftX, nOfsStickLeftY;		// DIJOYSTATE2 s32 indices (_OFS_NONE if absent)
+	u8 nOfsStickRightX, nOfsStickRightY;
+	u8 nOfsTriggerAxis;						// both analog triggers summed onto one axis
 } _Device_t;
 
 typedef struct {
@@ -128,6 +173,149 @@ static FINLINE void _ApplyDeadzone( f32 &rfValue ) {
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+// Works out how a controller's axes and hat correspond to the canonical pad
+// layout the game reads. Called once per device at install time.
+static void _ResolveDefaultPadMapping( _Device_t *poDevice ) {
+
+	poDevice->nOfsStickLeftX  = _OFS_NONE;
+	poDevice->nOfsStickLeftY  = _OFS_NONE;
+	poDevice->nOfsStickRightX = _OFS_NONE;
+	poDevice->nOfsStickRightY = _OFS_NONE;
+	poDevice->nOfsTriggerAxis = _OFS_NONE;
+
+	// Left stick sits on X/Y for every gamepad.
+	if( poDevice->uAxisPresentMask & _AXIS_PRESENT_X ) {
+		poDevice->nOfsStickLeftX = _DIJOFS_INDEX( lX );
+	}
+	if( poDevice->uAxisPresentMask & _AXIS_PRESENT_Y ) {
+		poDevice->nOfsStickLeftY = _DIJOFS_INDEX( lY );
+	}
+
+	if( ( poDevice->uAxisPresentMask & _AXIS_PRESENT_RX ) && ( poDevice->uAxisPresentMask & _AXIS_PRESENT_RY ) ) {
+		// XInput-class layout: right stick on Rx/Ry, both triggers summed onto Z.
+		poDevice->nOfsStickRightX = _DIJOFS_INDEX( lRx );
+		poDevice->nOfsStickRightY = _DIJOFS_INDEX( lRy );
+
+		if( poDevice->uAxisPresentMask & _AXIS_PRESENT_Z ) {
+			poDevice->nOfsTriggerAxis = _DIJOFS_INDEX( lZ );
+		}
+	} else if( ( poDevice->uAxisPresentMask & _AXIS_PRESENT_Z ) && ( poDevice->uAxisPresentMask & _AXIS_PRESENT_RZ ) ) {
+		// DirectInput-native layout: right stick on Z/Rz. Such pads report their
+		// triggers as ordinary buttons, so there is no analog trigger axis.
+		poDevice->nOfsStickRightX = _DIJOFS_INDEX( lZ );
+		poDevice->nOfsStickRightY = _DIJOFS_INDEX( lRz );
+	}
+
+	poDevice->bUseDefaultMap = TRUE;
+
+	DEVPRINTF( "[ FPADIO ] Default mapping for \"%s\": %u axes, %u buttons, %u hat(s).\n",
+			   poDevice->oInfo.szName, poDevice->uAxis, poDevice->uButtons, poDevice->uPOVs );
+
+	if( poDevice->nOfsStickRightX == _OFS_NONE ) {
+		DEVPRINTF( "[ FPADIO ]   Right stick not recognized - map this pad with the shell's Input Setup.\n" );
+	}
+	if( poDevice->nOfsTriggerAxis == _OFS_NONE ) {
+		DEVPRINTF( "[ FPADIO ]   No analog trigger axis - firing will be unbound.\n" );
+	}
+	if( poDevice->uPOVs == 0 ) {
+		DEVPRINTF( "[ FPADIO ]   No D-pad hat - D-pad actions will be unbound.\n" );
+	}
+
+} // _ResolveDefaultPadMapping
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+// Fills the canonical pad slots the game reads from a raw DirectInput state,
+// using the layout worked out by _ResolveDefaultPadMapping().
+static void _SampleDefaultPad( const _Device_t *poDevice, const DIJOYSTATE2 *poState, f32 *pafInputValues ) {
+	const s32 *pnAxisValues = (const s32 *)poState;
+	f32 fX, fY;
+	u32 uTemp;
+
+	for( uTemp = 0; uTemp < FPADIO_MAX_INPUTS; ++uTemp ) {
+		pafInputValues[ uTemp ] = 0.0f;
+	}
+
+	//// Sticks. DirectInput grows Y downward; the game wants up.
+	//
+	fX = ( poDevice->nOfsStickLeftX != _OFS_NONE ) ? (  (f32)pnAxisValues[ poDevice->nOfsStickLeftX ] * _OO_AXIS_RANGE_MAX ) : 0.0f;
+	fY = ( poDevice->nOfsStickLeftY != _OFS_NONE ) ? ( -(f32)pnAxisValues[ poDevice->nOfsStickLeftY ] * _OO_AXIS_RANGE_MAX ) : 0.0f;
+	_ApplyDeadzone( fX );
+	_ApplyDeadzone( fY );
+	_RenormalizeStick( fX, fY );
+	pafInputValues[ ( FPADIO_INPUT_STICK_LEFT_X - 1 ) ] = fX;
+	pafInputValues[ ( FPADIO_INPUT_STICK_LEFT_Y - 1 ) ] = fY;
+
+	fX = ( poDevice->nOfsStickRightX != _OFS_NONE ) ? (  (f32)pnAxisValues[ poDevice->nOfsStickRightX ] * _OO_AXIS_RANGE_MAX ) : 0.0f;
+	fY = ( poDevice->nOfsStickRightY != _OFS_NONE ) ? ( -(f32)pnAxisValues[ poDevice->nOfsStickRightY ] * _OO_AXIS_RANGE_MAX ) : 0.0f;
+	_ApplyDeadzone( fX );
+	_ApplyDeadzone( fY );
+	_RenormalizeStick( fX, fY );
+	pafInputValues[ ( FPADIO_INPUT_STICK_RIGHT_X - 1 ) ] = fX;
+	pafInputValues[ ( FPADIO_INPUT_STICK_RIGHT_Y - 1 ) ] = fY;
+	//
+	////
+
+	//// Triggers. XInput-class pads sum both onto a single axis, so holding
+	//// both at once cancels them out - a limitation of this reporting mode.
+	//
+	if( poDevice->nOfsTriggerAxis != _OFS_NONE ) {
+		f32 fTriggers = (f32)pnAxisValues[ poDevice->nOfsTriggerAxis ] * _OO_AXIS_RANGE_MAX;
+
+		if( fTriggers > 0.0f ) {
+			pafInputValues[ ( FPADIO_INPUT_TRIGGER_LEFT - 1 ) ] = fTriggers;
+		} else if( fTriggers < 0.0f ) {
+			pafInputValues[ ( FPADIO_INPUT_TRIGGER_RIGHT - 1 ) ] = -fTriggers;
+		}
+	}
+	//
+	////
+
+	//// D-pad. Hat position arrives in hundredths of a degree, clockwise from
+	//// north, with the low word set to 0xFFFF while centered.
+	//
+	if( poDevice->uPOVs && ( LOWORD( poState->rgdwPOV[ 0 ] ) != 0xFFFF ) ) {
+		u32 uAngle = poState->rgdwPOV[ 0 ] % 36000;
+
+		if( uAngle > 0 && uAngle < 18000 ) {
+			pafInputValues[ ( FPADIO_INPUT_DPAD_X - 1 ) ] = 1.0f;
+		} else if( uAngle > 18000 ) {
+			pafInputValues[ ( FPADIO_INPUT_DPAD_X - 1 ) ] = -1.0f;
+		}
+
+		if( uAngle < 9000 || uAngle > 27000 ) {
+			pafInputValues[ ( FPADIO_INPUT_DPAD_Y - 1 ) ] = 1.0f;
+		} else if( uAngle > 9000 && uAngle < 27000 ) {
+			pafInputValues[ ( FPADIO_INPUT_DPAD_Y - 1 ) ] = -1.0f;
+		}
+	}
+	//
+	////
+
+	//// Buttons. The Xbox pad this game shipped on carried White and Black
+	//// buttons where a modern controller has its shoulder buttons.
+	//
+	#define _PAD_BUTTON_STATE( BUTTON )		( ( ( (u32)(BUTTON) < poDevice->uButtons ) && ( poState->rgbButtons[ (BUTTON) ] & 0x80 ) ) ? 1.0f : 0.0f )
+
+	pafInputValues[ ( FPADIO_INPUT_CROSS_BOTTOM           - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_A );
+	pafInputValues[ ( FPADIO_INPUT_CROSS_RIGHT            - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_B );
+	pafInputValues[ ( FPADIO_INPUT_CROSS_LEFT             - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_X );
+	pafInputValues[ ( FPADIO_INPUT_CROSS_TOP              - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_Y );
+	pafInputValues[ ( FPADIO_INPUT_XB_ABUTTON_WHITE       - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_SHOULDER_LEFT );
+	pafInputValues[ ( FPADIO_INPUT_XB_ABUTTON_BLACK       - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_SHOULDER_RIGHT );
+	pafInputValues[ ( FPADIO_INPUT_XB_DBUTTON_BACK        - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_BACK );
+	pafInputValues[ ( FPADIO_INPUT_START                  - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_START );
+	pafInputValues[ ( FPADIO_INPUT_XB_DBUTTON_STICK_LEFT  - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_STICK_LEFT );
+	pafInputValues[ ( FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT - 1 ) ] = _PAD_BUTTON_STATE( _PAD_BUTTON_STICK_RIGHT );
+
+	#undef _PAD_BUTTON_STATE
+	//
+	////
+
+} // _SampleDefaultPad
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
 BOOL CALLBACK _EnumDevicesCallback( LPCDIDEVICEINSTANCE pDevInst, LPVOID pParam )
 {
 	u32 *puDeviceIndex = (u32 *)pParam;
@@ -191,26 +379,32 @@ BOOL CALLBACK _EnumAxesCallback( LPCDIDEVICEOBJECTINSTANCE pDevInst, LPVOID pPar
 	if( pDevInst->guidType == GUID_XAxis )
 	{
 		poTempDevice->auAxesOffset[ *puAxisIndex ] = (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, lX ) ) >> 2 );
+		poTempDevice->uAxisPresentMask |= _AXIS_PRESENT_X;
 	}
 	else if( pDevInst->guidType == GUID_YAxis )
 	{
 		poTempDevice->auAxesOffset[ *puAxisIndex ] = (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, lY ) ) >> 2 );
+		poTempDevice->uAxisPresentMask |= _AXIS_PRESENT_Y;
 	}
 	else if( pDevInst->guidType == GUID_ZAxis )
 	{
 		poTempDevice->auAxesOffset[ *puAxisIndex ] = (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, lZ ) ) >> 2 );
+		poTempDevice->uAxisPresentMask |= _AXIS_PRESENT_Z;
 	}
 	else if( pDevInst->guidType == GUID_RxAxis )
 	{
 		poTempDevice->auAxesOffset[ *puAxisIndex ] = (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, lRx ) ) >> 2 );
+		poTempDevice->uAxisPresentMask |= _AXIS_PRESENT_RX;
 	}
 	else if( pDevInst->guidType == GUID_RyAxis )
 	{
 		poTempDevice->auAxesOffset[ *puAxisIndex ] = (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, lRy ) ) >> 2 );
+		poTempDevice->uAxisPresentMask |= _AXIS_PRESENT_RY;
 	}
 	else if( pDevInst->guidType == GUID_RzAxis )
 	{
 		poTempDevice->auAxesOffset[ *puAxisIndex ] = (u8)( (u32)( FANG_OFFSETOF( DIJOYSTATE2, lRz ) ) >> 2 );
+		poTempDevice->uAxisPresentMask |= _AXIS_PRESENT_RZ;
 	}
 	else if( pDevInst->guidType == GUID_Slider )
 	{
@@ -471,6 +665,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 				continue;
 			}
 
+			_aoDevices[ uIndex ].uPOVs    = oDevCaps.dwPOVs;
 			_aoDevices[ uIndex ].uAxis    = FMATH_MIN( oDevCaps.dwAxes, 6 ); // Use, at the most, the first 6 axes.
 			_aoDevices[ uIndex ].uButtons = FMATH_MIN( oDevCaps.dwButtons, ( FPADIO_MAX_INPUTS - oDevCaps.dwAxes ) ); // Use, at the most, the first ( FPADIO_MAX_INPUTS - oDevCaps.dwAxes ) buttons.
 
@@ -572,6 +767,17 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 		else
 		{
 			_auInputEmulationPlatform[ uIndex ] = FPADIO_INPUT_EMULATION_PLATFORM_NONE;
+
+			// PC port: the game asks for an emulated console pad, so with no
+			// Input Setup map configured fall back to the built-in mapping for
+			// modern controllers. The Input Setup dialog itself passes
+			// PLATFORM_NONE and keeps the raw per-input path it needs to let
+			// the user identify physical inputs.
+			if( ( FPADIO_INPUT_EMULATION_PLATFORM_NONE != poInit->DX8ONLY_uInputEmulationPlatform ) &&
+				( _aoDevices[ uIndex ].bAcquired ) )
+			{
+				_ResolveDefaultPadMapping( &( _aoDevices[ uIndex ] ) );
+			}
 		}
 	}
 	//
@@ -712,6 +918,13 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 				
 				poTempSample->bValid = TRUE;
 				pafInputValues = poTempSample->afInputValues;
+
+				// PC port: modern controllers go through the built-in mapping
+				// instead of the dev Input Setup translation table.
+				if( poTempDevice->bUseDefaultMap ) {
+					_SampleDefaultPad( poTempDevice, &oTempState, pafInputValues );
+					continue;
+				}
 
 
 				/////////////
