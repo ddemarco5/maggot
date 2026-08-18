@@ -2398,7 +2398,7 @@ BOOL game_InitLocalizedResources( void ) {
 	oAudioInit.uMaxListeners      = MAX_PLAYERS;
 	oAudioInit.uMaxEmitters       = 80;
 	oAudioInit.uMaxStreams        = 2;
-	oAudioInit.uMaxBanks          = 24;
+	oAudioInit.uMaxBanks          = 128;	// PC port: was 24, an Xbox-era budget. Retail ships 95 .wvb wave banks, so the limit itself was rejecting loads ("Maximum number of banks already loaded") long before any format question.
 	oAudioInit.uMaxPriorityLevels = 1;
 	oAudioInit.uPriorityLimits    = 0;
 	oAudioInit.paoPriorityLimits  = NULL;

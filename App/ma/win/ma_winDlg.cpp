@@ -420,7 +420,7 @@ BOOL CMa_winDlg::OnInitDialog()
 		Fang_ConfigDefs.pszMovie_BasePathName = szMoviePath;
 	}
 	Fang_ConfigDefs.pFang_FcnPrintf = _DevPrintf;
-	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 36 * 1024));
+	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 256 * 1024));	// PC port: was 36MB, sized for the Xbox 64MB budget
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;
 	Fang_ConfigDefs.bCheckPoint_StartupSystem = TRUE;
 	Fang_ConfigDefs.nText_MaxCharsPerFrame = 550;
