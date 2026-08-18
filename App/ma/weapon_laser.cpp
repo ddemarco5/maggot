@@ -87,6 +87,7 @@ BOOL CWeaponLaserBuilder::InterpretTable( void ) {
 //**********************************************************************************************************************************
 
 CWeaponLaser::_UserProps_t CWeaponLaser::m_aUserProps[EUK_COUNT_LASER];
+CWeaponLaser::_RetailProps_t CWeaponLaser::m_aRetailProps[EUK_COUNT_LASER];
 CDamageProfile *CWeaponLaser::m_apDamageProfile[EUK_COUNT_LASER];
 TracerDef_t CWeaponLaser::m_aoTracerDef[EUK_COUNT_LASER];
 CFTexInst CWeaponLaser::m_aTracerTexInst[EUK_COUNT_LASER];
@@ -180,28 +181,28 @@ const FGameData_TableEntry_t CWeaponLaser::m_aUserPropVocab[] = {
 const FGameDataMap_t CWeaponLaser::m_aUserPropMapTable[] = {
 	"LaserL1",
 	m_aUserPropVocab,
-	sizeof(m_aUserProps),
-	(void *)&m_aUserProps[0],
+	sizeof(m_aRetailProps[0]),
+	(void *)&m_aRetailProps[0],
 
 	"LaserL2",
 	m_aUserPropVocab,
-	sizeof(m_aUserProps),
-	(void *)&m_aUserProps[1],
+	sizeof(m_aRetailProps[0]),
+	(void *)&m_aRetailProps[1],
 
 	"LaserL3",
 	m_aUserPropVocab,
-	sizeof(m_aUserProps),
-	(void *)&m_aUserProps[2],
+	sizeof(m_aRetailProps[0]),
+	(void *)&m_aRetailProps[2],
 
 	"LaserMil",
 	m_aUserPropVocab,
-	sizeof(m_aUserProps),
-	(void *)&m_aUserProps[3],
+	sizeof(m_aRetailProps[0]),
+	(void *)&m_aRetailProps[3],
 
 	"LaserMil_Possessed",
 	m_aUserPropVocab,
-	sizeof(m_aUserProps),
-	(void *)&m_aUserProps[4],
+	sizeof(m_aRetailProps[0]),
+	(void *)&m_aRetailProps[4],
 
 	NULL
 };
@@ -222,6 +223,66 @@ BOOL CWeaponLaser::InitSystem( void ) {
 		DEVPRINTF( "CWeaponLaser::InitSystem(): Could not read user properties from file '%s'.\n", _USER_PROP_FILENAME );
 		goto _ExitWithError;
 		return FALSE;
+	}
+
+	// PC port: lift the fields we can identify out of the raw retail slots.
+	//
+	// Retail's laser is a reworked weapon (charge and burst firing that this
+	// source has no concept of), so most of its 44 float slots have no
+	// counterpart here. Rather than pick values out of that block and pretend
+	// they mean something, only the confidently identified fields are taken
+	// from the data; the rest get port defaults, marked below. See
+	// docs/laser-field-mapping.md for how each was identified.
+	//
+	// Slot arithmetic: vocabulary entry N sits at slot N below 8; entry 8 is a
+	// size-8 pair occupying slots 8 and 9; entries above 8 sit at slot N+1.
+	for( i = 0; i < EUK_COUNT_LASER; i++ ) {
+		const u32 *pSlot = m_aRetailProps[i].auSlot;
+		_UserProps_t *pProps = &m_aUserProps[i];
+
+		// --- taken from the retail data ---
+		pProps->apszMeshName[_MESH_WEAPON] = (cchar *)pSlot[0];		// entry 0
+		pProps->pszBonePrimaryFire         = (cchar *)pSlot[1];		// entry 1
+		pProps->pszMuzzleFlashName         = (cchar *)pSlot[2];		// entry 2
+		pProps->fRoundsPerSec              = *(const f32 *)&pSlot[8];	// entry 8, value
+		pProps->fOORoundsPerSec            = *(const f32 *)&pSlot[9];	// entry 8, derived
+		// entry 59 is STRING_TO_DAMAGE_PROFILE, so fgamedata has already resolved
+		// it to a CDamageProfile* - it is not a name to look up later.
+		m_apDamageProfile[i]               = (CDamageProfile *)pSlot[60];	// entry 59
+		pProps->pszDamageProfile           = NULL;
+		pProps->hFiringSound               = (FSndFx_FxHandle_t)pSlot[66];	// entry 65
+		pProps->hDecalDef                  = (FDecalDefHandle_t)pSlot[72];	// entry 71
+
+		// --- port defaults: retail carries no equivalent in a known slot ---
+		pProps->fClipAmmoMax               = 100.0f;
+		pProps->fReserveAmmoMax            = 200.0f;
+		pProps->fWeaponCullDist            = 400.0f;
+		pProps->fRocketsInPoolCount        = 32.0f;
+		pProps->fMaxLiveRange              = 1000.0f;
+		pProps->fUnitRecoil                = 0.1f;
+		pProps->fRocketCullDist            = 400.0f;
+		pProps->fRechargeRate              = 2.0f;
+		pProps->fOORechargeRate            = 0.5f;			// must stay > 0 (see ClassHierarchyWork)
+		pProps->fRocketSpeed               = 1000.0f;
+		pProps->fTracerLength              = 20.0f;
+		pProps->fTracerWidth               = 1.0f;
+		pProps->fDistFromWeaponOrigToMuzzle= 10.0f;
+		pProps->fMinTargetAssistDist       = 100.0f;
+		pProps->fMaxTargetAssistDist       = 1000.0f;
+		pProps->fMuzzleWidth               = 2.0f;
+		pProps->fMuzzleHeight              = 2.0f;
+		pProps->pszL12_TexName             = NULL;
+		pProps->pszMuzzleTex               = NULL;
+
+		if( pProps->fRoundsPerSec <= 0.0f ) {
+			pProps->fRoundsPerSec   = 8.5f;
+			pProps->fOORoundsPerSec = 1.0f / 8.5f;
+		}
+
+		DEVPRINTF( "CWeaponLaser::InitSystem(): EUK %d mesh '%s' damage '%s' rate %.2f/s\n",
+				   i, pProps->apszMeshName[_MESH_WEAPON] ? pProps->apszMeshName[_MESH_WEAPON] : "(null)",
+				   m_apDamageProfile[i] ? "resolved" : "(null)",
+				   pProps->fRoundsPerSec );
 	}
 
 	// Do this for each EUK level...
@@ -263,7 +324,11 @@ BOOL CWeaponLaser::InitSystem( void ) {
 		pInfo->nInfoFlags = INFOFLAG_NONE;
 		pInfo->nReticleType = CReticle::TYPE_DROID_STANDARD;
 
-		m_apDamageProfile[i] = CDamage::FindDamageProfile( m_aUserProps[i].pszDamageProfile );
+		// PC port: retail data arrives pre-resolved (entry 59 is
+		// STRING_TO_DAMAGE_PROFILE); only look up by name if it did not.
+		if( m_apDamageProfile[i] == NULL ) {
+			m_apDamageProfile[i] = CDamage::FindDamageProfile( m_aUserProps[i].pszDamageProfile );
+		}
 	}
 
 	// Success...

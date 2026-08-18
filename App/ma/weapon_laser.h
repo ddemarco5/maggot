@@ -129,6 +129,16 @@ private:
 		FDecalDefHandle_t hDecalDef;		// decal def
 	} _UserProps_t;
 
+	// PC port: retail w_laser.csv is a 73-field table for a reworked weapon
+	// (charge and burst firing this source predates), so it is parsed into raw
+	// slots and the identifiable fields lifted out afterwards - see
+	// _FillUserPropsFromRetail(). Entry N sits at slot N below 8; entry 8 is a
+	// size-8 pair occupying slots 8 and 9; entries above 8 sit at slot N+1.
+	// 72 single slots + one pair = 74 u32s = 296 bytes.
+	typedef struct {
+		u32 auSlot[74];
+	} _RetailProps_t;
+
 
 	typedef struct {
 		CFWorldMesh *m_pWorldMesh;						// This EUK's world mesh
@@ -143,6 +153,7 @@ private:
 private:
 
 	static _UserProps_t m_aUserProps[EUK_COUNT_LASER];
+	static _RetailProps_t m_aRetailProps[EUK_COUNT_LASER];	// PC port: parse destination
 	static CDamageProfile *m_apDamageProfile[EUK_COUNT_LASER];
 
 	static const FGameData_TableEntry_t m_aUserPropVocab[];
