@@ -61,6 +61,9 @@ if ($mfcLine) { [void]$sb.Append($mfcLine) }
 [void]$sb.AppendLine('    <Link>')
 [void]$sb.AppendLine('      <SubSystem>Windows</SubSystem>')
 [void]$sb.AppendLine('      <GenerateDebugInformation>true</GenerateDebugInformation>')
+# The 2003-era static libs in the tree (Intel JPEG, Bink) carry no SAFESEH
+# metadata, which the Release link would otherwise reject.
+[void]$sb.AppendLine('      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>')
 if ($Libs)    { [void]$sb.AppendLine("      <AdditionalDependencies>$Libs;%(AdditionalDependencies)</AdditionalDependencies>") }
 if ($LibDirs) { [void]$sb.AppendLine("      <AdditionalLibraryDirectories>$LibDirs;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>") }
 [void]$sb.AppendLine('    </Link>')
