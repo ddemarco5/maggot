@@ -51,6 +51,7 @@ public:
 	// INTERFACE:
 	static BOOL InitFromFile( cchar *pszCSVFile );
 	static void Shutdown();
+	static void DropStaleState();	// PC port: see bartersystem_InitLevel()
 	static CBarterItem *FindBarterItem( u32 nSlot, cchar *pszItemName );
 
 	static void UninitLevel();
@@ -296,6 +297,7 @@ public:
 	static FTextArea_t		 m_oTextArea;
 	static FTextAreaHandle_t m_hTextDisplay;
 	static CFWorldMesh*		 m_pAmmoBoxMesh;
+	static void DropStaleState();	// PC port: see bartersystem_InitLevel()
 
 private:
 	static void _UpdateItemsForSaleBasedOn (CBotGlitch* pPlayerBot);

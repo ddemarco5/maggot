@@ -453,7 +453,22 @@ _ExitWithError:
 	return FALSE;
 }
 
-void CBarterItem::Shutdown() 
+// PC port: these tables are allocated from the level's resource frame. When a
+// level is left without bartersystem_UninitLevel() having run - which happens
+// whenever the previous level's barter init failed partway - they survive into
+// the next level still pointing at memory that has since been released. Drop
+// them without freeing, so the Uninit paths do not walk them and fault on
+// whatever now occupies that memory.
+void CBarterItem::DropStaleState()
+{
+	for( s32 nSlot = 0; nSlot < BARTER_TYPES_NUM_SLOTS; nSlot++ )
+	{
+		m_apaItems[nSlot] = NULL;
+		m_aNumItems[nSlot] = 0;
+	}
+}
+
+void CBarterItem::Shutdown()
 {
 
 	for (s32 nSlot = 0; nSlot < BARTER_TYPES_NUM_SLOTS; nSlot++)
@@ -1280,7 +1295,15 @@ _ExitWithError:
 	return FALSE;
 }
 
-void CBarterLevel::UninitLevel() 
+// PC port: see the note on CBarterItem::DropStaleState().
+void CBarterLevel::DropStaleState()
+{
+	m_pCurrentTable = NULL;
+	m_paTables = NULL;
+	m_nNumTables = 0;
+}
+
+void CBarterLevel::UninitLevel()
 {
 	u32 nTable, nSlot, nChain;
 	CBarterSlot *pSlot;

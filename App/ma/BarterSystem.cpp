@@ -222,6 +222,11 @@ BOOL bartersystem_InitLevel( cchar *pszCSVFile ) {
 	_pShady = NULL;
 	_pSlim = NULL;
 
+	// The item and table arrays live in that same released frame, and are what
+	// bartersystem_UninitLevel() walks first.
+	CBarterItem::DropStaleState();
+	CBarterLevel::DropStaleState();
+
 	//////////////////////////////////////////////////////
 	// see if the player has seen the barter droids before
 	_bFirstBarterEncounter = FALSE;

@@ -1616,6 +1616,10 @@ CBot* CBot::GetTargetedBot( void ) const
 
 
 void CBot::NotifyActionButton() {
+	// PC port diagnostic: confirms the Action button is reaching gameplay, and
+	// how many actionable things were in range when it did.
+	DEVPRINTF( "CBot::NotifyActionButton(): action pressed.\n" );
+
 	// Create a sphere to check for intersecting robots.
 	CFSphere sphTest;
 

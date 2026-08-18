@@ -169,6 +169,10 @@ BOOL CESwitch::ActionNearby(CEntity *pEntity)
 
 		if( (pBot->m_pInventory == NULL) || (pBot->m_pInventory->m_aoItems[INVPOS_CHIP].m_nClipAmmo <= 0) )
 		{
+			// PC port diagnostic: this switch refused because the bot has no
+			// door chip. The "denied" cue below is one of the sound effects
+			// that currently fail to load, so there is no feedback in game.
+			DEVPRINTF( "CESwitch::ActionNearby(): refused - no door chip in inventory.\n" );
 			MakeActivateSounds(FALSE);
 			return(FALSE);
 		}

@@ -188,9 +188,19 @@ static void _DevPrintf( cchar *pszFormat, FANG_VA_LIST Args ) {
 	static FILE *_pLogFile;
 	if( !_pLogFile ) {
 		static char szLogPath[MAX_PATH];
+		char szPrevPath[MAX_PATH];
+
 		GetModuleFileName( NULL, szLogPath, MAX_PATH );
 		char *pszSlash = strrchr( szLogPath, '\\' );
 		strcpy( pszSlash ? pszSlash + 1 : szLogPath, "ma_win.log" );
+
+		// Keep the previous run's log: a relaunch used to overwrite the very
+		// evidence we were about to read.
+		strcpy( szPrevPath, szLogPath );
+		strcpy( szPrevPath + strlen( szPrevPath ) - strlen( "ma_win.log" ), "ma_win.prev.log" );
+		remove( szPrevPath );
+		rename( szLogPath, szPrevPath );
+
 		_pLogFile = fopen( szLogPath, "wt" );
 	}
 	if( _pLogFile ) {
