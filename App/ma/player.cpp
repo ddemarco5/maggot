@@ -132,7 +132,9 @@ BOOL CPlayer::InitSystem( void ) {
 		pPlayer->m_hTextBoxLowNoAmmo = ftext_Create( &TextArea );
 		pPlayer->m_hTextBoxRestart = ftext_Create( &TextArea );
 
-		pPlayer->m_bInvertLook = TRUE;
+		// PC port: non-inverted vertical aiming by default, which is what
+		// player.h has always documented for this field.
+		pPlayer->m_bInvertLook = FALSE;
 		pPlayer->m_bAutoCenter = FALSE;
 		pPlayer->m_bFourWayQuickSelect = FALSE;
 		pPlayer->m_fUnitTargetingAssistance = PLAYER_HIGH_TARGET_ASSIST_SETTING;
@@ -309,7 +311,8 @@ BOOL CPlayer::InitLevel( const GameInitInfo_t *pGameInit, Level_e nLevel ) {
 			pPlayer->m_pPlayerProfile = NULL;
 			pPlayer->m_nControllerIndex = i;
 			pPlayer->m_nTeamNum = 0;
-			pPlayer->m_bInvertLook = TRUE;
+			// PC port: see the note above - default to non-inverted aiming.
+			pPlayer->m_bInvertLook = FALSE;
 			pPlayer->m_bAutoCenter = FALSE;
 			pPlayer->m_bFourWayQuickSelect = FALSE;
 			pPlayer->m_fUnitTargetingAssistance = PLAYER_HIGH_TARGET_ASSIST_SETTING;

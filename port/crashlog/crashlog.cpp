@@ -184,12 +184,14 @@ static LONG CALLBACK _VectoredHandler( EXCEPTION_POINTERS *pInfo )
 {
     DWORD nCode = pInfo->ExceptionRecord->ExceptionCode;
 
-    if ( nCode == EXCEPTION_ACCESS_VIOLATION ||
-         nCode == EXCEPTION_ILLEGAL_INSTRUCTION ||
-         nCode == EXCEPTION_PRIV_INSTRUCTION ||
-         nCode == EXCEPTION_STACK_OVERFLOW ||
-         nCode == EXCEPTION_INT_DIVIDE_BY_ZERO ||
-         nCode == EXCEPTION_ARRAY_BOUNDS_EXCEEDED )
+    // Anything with the severity bits set to "error" is fatal enough to want a
+    // report - that covers heap corruption (0xC0000374) and stack overflow as
+    // well as the obvious access violations. C++ exceptions and the debugger
+    // notifications are stepped over, since those are used deliberately.
+    if ( ( nCode & 0xF0000000 ) == 0xC0000000 &&
+         nCode != 0xE06D7363 /*C++ EH*/ &&
+         nCode != EXCEPTION_BREAKPOINT &&
+         nCode != EXCEPTION_SINGLE_STEP )
     {
         if ( InterlockedExchange( (LONG *)&_bCrashReported, 1 ) == 0 )
         {

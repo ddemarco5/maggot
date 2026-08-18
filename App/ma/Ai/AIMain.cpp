@@ -162,6 +162,10 @@ BOOL _InitPathFinding(const char* pszLevelFilename)
 		{
 			DEVPRINTF( "aimain: '%s' does not match this build's graph layout (%d bytes) - continuing without pathfinding.\n",
 					   szGraphFileName, nSizeBytes );
+			DEVPRINTF( "aimain:   this build: sizeof(CAIGraph)=%u sizeof(GraphVert)=%u sizeof(CGraphPoi)=%u\n",
+					   (u32)sizeof(CAIGraph), (u32)sizeof(GraphVert), (u32)sizeof(CGraphPoi) );
+			DEVPRINTF( "aimain:   file claims verts=%u poi=%u\n",
+					   (u32)aimain_pAIGraph->GetNumVerts(), (u32)aimain_pAIGraph->GetNumPoi() );
 			aimain_pAIGraph = APE_NEW CAIGraph();
 		}
 	}
