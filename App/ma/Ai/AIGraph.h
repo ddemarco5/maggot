@@ -51,7 +51,13 @@ typedef BOOL (*AIGraph_LOSTestFunc)(const CFVec3A &rRayStart, const CFVec3A &rRa
 void AIGraph_SetLOSTestFunc(AIGraph_LOSTestFunc pFunc);
 
 
-#define AIGRAPH_NUM_EDGES_PER_VERT 6			//How many edges a vert on the graph can have
+// PC port: retail ships 5. A .gt file is the CAIGraph object itself, so this
+// count sets the on-disk stride: the 28-byte vert header plus 5 edges of 20
+// bytes is the 128-byte GraphVert the shipped graphs are built around (6 gives
+// 148, padded to 160, and every array lookup lands in the wrong place).
+// Verified against WEDMmines01.gt - 271 verts and 628 edges decode with every
+// destination id in range and every unused edge slot zeroed.
+#define AIGRAPH_NUM_EDGES_PER_VERT 5			//How many edges a vert on the graph can have
 #define AIGRAPH_FUTURE_NUM_EDGES_PER_VERT 5		 //In the future, How many edges a vert on the graph can have
 #define AIGRAPH_INVALID_VERTID 0
 
