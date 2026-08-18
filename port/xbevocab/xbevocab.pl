@@ -6,8 +6,9 @@
 #   type = nFlags & 0xFF : 0=STRING 1=FLOAT 2=WIDESTRING 3=end-of-table
 use strict; use warnings;
 
-my ($xbe, $tableName) = @ARGV;
-die "usage: xbevocab.pl <default.xbe> <TableName>\n" unless $xbe && $tableName;
+my ($xbe, $tableName, $mode) = @ARGV;
+die "usage: xbevocab.pl <default.xbe> <TableName> [--cpp]\n" unless $xbe && $tableName;
+my $emitCpp = defined($mode) && $mode eq '--cpp';
 
 open(my $F, "<:raw", $xbe) or die "open: $!";
 my $d = do { local $/; <$F> }; close($F);
@@ -58,15 +59,34 @@ while ((my $hit = index($d, $needle, $pos)) >= 0) {
            $hit, $vocabVA, $vocabOff, $nBytes;
 
     my @type = ('STRING','FLOAT','WSTRING','END');
-    my $n = 0;
+    my @rows;
     for my $i (0 .. 199) {
         my ($flags,$size,$min,$max) = unpack("VvCC", substr($d, $vocabOff + $i*8, 8));
         my $t = $flags & 0xFF;
-        if ($t >= 3) { printf "  [%2d] END\n", $i; last; }
-        printf "  [%2d] %-7s size=%-3d flags=0x%08x min=%-3d max=%-3d\n",
-               $i, $type[$t], $size, $flags, $min, $max;
-        $n++;
+        last if $t >= 3;
+        push @rows, [$i, $t, $flags, $size, $min, $max];
     }
-    printf "  => %d fields\n", $n;
+
+    if ($emitCpp) {
+        # Transcribe verbatim: nFlags is just a u32, so the recovered value can
+        # be written out as-is rather than guessed back into symbolic names.
+        printf "\n// %d fields, recovered from the retail executable.\n", scalar(@rows);
+        printf "const FGameData_TableEntry_t <CLASS>::m_aUserPropVocab[] = {\n";
+        for my $r (@rows) {
+            my ($i,$t,$flags,$size,$min,$max) = @$r;
+            printf "\t0x%08xu, %2d, %3d, %3d,\t// [%2d] %s%s\n",
+                   $flags, $size, $min, $max, $i, $type[$t],
+                   ($size == 8 ? " (paired: value + derived)" : "");
+        }
+        printf "\n\t// End of table:\n\tFGAMEDATA_VAR_TYPE_COUNT | 0, 0, 0, 0\n};\n";
+    } else {
+        for my $r (@rows) {
+            my ($i,$t,$flags,$size,$min,$max) = @$r;
+            printf "  [%2d] %-7s size=%-3d flags=0x%08x min=%-3d max=%-3d\n",
+                   $i, $type[$t], $size, $flags, $min, $max;
+        }
+        printf "  [%2d] END\n", scalar(@rows);
+    }
+    printf "  => %d fields\n", scalar(@rows) unless $emitCpp;
     last;   # first plausible map entry is the one we want
 }
