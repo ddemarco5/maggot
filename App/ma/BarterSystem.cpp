@@ -205,9 +205,23 @@ void bartersystem_UninitSystem() {
 }
 
 BOOL bartersystem_InitLevel( cchar *pszCSVFile ) {
-	
-	FASSERT( !_bLevelOK );
-	
+
+	// PC port: this used to assert that the previous level had been torn down
+	// through bartersystem_UninitLevel(). It is not always, and by the time we
+	// are called that level's resource frame is already released - so these
+	// statics are dangling rather than owned. Drop them without freeing: the
+	// error path below calls bartersystem_UninitLevel(), which would otherwise
+	// walk them and fault on whatever now occupies that memory.
+	if( _bLevelOK ) {
+		DEVPRINTF( "bartersystem_InitLevel(): Previous level was not torn down; dropping stale barter state.\n" );
+	}
+
+	_bLevelOK = FALSE;
+	_pBoxMeshEntity = NULL;
+	_pBarterSound = NULL;
+	_pShady = NULL;
+	_pSlim = NULL;
+
 	//////////////////////////////////////////////////////
 	// see if the player has seen the barter droids before
 	_bFirstBarterEncounter = FALSE;

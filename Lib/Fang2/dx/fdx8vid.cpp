@@ -859,22 +859,55 @@ BOOL fvid_ScreenGrab( void *pDestBuffer, u32 nBufferBytes )
 		return FALSE;
 	}
 
-	if( FAILED( FDX8_pDev->CreateImageSurface( FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown, D3DFMT_A8R8G8B8, &pSurface ) ) ) 
+	// PC port: copy the back buffer rather than the front buffer. The front
+	// buffer is the whole desktop when the game runs in a window, which is why
+	// windowed screenshots used to be refused outright; the back buffer is our
+	// own frame in either mode.
+	IDirect3DSurface8 *pBackBuffer;
+
+	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer ) ) )
 	{
+		DEVPRINTF( "fvid_ScreenGrab(): Could not get the back buffer.\n" );
+		return FALSE;
+	}
+
+	D3DSURFACE_DESC BackBufferDesc;
+	pBackBuffer->GetDesc( &BackBufferDesc );
+
+	if( FAILED( FDX8_pDev->CreateImageSurface( BackBufferDesc.Width, BackBufferDesc.Height, BackBufferDesc.Format, &pSurface ) ) )
+	{
+		pBackBuffer->Release();
 		DEVPRINTF( "fvid_ScreenGrab(): Could not create temporary D3D surface.\n" );
 		return FALSE;
 	}
 
-	if( FAILED( FDX8_pDev->GetFrontBuffer( pSurface ) ) ) 
+	if( FAILED( FDX8_pDev->GetRenderTargetData( pBackBuffer, pSurface ) ) )
 	{
 		pSurface->Release();
+		pBackBuffer->Release();
 		DEVPRINTF( "fvid_ScreenGrab(): Could not grab screen.\n" );
 		return FALSE;
 	}
 
+	pBackBuffer->Release();
+
 	pSurface->LockRect( &LockedRect, NULL, D3DLOCK_READONLY );
 
-	fang_MemCopy( pDestBuffer, LockedRect.pBits, nScreenGrabBytes );
+	{
+		// The locked pitch is not always width*4, so copy a row at a time.
+		const u8 *pSrcRow = (const u8 *)LockedRect.pBits;
+		u8 *pDestRow = (u8 *)pDestBuffer;
+		u32 nRowBytes = FMATH_MIN( BackBufferDesc.Width, FVid_Mode.nPixelsAcross ) * sizeof(u32);
+		u32 nRowCount = FMATH_MIN( BackBufferDesc.Height, FVid_Mode.nPixelsDown );
+		u32 nRow;
+
+		for( nRow = 0; nRow < nRowCount; nRow++ )
+		{
+			fang_MemCopy( pDestRow, pSrcRow, nRowBytes );
+			pSrcRow += LockedRect.Pitch;
+			pDestRow += FVid_Mode.nPixelsAcross * sizeof(u32);
+		}
+	}
 
 	pSurface->UnlockRect();
 	pSurface->Release();

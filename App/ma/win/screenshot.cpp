@@ -52,17 +52,34 @@ static ScreenGrabOutputType_e _nType = SCREEN_GRAB_OUTPUT_TYPE_TGA;// default to
 void screenshot_Init( cchar *pszScreenShotDir, BOOL bStartSnappingSeriesOnFrame1/*=TRUE*/ ) {
 
 	_nScreenshotFlag &= ~_SNAP;
-	if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) {
-		// screenshots don't work in windowed mode
-		_bScreenShotsSystemOK = FALSE;
+
+	// PC port: windowed captures work now that fvid_ScreenGrab() copies the
+	// back buffer instead of the desktop-wide front buffer. With no directory
+	// configured, drop shots in a "screenshots" folder beside the executable
+	// so the key works without visiting the shell first.
+	static char szDefaultDir[MAX_PATH];
+
+	if( !pszScreenShotDir || !pszScreenShotDir[0] ) {
+		GetModuleFileName( NULL, szDefaultDir, MAX_PATH );
+		char *pszSlash = strrchr( szDefaultDir, '\\' );
+		strcpy( pszSlash ? pszSlash + 1 : szDefaultDir, "screenshots\\" );
+		CreateDirectory( szDefaultDir, NULL );
+		pszScreenShotDir = szDefaultDir;
+	}
+
+	_bScreenShotsSystemOK = screengrab_Init( pszScreenShotDir );
+
+	if( !_bScreenShotsSystemOK ) {
+		DEVPRINTF( "screenshot_Init(): Could not start the screen grabber for '%s'.\n", pszScreenShotDir );
 	} else {
-		_bScreenShotsSystemOK = screengrab_Init( pszScreenShotDir );
-		if( bStartSnappingSeriesOnFrame1 ) {
-			// if we are in multi mode at the begining, then make sure the shots start with frame 1
-			if( _nScreenshotFlag & _MULTI_SHOT ) {
-				_nScreenshotFlag |= _SNAP;
-				_nScreenshotFlag |= _KEY_DOWN;
-			}
+		DEVPRINTF( "screenshot_Init(): Press F12 for a screenshot. Saving to '%s'.\n", pszScreenShotDir );
+	}
+
+	if( bStartSnappingSeriesOnFrame1 ) {
+		// if we are in multi mode at the begining, then make sure the shots start with frame 1
+		if( _nScreenshotFlag & _MULTI_SHOT ) {
+			_nScreenshotFlag |= _SNAP;
+			_nScreenshotFlag |= _KEY_DOWN;
 		}
 	}
 }
@@ -75,9 +92,11 @@ void screenshot_Shutdown( void ) {
 void screenshot_Work( void ) {
 	
 	if( _bScreenShotsSystemOK ) {
-		// see if windows says that the space key is down
+		// see if windows says that the screenshot key is down
 #if FANG_PLATFORM_WIN
-		BOOL bKeyDown = fdx8vid_HaveFocus() && ( GetAsyncKeyState( VK_SPACE ) < 0 );
+		// PC port: F12, which is what the comments here always claimed. SPACE
+		// is a gameplay button on a keyboard scheme, so it cannot stay bound.
+		BOOL bKeyDown = fdx8vid_HaveFocus() && ( GetAsyncKeyState( VK_F12 ) < 0 );
 #else
 		BOOL bKeyDown = FALSE;// ADD SOME WAY OF CLICKING A SCREENSHOT ON OTHER PLATFORMS	
 #endif
