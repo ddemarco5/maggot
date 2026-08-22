@@ -1,0 +1,177 @@
+Vocabulary tables recovered from the retail Xbox executable (assets/default.xbe)
+with src/port/xbevocab/xbevocab.pl. These are the field layouts the shipped
+game parses its weapon CSVs with - authoritative, not reconstructed.
+
+################ LaserL1 ################
+XBE base=0x00010000 sections=29
+'LaserL1' at offset 3468440 (VA 0x003541f8)
+
+map entry at offset 3468296: vocab VA=0x00353f18 (offset 3467704) destBytes=1480
+  [ 0] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 1] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 2] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 3] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [ 4] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [ 5] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [ 6] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [ 7] FLOAT   size=4   flags=0x00000501 min=8   max=30 
+  [ 8] FLOAT   size=8   flags=0x00000d01 min=4   max=26 
+  [ 9] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [10] FLOAT   size=4   flags=0x00000501 min=2   max=33 
+  [11] FLOAT   size=4   flags=0x00000501 min=2   max=33 
+  [12] FLOAT   size=4   flags=0x00000501 min=2   max=22 
+  [13] FLOAT   size=4   flags=0x00000501 min=2   max=29 
+  [14] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [15] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [16] FLOAT   size=4   flags=0x00000901 min=5   max=32 
+  [17] FLOAT   size=4   flags=0x00000501 min=5   max=32 
+  [18] FLOAT   size=4   flags=0x00000501 min=5   max=32 
+  [19] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [20] FLOAT   size=4   flags=0x00000501 min=2   max=33 
+  [21] FLOAT   size=4   flags=0x00000501 min=2   max=33 
+  [22] FLOAT   size=4   flags=0x00000501 min=2   max=22 
+  [23] FLOAT   size=4   flags=0x00000501 min=2   max=29 
+  [24] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [25] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [26] FLOAT   size=4   flags=0x00000901 min=5   max=32 
+  [27] FLOAT   size=4   flags=0x00000501 min=5   max=32 
+  [28] FLOAT   size=4   flags=0x00000501 min=5   max=32 
+  [29] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [30] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [31] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [32] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [33] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [34] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [35] FLOAT   size=4   flags=0x00000501 min=5   max=15 
+  [36] FLOAT   size=4   flags=0x00000501 min=5   max=15 
+  [37] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [38] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [39] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [40] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [41] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [42] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [43] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [44] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [45] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [46] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [47] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [48] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [49] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [50] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [51] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [52] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [53] FLOAT   size=4   flags=0x00000901 min=4   max=32 
+  [54] FLOAT   size=4   flags=0x00000901 min=4   max=32 
+  [55] FLOAT   size=4   flags=0x00004101 min=0   max=22 
+  [56] FLOAT   size=4   flags=0x00000401 min=0   max=0  
+  [57] FLOAT   size=4   flags=0x00000401 min=0   max=0  
+  [58] FLOAT   size=4   flags=0x00000401 min=0   max=0  
+  [59] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [60] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [61] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [62] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [63] STRING  size=4   flags=0x00041000 min=0   max=0  
+  [64] STRING  size=4   flags=0x00041000 min=0   max=0  
+  [65] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [66] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [67] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [68] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [69] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [70] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [71] STRING  size=4   flags=0x00800000 min=0   max=0  
+  [72] STRING  size=4   flags=0x00800000 min=0   max=0  
+  [73] END
+  => 73 fields
+
+################ BlasterL1 ################
+XBE base=0x00010000 sections=29
+'BlasterL1' at offset 3463804 (VA 0x00352fdc)
+
+map entry at offset 3463648: vocab VA=0x00352dd0 (offset 3463280) destBytes=552
+  [ 0] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 1] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 2] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 3] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 4] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 5] FLOAT   size=4   flags=0x00000501 min=8   max=30 
+  [ 6] FLOAT   size=4   flags=0x00000501 min=8   max=30 
+  [ 7] FLOAT   size=8   flags=0x00000d01 min=4   max=26 
+  [ 8] FLOAT   size=4   flags=0x02000101 min=9   max=22 
+  [ 9] FLOAT   size=4   flags=0x00000501 min=0   max=7  
+  [10] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [11] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [12] FLOAT   size=4   flags=0x00000501 min=9   max=32 
+  [13] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [14] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [15] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [16] FLOAT   size=4   flags=0x00000501 min=0   max=22 
+  [17] FLOAT   size=4   flags=0x00000501 min=21  max=22 
+  [18] FLOAT   size=4   flags=0x00000501 min=21  max=22 
+  [19] FLOAT   size=4   flags=0x00000501 min=0   max=15 
+  [20] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [21] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [22] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [23] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [24] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [25] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [26] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [27] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [28] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [29] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [30] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [31] FLOAT   size=4   flags=0x00000401 min=0   max=0  
+  [32] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [33] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [34] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [35] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [36] FLOAT   size=4   flags=0x00000901 min=0   max=26 
+  [37] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [38] FLOAT   size=4   flags=0x00000401 min=0   max=0  
+  [39] FLOAT   size=4   flags=0x00000401 min=0   max=0  
+  [40] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [41] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [42] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [43] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [44] STRING  size=4   flags=0x00800000 min=0   max=0  
+  [45] END
+  => 45 fields
+
+################ FlamerL1 ################
+XBE base=0x00010000 sections=29
+'FlamerL1' at offset 3466460 (VA 0x00353a3c)
+
+map entry at offset 3466336: vocab VA=0x003538c0 (offset 3466080) destBytes=512
+  [ 0] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 1] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 2] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 3] STRING  size=4   flags=0x00000400 min=0   max=0  
+  [ 4] FLOAT   size=4   flags=0x00000501 min=8   max=30 
+  [ 5] FLOAT   size=4   flags=0x00000501 min=8   max=30 
+  [ 6] FLOAT   size=8   flags=0x00000d01 min=4   max=26 
+  [ 7] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [ 8] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [ 9] FLOAT   size=4   flags=0x00000501 min=9   max=32 
+  [10] FLOAT   size=4   flags=0x00000501 min=0   max=9  
+  [11] FLOAT   size=4   flags=0x00000501 min=9   max=32 
+  [12] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [13] FLOAT   size=4   flags=0x00000501 min=0   max=32 
+  [14] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [15] STRING  size=4   flags=0x00101000 min=0   max=0  
+  [16] STRING  size=4   flags=0x00009000 min=0   max=0  
+  [17] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [18] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [19] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [20] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [21] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [22] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [23] STRING  size=4   flags=0x00005000 min=0   max=0  
+  [24] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [25] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [26] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [27] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [28] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [29] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [30] STRING  size=4   flags=0x00081000 min=0   max=0  
+  [31] END
+  => 31 fields
+
