@@ -184,19 +184,11 @@ const FGameData_TableEntry_t CWeaponFlamer::m_aUserPropVocab[] = {
 	F32_DATATABLE_0,
 	F32_DATATABLE_100000,
 
-	// pszDamageProfileHit:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// DamageProfileHit - retail resolves this to a CDamageProfile*, not a name
+	FGAMEDATA_VOCAB_DAMAGE,
 
-	// pszDamageProfileBurn:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// DamageProfileBurn - retail resolves this to a CDamageProfile*, not a name
+	FGAMEDATA_VOCAB_DAMAGE,
 
 	FGAMEDATA_VOCAB_MESH,			// pMeshEjectClip
 
@@ -204,54 +196,26 @@ const FGameData_TableEntry_t CWeaponFlamer::m_aUserPropVocab[] = {
 	// BotIgnite, ToastTrail, ToastImpact, None, None, None); fSoundRadius was
 	// removed from the CSV and is defaulted in InitSystem().
 
-	// pszToastIgniteFx:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszToastIgniteFx - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
-	// pszBotIgniteFx:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszBotIgniteFx - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
-	// pszToastTrailFx:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszToastTrailFx - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
-	// pszToastImpactFx:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszToastImpactFx - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
-	// pszRetailUnused1:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszRetailUnused1 - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
-	// pszRetailUnused2:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszRetailUnused2 - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
-	// pszRetailUnused3:
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
-	sizeof( char * ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	// pszRetailUnused3 - retail declares this a particle, not a plain string
+	FGAMEDATA_VOCAB_PARTICLE,
 
 	// hFiringSound (TstFire):
 	FGAMEDATA_VAR_TYPE_STRING|
@@ -368,8 +332,8 @@ BOOL CWeaponFlamer::InitSystem( void ) {
 		pInfo->nInfoFlags = INFOFLAG_NO_AUTO_TARGETING | INFOFLAG_LEFT_HAND_RELOADS;
 		pInfo->nReticleType = CReticle::TYPE_FLAMER;
 
-		m_apDamageProfileHit[i] = CDamage::FindDamageProfile( m_aUserProps[i].pszDamageProfileHit );
-		m_apDamageProfileBurn[i] = CDamage::FindDamageProfile( m_aUserProps[i].pszDamageProfileBurn );
+		m_apDamageProfileHit[i] = m_aUserProps[i].pDamageProfileHit;	// already resolved by fgamedata
+		m_apDamageProfileBurn[i] = m_aUserProps[i].pDamageProfileBurn;	// already resolved by fgamedata
 	}
 
 	// Success...

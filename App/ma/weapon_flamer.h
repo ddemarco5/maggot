@@ -96,20 +96,20 @@ private:
 		f32 fMinTargetAssistDist;			// The minimum targeting assistance distance (closer than this gets clamped)
 		f32 fMaxTargetAssistDist;			// The maximum targeting assistance distance (farther will not get assisted) (0=no targeting assistance)
 
-		cchar *pszDamageProfileHit;			// Damage profile string (references a damage profile in damage.csv)
-		cchar *pszDamageProfileBurn;		// Damage profile string (references a damage profile in damage.csv)
+		CDamageProfile *pDamageProfileHit;			// Damage profile string (references a damage profile in damage.csv)
+		CDamageProfile *pDamageProfileBurn;		// Damage profile string (references a damage profile in damage.csv)
 
 		FMesh_t *pMeshEjectClip;			// Eject clip mesh
 
 		// Retail data (APE 0x45-era) inserted seven effect-name strings here
 		// (this source drop predates them; wired up as discovered):
-		cchar *pszToastIgniteFx;			// 'ToastIgnite'
-		cchar *pszBotIgniteFx;				// 'BotIgnite'
-		cchar *pszToastTrailFx;				// 'ToastTrail'
-		cchar *pszToastImpactFx;			// 'ToastImpact'
-		cchar *pszRetailUnused1;			// 'None' in retail data
-		cchar *pszRetailUnused2;			// 'None' in retail data
-		cchar *pszRetailUnused3;			// 'None' in retail data
+		FParticle_DefHandle_t hToastIgniteFx;			// 'ToastIgnite'
+		FParticle_DefHandle_t hBotIgniteFx;				// 'BotIgnite'
+		FParticle_DefHandle_t hToastTrailFx;				// 'ToastTrail'
+		FParticle_DefHandle_t hToastImpactFx;			// 'ToastImpact'
+		FParticle_DefHandle_t hRetailParticle1;			// 'None' in retail data
+		FParticle_DefHandle_t hRetailParticle2;			// 'None' in retail data
+		FParticle_DefHandle_t hRetailParticle3;			// 'None' in retail data
 
 		// Sound Effects (retail order: TstFire/TstTail/TstBurn/TstMT/TstEject/TstClip/TstSlap)
 		FSndFx_FxHandle_t hFiringSound;		// The looping sound made when firing
