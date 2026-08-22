@@ -2447,6 +2447,23 @@ static BOOL _CreateWindow( void )
 	{
 		_PresentationParms.BackBufferWidth = _ClientRect.right - _ClientRect.left;
 		_PresentationParms.BackBufferHeight = _ClientRect.bottom - _ClientRect.top;
+
+		// PC port: every viewport is sized from FVid_Mode (see fdx8viewport.cpp),
+		// but the windowed back buffer comes from the client area - and Windows
+		// clamps a window to what the desktop can actually show. Ask for a mode
+		// larger than the desktop (DSR/supersampling) and the two diverge, so the
+		// scene gets drawn at the requested size into a smaller buffer and only a
+		// corner is visible. Keep FVid_Mode honest about what we really got.
+		if( FVid_Mode.nPixelsAcross != (u16)_PresentationParms.BackBufferWidth ||
+			FVid_Mode.nPixelsDown   != (u16)_PresentationParms.BackBufferHeight )
+		{
+			DEVPRINTF( "fvid: windowed client area is %ux%u, not the requested %ux%u - using the client area.\n",
+					   _PresentationParms.BackBufferWidth, _PresentationParms.BackBufferHeight,
+					   (u32)FVid_Mode.nPixelsAcross, (u32)FVid_Mode.nPixelsDown );
+
+			FVid_Mode.nPixelsAcross = (u16)_PresentationParms.BackBufferWidth;
+			FVid_Mode.nPixelsDown   = (u16)_PresentationParms.BackBufferHeight;
+		}
 	} 
 	else 
 	{
