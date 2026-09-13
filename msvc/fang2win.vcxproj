@@ -74,6 +74,7 @@
     <ClCompile Include="..\Lib\Fang2\dx\fdx8draw.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8file.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fxbforce.cpp" />
+    <ClCompile Include="..\Lib\Fang2\dx\fdx8kbm.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8load.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8loop.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8math.cpp" />

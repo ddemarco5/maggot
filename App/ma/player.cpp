@@ -38,6 +38,7 @@
 #include "game.h"
 #include "vehicle.h"
 #include "MultiplayerMgr.h"
+#include "fkbm.h"
 
 #if FANG_PLATFORM_WIN && !FANG_PRODUCTION_BUILD
 	#include "gameloop.h"
@@ -759,6 +760,18 @@ void CPlayer::Work( void ) {
 
 			m_HumanControl.m_fAimDown = Gamepad_aapSample[m_nControllerIndex][GAMEPAD_MAIN_LOOK_UP_DOWN]->fCurrentState;
 			m_HumanControl.m_fRotateCW = Gamepad_aapSample[m_nControllerIndex][GAMEPAD_MAIN_ROTATE_LEFT_RIGHT]->fCurrentState;
+
+			// PC port: keyboard and mouse belong to port 0 (see fkbm.h).
+			#if FANG_PLATFORM_WIN
+				if( m_nControllerIndex == 0 && fkbm_IsInstalled() ) {
+					m_HumanControl.m_fMouseYawRads = fkbm_GetLookYawRads();
+					m_HumanControl.m_fMousePitchRads = fkbm_GetLookPitchRads();
+					fkbm_RequestMouseCapture();
+				} else {
+					m_HumanControl.m_fMouseYawRads = 0.0f;
+					m_HumanControl.m_fMousePitchRads = 0.0f;
+				}
+			#endif
 
 			if ( m_Hud.IsWSActive() ) {
 				m_HumanControl.m_fFire1 = 0.0f;

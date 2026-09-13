@@ -131,3 +131,4 @@
 ../Lib/Fang2/fxfm.cpp
 ../Lib/Fang2/smoketrail.cpp
 ../port/dx9shim/dx9shim.cpp
+../Lib/Fang2/dx/fdx8kbm.cpp

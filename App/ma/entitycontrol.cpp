@@ -41,6 +41,8 @@ void CHumanControl::Zero( void ) {
 	m_fStrafeRight = 0.0f;
 	m_fAimDown = 0.0f;
 	m_fRotateCW = 0.0f;
+	m_fMouseYawRads = 0.0f;
+	m_fMousePitchRads = 0.0f;
 	m_fFire1 = 0.0f;
 	m_fFire2 = 0.0f;
 

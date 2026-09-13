@@ -3070,6 +3070,22 @@ void CBot::HandlePitchMovement( void ) {
 			}
 		}
 	}
+
+	// PC port: mouse look rotates directly. Through a scope it slows by the same
+	// ratio the stick's rate does; aim assist bias stays a stick feature.
+	if( m_fControls_MousePitchRads != 0.0f ) {
+		f32 fMouseScale = 1.0f;
+
+		if( m_nScopeState == SCOPESTATE_LOOKING_THROUGH_SCOPE && m_pBotInfo_MountAim->fMountPitchUpDownRevsPerSec > 0.0f ) {
+			fZoomRevsPerSec = ((CWeaponScope *)m_apWeapon[1])->GetBotAimRevsPerSec();
+			if( fZoomRevsPerSec > 0.0f ) {
+				fMouseScale = fZoomRevsPerSec / m_pBotInfo_MountAim->fMountPitchUpDownRevsPerSec;
+			}
+		}
+
+		m_fMountPitch_WS += m_fControls_MousePitchRads * fMouseScale;
+		FMATH_CLAMP( m_fMountPitch_WS, m_pBotInfo_MountAim->fMountPitchUpLimit, m_pBotInfo_MountAim->fMountPitchDownLimit );
+	}
 }
 
 
@@ -3246,6 +3262,21 @@ void CBot::HandleYawMovement( void ) {
 		}
 	}
 
+	// PC port: mouse look turns directly (see HandlePitchMovement).
+	if( m_fControls_MouseYawRads != 0.0f ) {
+		f32 fMouseScale = 1.0f;
+		f32 fFullRevsPerSec = m_pBotInfo_MountAim->fMountYawBaseRevsPerSec + m_pBotInfo_MountAim->fMountYawOverdriveRevsPerSec;
+
+		if( m_nScopeState == SCOPESTATE_LOOKING_THROUGH_SCOPE && fFullRevsPerSec > 0.0f ) {
+			fZoomRevsPerSec = ((CWeaponScope *)m_apWeapon[1])->GetBotAimRevsPerSec();
+			if( fZoomRevsPerSec > 0.0f ) {
+				fMouseScale = fZoomRevsPerSec / fFullRevsPerSec;
+			}
+		}
+
+		ChangeMountYaw( m_fMountYaw_WS + m_fControls_MouseYawRads * fMouseScale );
+	}
+
 	// pgm added this code so that bots torso will counter
 	// rotate as his mount yaw is changed.
 	// check HandleHipsAnimation to see the second half 
@@ -3332,6 +3363,8 @@ void CBot::SetControls( CEntityControl *pControl ) {
 void CBot::ZeroControls( void ) {
 	m_fControls_AimDown = 0.0f;
 	m_fControls_RotateCW = 0.0f;
+	m_fControls_MouseYawRads = 0.0f;
+	m_fControls_MousePitchRads = 0.0f;
 	m_fControls_Fire1 = 0.0f;
 	m_fControls_Fire2 = 0.0f;
 	m_bControls_Jump = FALSE;
@@ -3564,6 +3597,8 @@ void CBot::ParseControls( void ) {
 
 			m_fControls_AimDown = pPlayer->GetInvertLook() ? pHumanControl->m_fAimDown : -pHumanControl->m_fAimDown;
 			m_fControls_RotateCW = pHumanControl->m_fRotateCW;
+			m_fControls_MouseYawRads = pHumanControl->m_fMouseYawRads;
+			m_fControls_MousePitchRads = pHumanControl->m_fMousePitchRads;
 
 			if( IsReverseFacingForward() ) {
 				m_fControls_Fire1 = pHumanControl->m_fFire1;
@@ -3611,6 +3646,8 @@ void CBot::ParseControls( void ) {
 
 			m_fControls_AimDown = pBotControl->m_fAimDown;
 			m_fControls_RotateCW = pBotControl->m_fRotateCW;
+			m_fControls_MouseYawRads = 0.0f;
+			m_fControls_MousePitchRads = 0.0f;
 			m_fControls_Fire1 = pBotControl->m_fFire1;
 			m_fControls_Fire2 = pBotControl->m_fFire2;
 			m_bControls_Jump = pBotControl->m_nButtons & CBotControl::BUTTONFLAG_JUMP1;

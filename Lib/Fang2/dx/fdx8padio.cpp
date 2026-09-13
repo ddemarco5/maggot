@@ -30,6 +30,7 @@
 #include "fres.h"
 #include "fclib.h"
 #include "fpadio.h"
+#include "fkbm.h"
 
 
 
@@ -749,6 +750,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 	if( FPADIO_INPUT_EMULATION_PLATFORM_NONE != poInit->DX8ONLY_uInputEmulationPlatform )
 	{
 		_LoadXInput();
+		fkbm_Install();
 	}
 
 	u32 uCount = 0;
@@ -767,6 +769,7 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 		CloseHandle( _hSamplesAndDevicesMutex );
 		FDX8_SAFE_RELEASE( _pDInput );
 		_UnloadXInput();
+		fkbm_Uninstall();
 		fres_ReleaseFrame( oTempResFrame );
 		return FPADIO_ERROR;
 	}
@@ -986,6 +989,7 @@ void fpadio_Uninstall( void )
 	FDX8_SAFE_RELEASE( _pDInput );
 
 	_UnloadXInput();
+	fkbm_Uninstall();
 
 	CloseHandle( _hPollingThreadMutex );
 	CloseHandle( _hSamplesAndDevicesMutex );
@@ -1340,6 +1344,30 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 				_anSlotXInputUser[ uSlot ] = -1;
 				_anSlotDIDevice[ uSlot ] = (s32)uIndex;
 				++uSlot;
+			}
+		}
+
+		// PC port: keyboard and mouse buttons act on port 0. With no controller
+		// they are port 0; with one they merge in, strongest input winning, so
+		// either can be used at any moment.
+		if( fkbm_IsInstalled() ) {
+			f32 afKbm[ FPADIO_MAX_INPUTS ];
+			BOOL bKbmActive = fkbm_SamplePad( afKbm );
+
+			if( uSlot == 0 ) {
+				poTempSample = (FPadio_Sample_t *)&( _papaoCurrentSamples[ 0 ][ _uValidSamples ] );
+				fang_MemCopy( poTempSample->afInputValues, afKbm, sizeof( afKbm ) );
+				poTempSample->bValid = TRUE;
+				_anSlotXInputUser[ 0 ] = -1;
+				_anSlotDIDevice[ 0 ] = -1;
+				uSlot = 1;
+			} else if( bKbmActive ) {
+				poTempSample = (FPadio_Sample_t *)&( _papaoCurrentSamples[ 0 ][ _uValidSamples ] );
+				for( uIndex = 0; uIndex < FPADIO_MAX_INPUTS; ++uIndex ) {
+					if( FMATH_FABS( afKbm[ uIndex ] ) > FMATH_FABS( poTempSample->afInputValues[ uIndex ] ) ) {
+						poTempSample->afInputValues[ uIndex ] = afKbm[ uIndex ];
+					}
+				}
 			}
 		}
 

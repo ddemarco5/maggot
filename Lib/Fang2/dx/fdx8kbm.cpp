@@ -1,0 +1,451 @@
+//////////////////////////////////////////////////////////////////////////////////////
+// fdx8kbm.cpp - PC keyboard and mouse input (PC port). See fkbm.h.
+//////////////////////////////////////////////////////////////////////////////////////
+
+#include <stdio.h>
+#include <string.h>
+#include <windows.h>
+#include "fang.h"
+#include "fmath.h"
+#include "fclib.h"
+#include "fpadio.h"
+#include "fkbm.h"
+#include "fdx8vid.h"
+#include "fvid.h"
+
+#define _INI_FILENAME			"controls.ini"
+#define _INI_SECTION_BINDINGS	"Bindings"
+#define _INI_SECTION_MOUSE		"Mouse"
+
+#define _CODE_MOUSE_BUTTON_1	0x100	// Mouse1..Mouse5 = 0x100..0x104
+#define _CODE_WHEEL_UP			0x110
+#define _CODE_WHEEL_DOWN		0x111
+#define _CODE_COUNT				0x120
+
+#define _MAX_BINDINGS_PER_ACTION	4
+#define _WHEEL_PULSE_SAMPLES		3		// a wheel notch reads as a press for this many pad samples
+
+#define _BASE_DEGREES_PER_COUNT	0.022f	// the common "m_yaw" scale, so sensitivities carry over from other games
+
+typedef struct {
+	cchar *pszName;					// key in controls.ini
+	FPadio_InputID_e nInput;		// Xbox pad input it drives
+	s32 nSign;						// +1 or -1 for axes, +1 for buttons
+	cchar *pszDefault;				// default bindings, comma separated
+} _ActionDef_t;
+
+// Named for what they do in Metal Arms; the pad input is the Xbox control the
+// game already binds to that action.
+static const _ActionDef_t _aActions[] = {
+	{ "MoveForward",			FPADIO_INPUT_STICK_LEFT_Y,				+1,	"W,Up" },
+	{ "MoveBack",				FPADIO_INPUT_STICK_LEFT_Y,				-1,	"S,Down" },
+	{ "StrafeLeft",				FPADIO_INPUT_STICK_LEFT_X,				-1,	"A,Left" },
+	{ "StrafeRight",			FPADIO_INPUT_STICK_LEFT_X,				+1,	"D,Right" },
+	{ "LookUp",					FPADIO_INPUT_STICK_RIGHT_Y,				+1,	"" },
+	{ "LookDown",				FPADIO_INPUT_STICK_RIGHT_Y,				-1,	"" },
+	{ "TurnLeft",				FPADIO_INPUT_STICK_RIGHT_X,				-1,	"" },
+	{ "TurnRight",				FPADIO_INPUT_STICK_RIGHT_X,				+1,	"" },
+	{ "FirePrimary",			FPADIO_INPUT_TRIGGER_RIGHT,				+1,	"Mouse1" },
+	{ "FireSecondary",			FPADIO_INPUT_TRIGGER_LEFT,				+1,	"Mouse2" },
+	{ "Jump",					FPADIO_INPUT_CROSS_BOTTOM,				+1,	"Space,Enter" },
+	{ "Action",					FPADIO_INPUT_CROSS_TOP,					+1,	"E" },
+	{ "NextPrimaryWeapon",		FPADIO_INPUT_CROSS_RIGHT,				+1,	"Q,WheelUp,Backspace" },
+	{ "NextSecondaryWeapon",	FPADIO_INPUT_CROSS_LEFT,				+1,	"G,WheelDown" },
+	{ "Melee",					FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT,	+1,	"V,Mouse3" },
+	{ "Melee2",					FPADIO_INPUT_XB_ABUTTON_BLACK,			+1,	"F" },
+	{ "WhiteButton",			FPADIO_INPUT_XB_ABUTTON_WHITE,			+1,	"C" },
+	{ "LeftStickClick",			FPADIO_INPUT_XB_DBUTTON_STICK_LEFT,		+1,	"Ctrl" },
+	{ "QuickSelectUp",			FPADIO_INPUT_DPAD_Y,					+1,	"1" },
+	{ "QuickSelectRight",		FPADIO_INPUT_DPAD_X,					+1,	"2" },
+	{ "QuickSelectDown",		FPADIO_INPUT_DPAD_Y,					-1,	"3" },
+	{ "QuickSelectLeft",		FPADIO_INPUT_DPAD_X,					-1,	"4" },
+	{ "Pause",					FPADIO_INPUT_START,						+1,	"Escape" },
+	{ "Back",					FPADIO_INPUT_XB_DBUTTON_BACK,			+1,	"Tab" },
+};
+#define _ACTION_COUNT	( sizeof( _aActions ) / sizeof( _aActions[ 0 ] ) )
+
+typedef struct { cchar *pszName; u32 nCode; } _KeyName_t;
+
+static const _KeyName_t _aKeyNames[] = {
+	{ "Space", VK_SPACE }, { "Enter", VK_RETURN }, { "Escape", VK_ESCAPE }, { "Tab", VK_TAB },
+	{ "Backspace", VK_BACK }, { "Shift", VK_SHIFT }, { "Ctrl", VK_CONTROL }, { "Alt", VK_MENU },
+	{ "Up", VK_UP }, { "Down", VK_DOWN }, { "Left", VK_LEFT }, { "Right", VK_RIGHT },
+	{ "Insert", VK_INSERT }, { "Delete", VK_DELETE }, { "Home", VK_HOME }, { "End", VK_END },
+	{ "PageUp", VK_PRIOR }, { "PageDown", VK_NEXT }, { "CapsLock", VK_CAPITAL },
+	{ "Numpad0", VK_NUMPAD0 }, { "Numpad1", VK_NUMPAD1 }, { "Numpad2", VK_NUMPAD2 }, { "Numpad3", VK_NUMPAD3 },
+	{ "Numpad4", VK_NUMPAD4 }, { "Numpad5", VK_NUMPAD5 }, { "Numpad6", VK_NUMPAD6 }, { "Numpad7", VK_NUMPAD7 },
+	{ "Numpad8", VK_NUMPAD8 }, { "Numpad9", VK_NUMPAD9 },
+	{ "Minus", VK_OEM_MINUS }, { "Equals", VK_OEM_PLUS }, { "Comma", VK_OEM_COMMA }, { "Period", VK_OEM_PERIOD },
+	{ "Slash", VK_OEM_2 }, { "Semicolon", VK_OEM_1 }, { "Quote", VK_OEM_7 }, { "LeftBracket", VK_OEM_4 },
+	{ "RightBracket", VK_OEM_6 }, { "Backslash", VK_OEM_5 }, { "Tilde", VK_OEM_3 },
+	{ "Mouse1", _CODE_MOUSE_BUTTON_1 }, { "Mouse2", _CODE_MOUSE_BUTTON_1 + 1 }, { "Mouse3", _CODE_MOUSE_BUTTON_1 + 2 },
+	{ "Mouse4", _CODE_MOUSE_BUTTON_1 + 3 }, { "Mouse5", _CODE_MOUSE_BUTTON_1 + 4 },
+	{ "WheelUp", _CODE_WHEEL_UP }, { "WheelDown", _CODE_WHEEL_DOWN },
+};
+
+static BOOL _bInstalled;
+static u32 _aanBindings[ _ACTION_COUNT ][ _MAX_BINDINGS_PER_ACTION ];	// 0 = unbound
+static f32 _fSensitivity = 2.5f;
+static BOOL _bInvertMouseY = FALSE;
+
+// Written by the raw input thread, read by the pad sampling and main threads.
+static volatile BOOL8 _abCodeDown[ _CODE_COUNT ];
+static volatile LONG _lWheelUpPulses, _lWheelDownPulses;
+static volatile LONG _lMouseDX, _lMouseDY;
+
+static HANDLE _hRawThread, _hRawReady;
+static HWND _hRawWnd;
+
+// Main thread only.
+static f32 _fFrameYawRads, _fFramePitchRads;
+static BOOL _bCaptureRequested, _bCaptured;
+
+//-------------------------------------------------------------------------------------------------------------------
+
+static BOOL _IsOurWindowForeground( void ) {
+	HWND hWnd = GetForegroundWindow();
+	DWORD dwPid = 0;
+	if( !hWnd ) {
+		return FALSE;
+	}
+	GetWindowThreadProcessId( hWnd, &dwPid );
+	return dwPid == GetCurrentProcessId();
+}
+
+static void _ReleaseAll( void ) {
+	for( u32 i = 0; i < _CODE_COUNT; ++i ) {
+		_abCodeDown[ i ] = FALSE;
+	}
+	InterlockedExchange( &_lWheelUpPulses, 0 );
+	InterlockedExchange( &_lWheelDownPulses, 0 );
+	InterlockedExchange( &_lMouseDX, 0 );
+	InterlockedExchange( &_lMouseDY, 0 );
+}
+
+static u32 _ParseKeyName( const char *pszName ) {
+	if( pszName[ 0 ] && !pszName[ 1 ] ) {
+		char c = pszName[ 0 ];
+		if( c >= 'a' && c <= 'z' ) c = (char)( c - 'a' + 'A' );
+		if( ( c >= 'A' && c <= 'Z' ) || ( c >= '0' && c <= '9' ) ) {
+			return (u32)c;
+		}
+	}
+	if( ( pszName[ 0 ] == 'F' || pszName[ 0 ] == 'f' ) && pszName[ 1 ] >= '1' && pszName[ 1 ] <= '9' ) {
+		int n = atoi( pszName + 1 );
+		if( n >= 1 && n <= 12 ) {
+			return VK_F1 + ( n - 1 );
+		}
+	}
+	for( u32 i = 0; i < sizeof( _aKeyNames ) / sizeof( _aKeyNames[ 0 ] ); ++i ) {
+		if( !fclib_stricmp( pszName, _aKeyNames[ i ].pszName ) ) {
+			return _aKeyNames[ i ].nCode;
+		}
+	}
+	return 0;
+}
+
+static void _ParseBindings( u32 nAction, const char *pszList ) {
+	char szBuf[ 256 ];
+	u32 nCount = 0;
+
+	fclib_strncpy( szBuf, pszList, sizeof( szBuf ) - 1 );
+	szBuf[ sizeof( szBuf ) - 1 ] = 0;
+
+	for( u32 i = 0; i < _MAX_BINDINGS_PER_ACTION; ++i ) {
+		_aanBindings[ nAction ][ i ] = 0;
+	}
+
+	for( char *pszTok = strtok( szBuf, ", \t" ); pszTok && nCount < _MAX_BINDINGS_PER_ACTION; pszTok = strtok( NULL, ", \t" ) ) {
+		u32 nCode = _ParseKeyName( pszTok );
+		if( nCode ) {
+			_aanBindings[ nAction ][ nCount++ ] = nCode;
+		} else {
+			DEVPRINTF( "[ FKBM ] controls.ini: unknown key '%s' for %s - ignored.\n", pszTok, _aActions[ nAction ].pszName );
+		}
+	}
+}
+
+static void _LoadSettings( void ) {
+	char szPath[ MAX_PATH ], szValue[ 256 ];
+
+	GetModuleFileNameA( NULL, szPath, sizeof( szPath ) );
+	char *pszSlash = strrchr( szPath, '\\' );
+	if( pszSlash ) {
+		pszSlash[ 1 ] = 0;
+	} else {
+		szPath[ 0 ] = 0;
+	}
+	if( fclib_strlen( szPath ) + sizeof( _INI_FILENAME ) >= sizeof( szPath ) ) {
+		return;
+	}
+	fclib_strcat( szPath, _INI_FILENAME );
+
+	for( u32 i = 0; i < _ACTION_COUNT; ++i ) {
+		if( GetPrivateProfileStringA( _INI_SECTION_BINDINGS, _aActions[ i ].pszName, "\x01", szValue, sizeof( szValue ), szPath ) == 1 && szValue[ 0 ] == '\x01' ) {
+			// Missing: write the default so the file documents every action.
+			WritePrivateProfileStringA( _INI_SECTION_BINDINGS, _aActions[ i ].pszName, _aActions[ i ].pszDefault, szPath );
+			fclib_strcpy( szValue, _aActions[ i ].pszDefault );
+		}
+		_ParseBindings( i, szValue );
+	}
+
+	GetPrivateProfileStringA( _INI_SECTION_MOUSE, "Sensitivity", "", szValue, sizeof( szValue ), szPath );
+	if( szValue[ 0 ] ) {
+		_fSensitivity = (f32)atof( szValue );
+	} else {
+		WritePrivateProfileStringA( _INI_SECTION_MOUSE, "Sensitivity", "2.5", szPath );
+		_fSensitivity = 2.5f;
+	}
+	GetPrivateProfileStringA( _INI_SECTION_MOUSE, "InvertY", "", szValue, sizeof( szValue ), szPath );
+	if( szValue[ 0 ] ) {
+		_bInvertMouseY = atoi( szValue ) != 0;
+	} else {
+		WritePrivateProfileStringA( _INI_SECTION_MOUSE, "InvertY", "0", szPath );
+		_bInvertMouseY = FALSE;
+	}
+
+	DEVPRINTF( "[ FKBM ] Keyboard and mouse bindings loaded from '%s' (mouse sensitivity %.2f%s).\n",
+			   szPath, _fSensitivity, _bInvertMouseY ? ", inverted" : "" );
+}
+
+//-------------------------------------------------------------------------------------------------------------------
+// Raw input thread
+
+static void _HandleRawInput( HRAWINPUT hRawInput ) {
+	RAWINPUT oRaw;
+	UINT uSize = sizeof( oRaw );
+
+	if( GetRawInputData( hRawInput, RID_INPUT, &oRaw, &uSize, sizeof( RAWINPUTHEADER ) ) == (UINT)-1 ) {
+		return;
+	}
+
+	if( !_IsOurWindowForeground() ) {
+		_ReleaseAll();
+		return;
+	}
+
+	if( oRaw.header.dwType == RIM_TYPEMOUSE ) {
+		const RAWMOUSE *pMouse = &oRaw.data.mouse;
+		static const USHORT anDown[ 5 ] = { RI_MOUSE_BUTTON_1_DOWN, RI_MOUSE_BUTTON_2_DOWN, RI_MOUSE_BUTTON_3_DOWN, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN };
+		static const USHORT anUp[ 5 ] = { RI_MOUSE_BUTTON_1_UP, RI_MOUSE_BUTTON_2_UP, RI_MOUSE_BUTTON_3_UP, RI_MOUSE_BUTTON_4_UP, RI_MOUSE_BUTTON_5_UP };
+
+		if( !( pMouse->usFlags & MOUSE_MOVE_ABSOLUTE ) ) {
+			InterlockedExchangeAdd( &_lMouseDX, pMouse->lLastX );
+			InterlockedExchangeAdd( &_lMouseDY, pMouse->lLastY );
+		}
+		for( u32 i = 0; i < 5; ++i ) {
+			if( pMouse->usButtonFlags & anDown[ i ] ) _abCodeDown[ _CODE_MOUSE_BUTTON_1 + i ] = TRUE;
+			if( pMouse->usButtonFlags & anUp[ i ] ) _abCodeDown[ _CODE_MOUSE_BUTTON_1 + i ] = FALSE;
+		}
+		if( pMouse->usButtonFlags & RI_MOUSE_WHEEL ) {
+			if( (SHORT)pMouse->usButtonData > 0 ) {
+				InterlockedExchange( &_lWheelUpPulses, _WHEEL_PULSE_SAMPLES );
+			} else if( (SHORT)pMouse->usButtonData < 0 ) {
+				InterlockedExchange( &_lWheelDownPulses, _WHEEL_PULSE_SAMPLES );
+			}
+		}
+	} else if( oRaw.header.dwType == RIM_TYPEKEYBOARD ) {
+		const RAWKEYBOARD *pKey = &oRaw.data.keyboard;
+		if( pKey->VKey < 255 ) {
+			_abCodeDown[ pKey->VKey ] = ( pKey->Flags & RI_KEY_BREAK ) ? FALSE : TRUE;
+		}
+	}
+}
+
+static LRESULT CALLBACK _RawWndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam ) {
+	switch( nMsg ) {
+	case WM_INPUT:
+		_HandleRawInput( (HRAWINPUT)lParam );
+		break;
+	case WM_CLOSE:
+		PostQuitMessage( 0 );
+		return 0;
+	}
+	return DefWindowProcA( hWnd, nMsg, wParam, lParam );
+}
+
+static DWORD WINAPI _RawInputThread( LPVOID ) {
+	WNDCLASSA oClass;
+	fang_MemZero( &oClass, sizeof( oClass ) );
+	oClass.lpfnWndProc = _RawWndProc;
+	oClass.hInstance = GetModuleHandleA( NULL );
+	oClass.lpszClassName = "FangRawInputSink";
+	RegisterClassA( &oClass );
+
+	_hRawWnd = CreateWindowExA( 0, oClass.lpszClassName, "", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, oClass.hInstance, NULL );
+	if( _hRawWnd ) {
+		RAWINPUTDEVICE aDevices[ 2 ];
+		aDevices[ 0 ].usUsagePage = 0x01; aDevices[ 0 ].usUsage = 0x02; aDevices[ 0 ].dwFlags = RIDEV_INPUTSINK; aDevices[ 0 ].hwndTarget = _hRawWnd;	// mouse
+		aDevices[ 1 ].usUsagePage = 0x01; aDevices[ 1 ].usUsage = 0x06; aDevices[ 1 ].dwFlags = RIDEV_INPUTSINK; aDevices[ 1 ].hwndTarget = _hRawWnd;	// keyboard
+		if( !RegisterRawInputDevices( aDevices, 2, sizeof( aDevices[ 0 ] ) ) ) {
+			DEVPRINTF( "[ FKBM ] RegisterRawInputDevices() failed (%u).\n", GetLastError() );
+		}
+	} else {
+		DEVPRINTF( "[ FKBM ] Could not create the raw input window (%u).\n", GetLastError() );
+	}
+	SetEvent( _hRawReady );
+
+	MSG oMsg;
+	while( _hRawWnd && GetMessageA( &oMsg, NULL, 0, 0 ) > 0 ) {
+		DispatchMessageA( &oMsg );
+	}
+
+	if( _hRawWnd ) {
+		DestroyWindow( _hRawWnd );
+		_hRawWnd = NULL;
+	}
+	UnregisterClassA( oClass.lpszClassName, oClass.hInstance );
+	return 0;
+}
+
+//-------------------------------------------------------------------------------------------------------------------
+
+BOOL fkbm_Install( void ) {
+	if( _bInstalled ) {
+		return TRUE;
+	}
+
+	_ReleaseAll();
+	_LoadSettings();
+
+	_hRawReady = CreateEvent( NULL, TRUE, FALSE, NULL );
+	_hRawThread = CreateThread( NULL, 0, _RawInputThread, NULL, 0, NULL );
+	if( !_hRawThread ) {
+		DEVPRINTF( "[ FKBM ] Could not start the raw input thread - keyboard and mouse disabled.\n" );
+		CloseHandle( _hRawReady );
+		return FALSE;
+	}
+	WaitForSingleObject( _hRawReady, 5000 );
+
+	_fFrameYawRads = _fFramePitchRads = 0.0f;
+	_bCaptureRequested = _bCaptured = FALSE;
+	_bInstalled = TRUE;
+	return TRUE;
+}
+
+void fkbm_Uninstall( void ) {
+	if( !_bInstalled ) {
+		return;
+	}
+	_bInstalled = FALSE;
+
+	if( _bCaptured ) {
+		ClipCursor( NULL );
+		_bCaptured = FALSE;
+	}
+	if( _hRawWnd ) {
+		PostMessageA( _hRawWnd, WM_CLOSE, 0, 0 );
+	}
+	WaitForSingleObject( _hRawThread, 5000 );
+	CloseHandle( _hRawThread );
+	CloseHandle( _hRawReady );
+	_hRawThread = NULL;
+	_ReleaseAll();
+}
+
+BOOL fkbm_IsInstalled( void ) {
+	return _bInstalled;
+}
+
+BOOL fkbm_SamplePad( f32 *pafInputValues ) {
+	BOOL bAny = FALSE;
+	u32 i, j;
+
+	for( i = 0; i < FPADIO_MAX_INPUTS; ++i ) {
+		pafInputValues[ i ] = 0.0f;
+	}
+	if( !_bInstalled ) {
+		return FALSE;
+	}
+
+	BOOL bWheelUp = InterlockedDecrement( &_lWheelUpPulses ) >= 0;
+	BOOL bWheelDown = InterlockedDecrement( &_lWheelDownPulses ) >= 0;
+	if( !bWheelUp ) InterlockedExchange( &_lWheelUpPulses, 0 );
+	if( !bWheelDown ) InterlockedExchange( &_lWheelDownPulses, 0 );
+
+	for( i = 0; i < _ACTION_COUNT; ++i ) {
+		BOOL bDown = FALSE;
+		for( j = 0; j < _MAX_BINDINGS_PER_ACTION && !bDown; ++j ) {
+			u32 nCode = _aanBindings[ i ][ j ];
+			if( nCode == _CODE_WHEEL_UP ) {
+				bDown = bWheelUp;
+			} else if( nCode == _CODE_WHEEL_DOWN ) {
+				bDown = bWheelDown;
+			} else if( nCode && nCode < _CODE_COUNT ) {
+				bDown = _abCodeDown[ nCode ];
+			}
+		}
+		if( bDown ) {
+			f32 *pfValue = &pafInputValues[ _aActions[ i ].nInput - 1 ];
+			*pfValue += (f32)_aActions[ i ].nSign;
+			FMATH_CLAMP( *pfValue, -1.0f, 1.0f );
+			bAny = TRUE;
+		}
+	}
+
+	// Two movement keys at once: keep the stick inside the unit circle, as a pad would.
+	for( i = 0; i < 2; ++i ) {
+		f32 *pfX = &pafInputValues[ ( i ? FPADIO_INPUT_STICK_RIGHT_X : FPADIO_INPUT_STICK_LEFT_X ) - 1 ];
+		f32 *pfY = &pafInputValues[ ( i ? FPADIO_INPUT_STICK_RIGHT_Y : FPADIO_INPUT_STICK_LEFT_Y ) - 1 ];
+		f32 fMag2 = ( *pfX * *pfX ) + ( *pfY * *pfY );
+		if( fMag2 > 1.0f ) {
+			f32 fInv = fmath_InvSqrt( fMag2 );
+			*pfX *= fInv;
+			*pfY *= fInv;
+		}
+	}
+
+	return bAny;
+}
+
+void fkbm_BeginFrame( void ) {
+	LONG lDX = InterlockedExchange( &_lMouseDX, 0 );
+	LONG lDY = InterlockedExchange( &_lMouseDY, 0 );
+
+	if( !_bInstalled ) {
+		_fFrameYawRads = _fFramePitchRads = 0.0f;
+		return;
+	}
+
+	f32 fRadsPerCount = FMATH_DEG2RAD( _BASE_DEGREES_PER_COUNT ) * _fSensitivity;
+	_fFrameYawRads = (f32)lDX * fRadsPerCount;
+	_fFramePitchRads = (f32)lDY * fRadsPerCount * ( _bInvertMouseY ? -1.0f : 1.0f );
+
+	// Cursor capture follows whether gameplay used mouse look last frame.
+	BOOL bWant = _bCaptureRequested && _IsOurWindowForeground() && FVid_bOnline;
+	_bCaptureRequested = FALSE;
+
+	if( bWant ) {
+		HWND hWnd = fdx8vid_GetWindowHandle();
+		RECT oRect;
+		if( hWnd && GetClientRect( hWnd, &oRect ) ) {
+			POINT oTL = { oRect.left, oRect.top }, oBR = { oRect.right, oRect.bottom };
+			ClientToScreen( hWnd, &oTL );
+			ClientToScreen( hWnd, &oBR );
+			RECT oScreen = { oTL.x, oTL.y, oBR.x, oBR.y };
+			ClipCursor( &oScreen );
+		}
+		if( !_bCaptured ) {
+			fdx8vid_EnableCursor( FALSE );
+			_bCaptured = TRUE;
+		}
+	} else if( _bCaptured ) {
+		ClipCursor( NULL );
+		if( FVid_bOnline ) {
+			fdx8vid_EnableCursor( ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ? TRUE : FALSE );
+		}
+		_bCaptured = FALSE;
+	}
+}
+
+f32 fkbm_GetLookYawRads( void ) {
+	return _fFrameYawRads;
+}
+
+f32 fkbm_GetLookPitchRads( void ) {
+	return _fFramePitchRads;
+}
+
+void fkbm_RequestMouseCapture( void ) {
+	_bCaptureRequested = TRUE;
+}

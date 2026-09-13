@@ -26,6 +26,7 @@
 #include "fperf.h"
 #include "launcher.h"
 #include "game.h"
+#include "fkbm.h"
 
 
 u32 Gamepad_nPortOnlineMask;
@@ -396,6 +397,11 @@ void gamepad_Sample( void )
 	FASSERT( _bSystemInitialized );
 
 	Gamepad_nPortOnlineMask = fpad_UpdateSamples();
+
+#if FANG_PLATFORM_WIN
+	// PC port: latch this frame's mouse movement and update cursor capture.
+	fkbm_BeginFrame();
+#endif
 
 	_HandleCheatCodes();
 

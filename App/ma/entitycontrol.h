@@ -135,6 +135,11 @@ public:
 	f32 m_fAimDown;				// +1=aim down, -1=aim up
 	f32 m_fRotateCW;			// +1=rotate CW, -1=rotate CCW
 
+	// PC port: this frame's mouse look, applied directly as rotation (not as a
+	// stick rate). Positive = turn right / look down.
+	f32 m_fMouseYawRads;
+	f32 m_fMousePitchRads;
+
 	f32 m_fFire1;				// >0: primary fire trigger pressed
 	f32 m_fFire2;				// >0: secondary fire trigger pressed
 	f32 m_fCrossUp;				// Cross up button
