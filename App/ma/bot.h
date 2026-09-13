@@ -1328,6 +1328,7 @@ protected:
 	f32 m_fControls_RotateCW;					// +1=rotate CW, -1=rotate CCW
 	f32 m_fControls_MouseYawRads;				// PC port: direct mouse turn this frame (+ = right)
 	f32 m_fControls_MousePitchRads;				// PC port: direct mouse pitch this frame (+ = down)
+	f32 m_fMouseTurnAnim;						// PC port: smoothed mouse turn rate as a stick value, for walk animation
 	f32 m_fControls_Fire1;						// >0: primary fire trigger pressed
 	f32 m_fControls_Fire2;						// >0: secondary fire trigger pressed
 	BOOL m_bControls_Jump;						// Jump button pressed

@@ -2039,6 +2039,7 @@ void CBot::_ClearDataMembers( void ) {
 	m_pBotDef = NULL;
 	m_pWorldMesh = NULL;
 	m_pNoLegsDebrisPileWorldMesh = NULL;
+	m_fMouseTurnAnim = 0.0f;
 	m_pPartMgr = NULL;
 
 	m_nOwnerPlayerIndex = -1;
@@ -3275,6 +3276,26 @@ void CBot::HandleYawMovement( void ) {
 		}
 
 		ChangeMountYaw( m_fMountYaw_WS + m_fControls_MouseYawRads * fMouseScale );
+	}
+
+	// PC port: the walk code after this reads m_fControls_RotateCW to shuffle the
+	// feet and pick traction while turning in place. Give it the mouse's turn
+	// rate as an equivalent stick value, smoothed because per-frame mouse
+	// counts are lumpy at high framerates. The rotation itself was applied above.
+	if( m_bControls_Human && m_pBotInfo_MountAim ) {
+		f32 fFullRevsPerSec = m_pBotInfo_MountAim->fMountYawBaseRevsPerSec + m_pBotInfo_MountAim->fMountYawOverdriveRevsPerSec;
+		f32 fTarget = 0.0f;
+
+		if( FLoop_fPreviousLoopSecs > 0.0f && fFullRevsPerSec > 0.0f ) {
+			fTarget = ( m_fControls_MouseYawRads / ( FLoop_fPreviousLoopSecs * FMATH_2PI ) ) / fFullRevsPerSec;
+			FMATH_CLAMP( fTarget, -1.0f, 1.0f );
+		}
+
+		m_fMouseTurnAnim += ( fTarget - m_fMouseTurnAnim ) * FMATH_MIN( 1.0f, FLoop_fPreviousLoopSecs * 12.0f );
+
+		if( m_fControls_RotateCW == 0.0f && FMATH_FABS( m_fMouseTurnAnim ) > 0.02f ) {
+			m_fControls_RotateCW = m_fMouseTurnAnim;
+		}
 	}
 
 	// pgm added this code so that bots torso will counter
