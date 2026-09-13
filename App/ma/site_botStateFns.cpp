@@ -745,6 +745,10 @@ void CBotSiteWeapon::_Do_Possessed(void)
 		f32 fYawDelta = fYawVelocity * FLoop_fPreviousLoopSecs +Player_aPlayer[ m_nPossessionPlayerIndex ].m_fYawAdjust;
 		f32 fPitchVelocity = m_pData->m_fMaxPitchVelocityPossess * m_fControls_AimDown;
 		f32 fPitchDelta = fPitchVelocity * FLoop_fPreviousLoopSecs + Player_aPlayer[ m_nPossessionPlayerIndex ].m_fPitchAdjust;
+
+		// PC port: mouse look aims possessed site weapons directly.
+		fYawDelta += m_fControls_MouseYawRads;
+		fPitchDelta += m_fControls_MousePitchRads;
 		m_pData->m_fYawWS += fYawDelta;
 		while(m_pData->m_fYawWS-m_pData->m_fYawAdjustWS2MS > FMATH_PI)
 			m_pData->m_fYawWS -= (FMATH_2PI);
@@ -805,8 +809,8 @@ void CBotSiteWeapon::_Do_Possessed(void)
 		}
 		else
 		{
-			m_pData->m_fYawWS   += 5.0f * m_fControls_RotateCW * FLoop_fPreviousLoopSecs;		
-			m_pData->m_fPitchWS += 5.0f * m_fControls_AimDown *  FLoop_fPreviousLoopSecs;		
+			m_pData->m_fYawWS   += 5.0f * m_fControls_RotateCW * FLoop_fPreviousLoopSecs;
+			m_pData->m_fPitchWS += 5.0f * m_fControls_AimDown *  FLoop_fPreviousLoopSecs;
 			FMATH_CLAMP(m_pData->m_fYawWS, m_pData->m_fMinimumYawWS, m_pData->m_fMaximumYawWS);
 			FMATH_CLAMP(m_pData->m_fPitchWS, m_pData->m_fMinimumPitchWS, m_pData->m_fMaximumPitchWS);
 			

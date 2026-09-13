@@ -2653,6 +2653,12 @@ void CVehicleRat::MoveVehicle( void )
 	{
 		// compute steering change requested by driver
 		fSteeringPos = m_fControls_RotateCW;
+
+		// PC port: the Xbox layout steers with the right stick, which a keyboard
+		// doesn't have; when it is idle, steer with the strafe axis (A/D).
+		if( fSteeringPos == 0.0f ) {
+			fSteeringPos = m_fControlsHuman_StrafeRight;
+		}
 		fDeltaSteering = fSteeringPos - m_fRawSteeringPosition;
 	}
 	else

@@ -662,6 +662,17 @@ void CBotAAGun::ClassHierarchyWork() {
 		
 		fControllerX = m_fControls_RotateCW;
 		fControllerY = m_fControls_AimDown;
+
+		// PC port: mouse look, expressed as the stick value that moves the gun by
+		// exactly this frame's mouse rotation (_YawPitchWork integrates rates).
+		if( FLoop_fPreviousLoopSecs > 0.0f ) {
+			if( m_fHeadingPerSec > 0.0f ) {
+				fControllerX += m_fControls_MouseYawRads / ( m_fHeadingPerSec * FLoop_fPreviousLoopSecs );
+			}
+			if( m_fPitchPerSec > 0.0f ) {
+				fControllerY += m_fControls_MousePitchRads / ( m_fPitchPerSec * FLoop_fPreviousLoopSecs );
+			}
+		}
 		bFire1 = (m_fControls_Fire1 > 0.1f);
 		bFire2 = (m_fControls_Fire2 > 0.1f);
 	} else {

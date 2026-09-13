@@ -1750,6 +1750,7 @@ void CVehicleSentinel::MoveVehicle( void )
 	if( m_pDriverBot != NULL && m_eSentinelState == VEHICLESENTINEL_STATE_DRIVING )
 	{
 		m_fTurretAngleWS += m_fControls_RotateCW * FLoop_fPreviousLoopSecs * _TURRET_ROTATION_RATE;
+		m_fTurretAngleWS += m_fControls_MouseYawRads;	// PC port: mouse look turns the turret directly
 		if( m_fTurretAngleWS > FMATH_DEG2RAD( 360.0f ) )
 		{
 			m_fTurretAngleWS -= FMATH_DEG2RAD( 360.0f );
@@ -1761,6 +1762,7 @@ void CVehicleSentinel::MoveVehicle( void )
 
 		// allow controls to affect elevation angle of turret cannon
 		m_fCannonElevation += m_fControls_AimDown * FLoop_fPreviousLoopSecs * _CANNON_ELEVATION_RATE;
+		m_fCannonElevation += m_fControls_MousePitchRads;	// PC port: mouse look
 		if( m_fCannonElevation > _CANNON_MAX_DOWN_ELEVATION )
 		{
 			m_fCannonElevation = _CANNON_MAX_DOWN_ELEVATION;
