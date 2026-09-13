@@ -1,0 +1,90 @@
+# Port status and handoff
+
+Read this first when picking the work back up. `PORT_PLAN.md` (the working
+copy lives at the project root) holds the goals; this file holds where things
+actually stand. Commit messages carry the detailed reasoning for each change.
+
+## Direction (set by the project owner)
+
+1. **Now: a faithful "hypothetical 2003 PC port"** - looks and plays like the
+   Xbox version, plus resolution options, AA, higher-res shadow options, PC
+   controls and settings. Optional soft stencil shadow volumes as a high
+   quality setting (implement from published articles, not Doom 3 GPL code).
+2. **Later, as a fork: a remaster** (dynamic lighting, DX12/Vulkan, POM,
+   64-bit, maybe RT shadows/reflections, upscalers, HDR). Don't mix the two.
+
+Wanted along the way: DSR/supersampling, XInput + DirectInput controllers,
+fully remappable KB/M with raw mouse input, uncapped framerate that doesn't
+break scripts/physics, OpenAL Soft with EAX reverb zones translated to EFX,
+possibly multi-core later.
+
+## Process rules
+
+- **Never launch `ma_win.exe` without asking the owner first**, and never
+  blanket-kill `ma_win` processes (only ones you started in the same call).
+- Release to play, Debug to diagnose.
+- Retail data is ground truth; check it with the tools in
+  `retail-data-audit.md` rather than guessing or hand-counting.
+
+## Working (confirmed in game by the owner)
+
+Builds on VS2022 (DX8->DX9 shim, SM1 shader assembler); boots through the
+dev shell; menus with an Xbox-style pad; level 1 plays through the elevator
+into combat; AI moves and fights; triggers, doors, checkpoints; F12 JPEG
+screenshots; crash/hang logs; 1080p.
+
+## Done but NOT yet seen in game (check on the next run)
+
+Look at `build\Release\ma_win.log` and play level 1:
+
+1. **Sound effects** - the audio driver used to fail to install
+   (`xbadpcm.acm` missing) so the game was silent apart from movies. Now
+   decoded in-engine. Expect no "LoadLibrary() failed" and far fewer
+   "Sound 'X' not found" lines; listen for weapons, footsteps, UI.
+2. **Music and speech** - `.wvs` streams were unimplemented on Windows; now
+   played through DirectSound. Listen for level music and radio/bot dialogue;
+   log lines start `[ FAUDIO ]`.
+3. **Particles** - all 401 "not the correct version" lines should be gone;
+   look for smoke, sparks, muzzle fire, explosion particles.
+4. **Debris** - 104 debris-group failures should be gone; destroyed bots
+   should throw chunks and limbs.
+5. **Weapons** - laser (level 1) visible and firing for Glitch and grunts;
+   laser/flamer sounds.
+6. **Enemy data fixes** - scout, snarq, sentries, AA gun, predator spread.
+7. **DSR / windowed above desktop resolution** - scene should fill the window.
+
+Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
+
+## Known remaining issues
+
+- `CDamage::FindDamageProfile` misses: `''` x5, `Debris`, `SentinelCannon`.
+- `CFDecal` duplicate `laserl1` definition; `CDifficulty` expects a different
+  level count in the retail CSV; one pixel shader (table entry 63) fails.
+- `CBotMiner`/`CBotSlosh`/`CBotGlitch`/`CFlamer`/`CEBotFire` report missing
+  particle definitions by name - re-check now that .fpr files load.
+- `miner.sfb`/`miner.wvb` are absent from retail data.
+- Bink needs a lockable back buffer.
+- **Timer:** the FPS counter read 14 while running well over 60. Suspect the
+  QPC/GetTickCount reconciliation in `fdx8timer.cpp` `ftimer_Clock_GetTicks`
+  shifting the baseline at high framerates (it feeds the sim delta via
+  `fdx8loop.cpp`). Needs logging of the QPC delta, GTC delta and adjust branch
+  before changing anything.
+- Laser uses port defaults for fields tied to retail's charge/burst rework.
+
+## Next work, roughly in order
+
+1. Owner test run of the list above; fix what it turns up.
+2. Timer/framerate independence investigation.
+3. Controls: XInput path, DirectInput pads, KB/M with raw input and a remap
+   menu; settings menu with persistence (resolution, AA, shadow quality).
+4. Remaining data issues above.
+5. OpenAL Soft backend with EAX->EFX (the DirectSound path is the parity
+   baseline to compare against).
+
+## Where things are
+
+- Repo: `src\` (git). Build output: `build\<Config>\`. Retail assets: `assets\`.
+- Docs: `src\docs\` - BUILD.md, STATUS.md (this), retail-data-audit.md,
+  laser-field-mapping.md, retail-vocab-tables.txt, PORT_PLAN.md (snapshot).
+- Port-specific code: `src\port\` (dx9shim, shasm, crashlog, projgen,
+  xbevocab, audio). Engine changes are marked `PC port:` in comments.

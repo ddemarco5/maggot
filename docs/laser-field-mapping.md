@@ -19,7 +19,7 @@ field. That plus the self-identifying string values pins these:
 | [59] | 0x101000 | `LaserL1` | damage profile |
 | [60]-[62] | 0x101000 | `None` | three more damage-profile slots (retail addition) |
 | [63]-[64] | 0x41000 | `None` | distinct kind, 2 slots |
-| [65]-[70] | 0x81000 | `LaserFire`, `LaserCharge`, `LaserBurst1`, `LaserBurst2`, `LaserRic`, `LaserBrstBeep` | **six sound handles** (source had one: hFiringSound) |
+| [65]-[70] | 0x81000 | `LaserFire`, `LaserCharge`, `LaserBurst1`, `LaserBurst2`, `LaserRic`, `LaserBrstBeep` | **six sound groups** (0x81000 = STRING_TO_SOUND_GROUP; source had one fsndfx handle, hFiringSound) |
 | [71]-[72] | 0x800000 | `LaserL1`, `None` | decal defs (source had one: FGAMEDATA_VOCAB_DECAL_DEF) |
 
 ## Shape comparison

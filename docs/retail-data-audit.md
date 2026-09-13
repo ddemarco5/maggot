@@ -1,0 +1,102 @@
+# Retail data vs this source
+
+The leaked source predates the retail disc. Game data files are cast or parsed
+straight into structs, so any drift between the retail data and the source's
+layouts misreads fields silently. This is the record of what was checked, how,
+and what changed.
+
+## Tools (`src/port/xbevocab/`, `src/port/audio/`)
+
+| tool | what it does |
+|---|---|
+| `vocabcmp.pl <xbe> <src-root> --all` (or table names) | Expands the real vocab macros and enums from the headers and compares every `FGameDataMap_t` table entry by entry (flags, size, min/max) against the retail XBE. `STRUCT` = the loader writes something else; `range` = clamp index differs. **Use this, not hand counts.** |
+| `xbevocab.pl <xbe> <Table> [--cpp]` | Dumps one retail vocab table (optionally as C++). |
+| `xbescan.pl <xbe> <SIG>` | Finds vocab tables by type signature (`S`/`F`), for tables not reached through a named map (collectables, debris groups). |
+| `csvdump.pl <mst> <file.csv> [table]` | Dumps a compiled game-data CSV from the master file - the actual retail values. |
+| `xbadpcm2wav.pl stream <wvs> <wav>` / `bank <mst> <wvb> <dir>` | Retail Xbox ADPCM to .wav, same layout as the engine. |
+
+## Current state
+
+`vocabcmp.pl --all`: **164 map tables structurally identical to retail, no
+range differences.** Not located in the XBE (likely cut or renamed in retail):
+`Electronics` (a footstep-sound table in bot.cpp), `StaffL1`, `ImpactL1`.
+
+Tables outside the map system, checked by signature scan: collectables, debris
+groups, debris mesh sets (all fixed/matching).
+
+## What was wrong, by kind
+
+**Mid-table insertions** (fields read from the wrong column):
+- blaster (2 floats after damage), laser (73-field rework, slot parse), flamer
+  (particles, damage profiles), collectables
+- Scout (siren sound group before the det damage profile), Corrosive
+  (chest-beat sound group), wall/floor sentry + pillbox + rat gun (the Spew
+  gun's heat/smoke block before the damage profile name), AA gun mortar
+  (second rate pair), weapon `Gen` (clip-eject debris group stored as a name)
+
+**Kind changes** (same slot, different resolver):
+- Snarq gun damage profile declared with the ARMOR vocab (source bug)
+- laser and flamer sounds are sound *groups*, not fsndfx handles
+
+**Clamp ranges that changed values:**
+- `F32_DATATABLE`: retail has 4.0 at index 12. Every recovered range index
+  above 12 was one value high until `F32_DATATABLE_4` was added.
+- Predator quad laser `fMaxShotSpread` 0..1 (source 1..100000 forced 1)
+- AA gun mortar fire rate min 0.001 (source min 1 raised 0.67/s to 1/s)
+- debris priority 0..4, debris mesh `m_bFlatObject` 0..2
+
+**Removed in retail:** debris group `bRandomOrientation` (deb_group.csv has 24
+fields; all 104 groups failed to load, so no debris spawned).
+
+**Trailing additions** (parsed, not yet used): bot `Gen` death sound group,
+Grunt shield armor + two floats, AA gun particles + gunner armor, Elite Guard
+staff beam-impact sound, vehicle extra damage profiles, Rat armor profiles.
+
+## Binary formats
+
+- **Particles (.fpr):** retail is version 8, 1164 bytes. The only change from
+  v7 is two floats after `fSndPitchMultiplier` in each keyframe:
+  `fSndPitchMultiplierMax` and `fSndRadius` (data 1.1/35 on laser04, 1/100
+  elsewhere; v7 hard-coded radius 100).
+- **Wave banks / streams (Xbox ADPCM, tag 0x69):** 36 bytes per channel per
+  block; per-channel header {s16 sample, u8 step index, u8 0}; codes low
+  nibble first, grouped **4 bytes per channel** (L L L L R R R R ...); output
+  is the header sample + 63 codes (the last code is padding). Verified by
+  step-index continuity: decoding a block lands exactly on the next header's
+  index in 100% of blocks for mono banks, mono speech and stereo music; every
+  other layout scores ~4%.
+- `.wvs` = `FDX8Data_WvsFile_Header_t` (32 bytes: nNumBytes, fSecs, fFreqHz,
+  XBOXADPCMWAVEFORMAT) + ADPCM data. 166 files: mono 11/22 kHz speech,
+  stereo 22/44.1 kHz music and ambience.
+
+## Vocab flag groups (low byte = type: 0 string, 1 float, 2 wstring, 3 end)
+
+| flags | meaning | resolved type |
+|---|---|---|
+| `0x0100` | string pointer only | `cchar *` (points into the CSV) |
+| `0x0400` / `0x1400` | copy into main string table | `cchar *` |
+| `0x1800` | fsndfx handle | `FSndFx_FxHandle_t` |
+| `0x3000` | texture | `FTexDef_t *` |
+| `0x5000` | particle | `FParticle_DefHandle_t` |
+| `0x9000` | mesh | `FMesh_t *` |
+| `0x11000` | debris group | `CFDebrisGroup *` |
+| `0x41000` | explosion group | `FExplosion_GroupHandle_t` |
+| `0x81000` | **sound group** | `CFSoundGroup *` |
+| `0x101000` | damage profile | `CDamageProfile *` |
+| `0x201000` | armor profile | `CArmorProfile *` |
+| `0x400000` | motif base index | `u32` |
+| `0x800000` | decal def | `FDecalDefHandle_t` |
+| float `0x0100` / `0x0400` / `0x0800` | clamp / x / 1/x | |
+| float `0x4000` | percent to unit | |
+| float `0x02000000` / `0x04000000` | to u32 / s32 | |
+| `size=8` | x and 1/x pair | two `f32` |
+
+`0x1000` alone is STRING_NONE_TO_NULL ("none" stores NULL). Earlier notes that
+called `0x81000` an fsndfx handle were wrong.
+
+## Caveat that still applies
+
+A structural match means the *layout* matches retail. It does not mean the
+source's code uses every retail field - several retail additions are parsed but
+unused, and the laser's retail rework (charge/burst modes) is only partially
+represented. Behaviour differences from those need footage, not tables.
