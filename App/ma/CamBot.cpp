@@ -17,6 +17,7 @@
 // 01/31/02 Starich     Created.
 //////////////////////////////////////////////////////////////////////////////////////
 #include "fang.h"
+#include <math.h>
 #include "CamBot.h"
 #include "fdraw.h"
 #include "floop.h"
@@ -747,6 +748,13 @@ f32 CCamBot::AnimateZoom( BOOL bThereAreCollisions, f32 fCurRayZoom, f32 fCurCen
 	f32 fNewZoom, fWorstCollDist;
 	f32 fDelta, fDist2Travel;
 
+	// PC port: the camera eased back out by 7% of the remaining distance (at most
+	// 0.035) per frame, which is five times faster at 300 fps than at 60. Same
+	// easing per 1/60 s at any framerate.
+	f32 fFrames60 = FLoop_fPreviousLoopSecs * 60.0f;
+	f32 fEaseFraction = 1.0f - (f32)pow( 1.0 - 0.07, (f64)fFrames60 );
+	f32 fEaseMaxDelta = 0.035f * fFrames60;
+
 #if 1
 	if( bThereAreCollisions  ) {
 		// we are colliding right now...
@@ -757,8 +765,8 @@ f32 CCamBot::AnimateZoom( BOOL bThereAreCollisions, f32 fCurRayZoom, f32 fCurCen
 			fNewZoom = fWorstCollDist;
 		} else {
 			fDist2Travel = FMATH_FABS( fWorstCollDist - m_fLastUnitDist );
-			fDelta = fDist2Travel * 0.07f;
-			FMATH_CLAMPMAX( fDelta, 0.035f );
+			fDelta = fDist2Travel * fEaseFraction;
+			FMATH_CLAMPMAX( fDelta, fEaseMaxDelta );
 			if( m_pBot->IsJumping() ) {
 				fDelta *= 0.25f;
 			}
@@ -767,8 +775,8 @@ f32 CCamBot::AnimateZoom( BOOL bThereAreCollisions, f32 fCurRayZoom, f32 fCurCen
 	} else if( m_fLastUnitDist < 1.0f ) {
 		// we were colliding recently, animate the camera back to 1.0f
 		fDist2Travel = FMATH_FABS( m_fLastUnitDist - 1.0f );
-		fDelta = fDist2Travel * 0.07f;
-		FMATH_CLAMPMAX( fDelta, 0.035f );
+		fDelta = fDist2Travel * fEaseFraction;
+		FMATH_CLAMPMAX( fDelta, fEaseMaxDelta );
 		if( m_pBot->IsJumping() ) {
 			fDelta *= 0.25f;
 		}

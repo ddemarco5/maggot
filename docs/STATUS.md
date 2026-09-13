@@ -83,12 +83,12 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 - Bink needs a lockable back buffer.
 - **Framerate independence** (gameplay runs uncapped; the sim clock is QPC).
   Audited so far: AI control averaging and steering-force decay (fixed, 60 Hz
-  reference), the shop item wobble (fixed); physics already uses fixed steps
+  reference), the shop item wobble and the third-person camera's zoom-back after wall
+  collisions (fixed); physics already uses fixed steps
   (Verlet work interval, fphysics subdividing at 1/60 s); landing velocity
   damping and most `fmath_RandomChance` calls are per event, not per frame.
   Known cosmetic leftovers: the chip-console monitor flicker is a 20%-per-frame
-  chance. Not yet checked: camera smoothing, animation blend helpers, HUD
-  timers. The Release build clamps frames longer than 1/15 s.
+  chance. Not yet checked: other camera modes, animation blend helpers, HUD timers. The Release build clamps frames longer than 1/15 s.
 - **Reverb**: the Xbox driver has a per-emitter I3DL2 room send, but nothing in
   the game calls `SetReverb` and no listener environment is set, so every send
   stays at -10000 mB - the Xbox version effectively has no reverb. An OpenAL /
