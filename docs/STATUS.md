@@ -89,8 +89,7 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 1. Owner test run of the list above; fix what it turns up.
 2. Framerate independence audit (see known issues).
 3. Controls follow-ups: mouse look for vehicles and turrets (they still read
-   the right stick), feet shuffle when turning in place with the mouse, mouse
-   in menus, an in-game remap screen; then a settings menu with persistence
+   the right stick), mouse in menus, an in-game remap screen; then a settings menu with persistence
    (resolution, AA, shadow quality).
 4. Remaining data issues above.
 5. OpenAL Soft backend with EAX->EFX (the DirectSound path is the parity
