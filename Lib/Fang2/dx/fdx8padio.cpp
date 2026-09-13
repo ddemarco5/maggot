@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <afxwin.h>
 #include <dinput.h>
+#include <xinput.h>
 
 #include "fang.h"
 #include "fdx8.h"
@@ -132,6 +133,89 @@ static HANDLE _hPollingThread, _hPollingThreadMutex, _hSamplesAndDevicesMutex;
 static DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam );
 static BOOL CALLBACK _EnumDevicesCallback( LPCDIDEVICEINSTANCE pDevInst, LPVOID pParam );
 static BOOL CALLBACK _EnumAxesCallback( LPCDIDEVICEOBJECTINSTANCE pDevInst, LPVOID pParam );
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// PC port: XInput.
+//
+// Through DirectInput an Xbox-class controller sums both triggers onto one axis
+// (holding both cancels out) and cannot rumble. XInput pads are therefore read
+// through XInput and fill the port slots first, in user order; remaining
+// DirectInput pads follow. Slots are assigned on every poll, so a single
+// controller is always port 0 and controllers can be plugged in at any time.
+// DirectInput skips devices that XInput already owns. XInput is loaded at run
+// time so the build needs no import library. The shell's Input Setup dialog
+// (no emulation platform) keeps raw DirectInput devices and skips XInput.
+
+#define _XINPUT_USER_COUNT					4
+#define _XINPUT_PROBE_INTERVAL_MS			1000	// probing an empty user is slow; don't do it every sample
+
+typedef DWORD (WINAPI *_XInputGetStateFcn_t)( DWORD dwUserIndex, XINPUT_STATE *pState );
+typedef DWORD (WINAPI *_XInputSetStateFcn_t)( DWORD dwUserIndex, XINPUT_VIBRATION *pVibration );
+
+static HMODULE _hXInputDll;
+static _XInputGetStateFcn_t _pFcnXInputGetState;
+static _XInputSetStateFcn_t _pFcnXInputSetState;
+static BOOL _abXInputConnected[ _XINPUT_USER_COUNT ];
+static DWORD _adwXInputNextProbe[ _XINPUT_USER_COUNT ];
+static WORD _aawXInputSentVibe[ _XINPUT_USER_COUNT ][ 2 ];
+
+static s32 _anSlotXInputUser[ FPADIO_MAX_DEVICES ];		// XInput user index in each port slot, or -1
+static s32 _anSlotDIDevice[ FPADIO_MAX_DEVICES ];		// _aoDevices index in each port slot, or -1
+static f32 _aafSlotVibe[ FPADIO_MAX_DEVICES ][ 2 ];		// [0] coarse (low-frequency motor), [1] fine
+
+static void _LoadXInput( void ) {
+	static const char *apszDlls[] = { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" };
+
+	for( u32 i = 0; i < sizeof( apszDlls ) / sizeof( apszDlls[ 0 ] ); ++i ) {
+		_hXInputDll = LoadLibraryA( apszDlls[ i ] );
+		if( _hXInputDll ) {
+			_pFcnXInputGetState = (_XInputGetStateFcn_t)GetProcAddress( _hXInputDll, "XInputGetState" );
+			_pFcnXInputSetState = (_XInputSetStateFcn_t)GetProcAddress( _hXInputDll, "XInputSetState" );
+			if( _pFcnXInputGetState ) {
+				DEVPRINTF( "[ FPADIO ] Using %s for Xbox-class controllers.\n", apszDlls[ i ] );
+				return;
+			}
+			FreeLibrary( _hXInputDll );
+			_hXInputDll = NULL;
+		}
+	}
+	_pFcnXInputGetState = NULL;
+	_pFcnXInputSetState = NULL;
+	DEVPRINTF( "[ FPADIO ] XInput not available - all controllers go through DirectInput.\n" );
+}
+
+static void _UnloadXInput( void ) {
+	if( _pFcnXInputSetState ) {
+		XINPUT_VIBRATION oStop = { 0, 0 };
+		for( u32 i = 0; i < _XINPUT_USER_COUNT; ++i ) {
+			if( _aawXInputSentVibe[ i ][ 0 ] || _aawXInputSentVibe[ i ][ 1 ] ) {
+				_pFcnXInputSetState( i, &oStop );
+			}
+		}
+	}
+	if( _hXInputDll ) {
+		FreeLibrary( _hXInputDll );
+	}
+	_hXInputDll = NULL;
+	_pFcnXInputGetState = NULL;
+	_pFcnXInputSetState = NULL;
+	fang_MemZero( _abXInputConnected, sizeof( _abXInputConnected ) );
+	fang_MemZero( _aawXInputSentVibe, sizeof( _aawXInputSentVibe ) );
+}
+
+// XInput-class devices expose "IG_" in their DirectInput device path.
+static BOOL _IsXInputDevice( LPDIRECTINPUTDEVICE8 poDIDevice ) {
+	DIPROPGUIDANDPATH oProp;
+	fang_MemZero( &oProp, sizeof( oProp ) );
+	oProp.diph.dwSize = sizeof( DIPROPGUIDANDPATH );
+	oProp.diph.dwHeaderSize = sizeof( DIPROPHEADER );
+	oProp.diph.dwHow = DIPH_DEVICE;
+
+	if( FAILED( poDIDevice->GetProperty( DIPROP_GUIDANDPATH, &oProp.diph ) ) ) {
+		return FALSE;
+	}
+	return ( wcsstr( oProp.wszPath, L"IG_" ) || wcsstr( oProp.wszPath, L"ig_" ) ) ? TRUE : FALSE;
+}
 
 
 static FINLINE void _RenormalizeStick( f32 &rfX, f32 &rfY ) {
@@ -316,6 +400,63 @@ static void _SampleDefaultPad( const _Device_t *poDevice, const DIJOYSTATE2 *poS
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+// PC port: fills the canonical pad slots from an XInput pad. Same deadzone and
+// stick shaping as the DirectInput path, so both feel identical.
+static void _SampleXInputPad( const XINPUT_GAMEPAD *poPad, f32 *pafInputValues ) {
+	f32 fX, fY;
+	u32 uTemp;
+
+	for( uTemp = 0; uTemp < FPADIO_MAX_INPUTS; ++uTemp ) {
+		pafInputValues[ uTemp ] = 0.0f;
+	}
+
+	#define _STICK( VALUE )		( ( (VALUE) < 0 ) ? ( (f32)(VALUE) / 32768.0f ) : ( (f32)(VALUE) / 32767.0f ) )
+	#define _TRIGGER( VALUE )	( ( (VALUE) > XINPUT_GAMEPAD_TRIGGER_THRESHOLD ) ? ( (f32)( (VALUE) - XINPUT_GAMEPAD_TRIGGER_THRESHOLD ) / (f32)( 255 - XINPUT_GAMEPAD_TRIGGER_THRESHOLD ) ) : 0.0f )
+	#define _BUTTON( MASK )		( ( poPad->wButtons & (MASK) ) ? 1.0f : 0.0f )
+
+	// XInput Y already grows upward, as the game wants.
+	fX = _STICK( poPad->sThumbLX );
+	fY = _STICK( poPad->sThumbLY );
+	_ApplyDeadzone( fX );
+	_ApplyDeadzone( fY );
+	_RenormalizeStick( fX, fY );
+	pafInputValues[ ( FPADIO_INPUT_STICK_LEFT_X - 1 ) ] = fX;
+	pafInputValues[ ( FPADIO_INPUT_STICK_LEFT_Y - 1 ) ] = fY;
+
+	fX = _STICK( poPad->sThumbRX );
+	fY = _STICK( poPad->sThumbRY );
+	_ApplyDeadzone( fX );
+	_ApplyDeadzone( fY );
+	_RenormalizeStick( fX, fY );
+	pafInputValues[ ( FPADIO_INPUT_STICK_RIGHT_X - 1 ) ] = fX;
+	pafInputValues[ ( FPADIO_INPUT_STICK_RIGHT_Y - 1 ) ] = fY;
+
+	pafInputValues[ ( FPADIO_INPUT_TRIGGER_LEFT  - 1 ) ] = _TRIGGER( poPad->bLeftTrigger );
+	pafInputValues[ ( FPADIO_INPUT_TRIGGER_RIGHT - 1 ) ] = _TRIGGER( poPad->bRightTrigger );
+
+	pafInputValues[ ( FPADIO_INPUT_DPAD_X - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_DPAD_RIGHT ) - _BUTTON( XINPUT_GAMEPAD_DPAD_LEFT );
+	pafInputValues[ ( FPADIO_INPUT_DPAD_Y - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_DPAD_UP ) - _BUTTON( XINPUT_GAMEPAD_DPAD_DOWN );
+
+	// The Xbox pad's White and Black buttons sit where modern shoulder buttons are.
+	pafInputValues[ ( FPADIO_INPUT_CROSS_BOTTOM           - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_A );
+	pafInputValues[ ( FPADIO_INPUT_CROSS_RIGHT            - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_B );
+	pafInputValues[ ( FPADIO_INPUT_CROSS_LEFT             - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_X );
+	pafInputValues[ ( FPADIO_INPUT_CROSS_TOP              - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_Y );
+	pafInputValues[ ( FPADIO_INPUT_XB_ABUTTON_WHITE       - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_LEFT_SHOULDER );
+	pafInputValues[ ( FPADIO_INPUT_XB_ABUTTON_BLACK       - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_RIGHT_SHOULDER );
+	pafInputValues[ ( FPADIO_INPUT_XB_DBUTTON_BACK        - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_BACK );
+	pafInputValues[ ( FPADIO_INPUT_START                  - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_START );
+	pafInputValues[ ( FPADIO_INPUT_XB_DBUTTON_STICK_LEFT  - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_LEFT_THUMB );
+	pafInputValues[ ( FPADIO_INPUT_XB_DBUTTON_STICK_RIGHT - 1 ) ] = _BUTTON( XINPUT_GAMEPAD_RIGHT_THUMB );
+
+	#undef _STICK
+	#undef _TRIGGER
+	#undef _BUTTON
+
+} // _SampleXInputPad
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
 BOOL CALLBACK _EnumDevicesCallback( LPCDIDEVICEINSTANCE pDevInst, LPVOID pParam )
 {
 	u32 *puDeviceIndex = (u32 *)pParam;
@@ -329,6 +470,14 @@ BOOL CALLBACK _EnumDevicesCallback( LPCDIDEVICEINSTANCE pDevInst, LPVOID pParam 
 	if( FAILED( _pDInput->CreateDevice( pDevInst->guidInstance, &( poTempDevice->poDIDevice ), NULL ) ) )
 	{
 		DEVPRINTF( "[ FPADIO ] Error %u: CreateDevice() failed for device #%u (\"%s\") !!!\n", __LINE__, *puDeviceIndex, pDevInst->tszInstanceName );
+		return DIENUM_CONTINUE;
+	}
+
+	// PC port: XInput reads these itself (separate triggers, rumble).
+	if( _pFcnXInputGetState && _IsXInputDevice( poTempDevice->poDIDevice ) )
+	{
+		DEVPRINTF( "[ FPADIO ] \"%s\" is an XInput controller - reading it through XInput.\n", pDevInst->tszInstanceName );
+		FDX8_SAFE_RELEASE( poTempDevice->poDIDevice );
 		return DIENUM_CONTINUE;
 	}
 
@@ -588,6 +737,20 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 
 	////
 	//
+	// PC port: XInput for Xbox-class controllers, except for the Input Setup
+	// dialog, which needs raw DirectInput devices.
+	for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+	{
+		_anSlotXInputUser[ uIndex ] = -1;
+		_anSlotDIDevice[ uIndex ] = -1;
+		_aafSlotVibe[ uIndex ][ 0 ] = _aafSlotVibe[ uIndex ][ 1 ] = 0.0f;
+	}
+	fang_MemZero( _adwXInputNextProbe, sizeof( _adwXInputNextProbe ) );
+	if( FPADIO_INPUT_EMULATION_PLATFORM_NONE != poInit->DX8ONLY_uInputEmulationPlatform )
+	{
+		_LoadXInput();
+	}
+
 	u32 uCount = 0;
 	if( FAILED( _pDInput->EnumDevices( DI8DEVCLASS_GAMECTRL, _EnumDevicesCallback, &uCount, DIEDFL_ATTACHEDONLY ) ) )
 	{
@@ -603,16 +766,17 @@ FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit /* = NULL */ )
 		CloseHandle( _hPollingThreadMutex );
 		CloseHandle( _hSamplesAndDevicesMutex );
 		FDX8_SAFE_RELEASE( _pDInput );
+		_UnloadXInput();
 		fres_ReleaseFrame( oTempResFrame );
 		return FPADIO_ERROR;
 	}
 
 	if( ! uCount )
 	{
-		// PC port: don't hard-fail when no game controller is attached. The
-		// game boots with zero pads (hot-plug/keyboard support comes later);
+		// PC port: don't hard-fail when no DirectInput controller is attached.
+		// XInput pads are picked up by the sampling thread whenever they appear;
 		// the original dev build refused to start here.
-		DEVPRINTF( "[ FPADIO ] No game controllers attached - continuing without pads.\n" );
+		DEVPRINTF( "[ FPADIO ] No DirectInput-only controllers attached.\n" );
 	}
 	//
 	////
@@ -821,6 +985,8 @@ void fpadio_Uninstall( void )
 
 	FDX8_SAFE_RELEASE( _pDInput );
 
+	_UnloadXInput();
+
 	CloseHandle( _hPollingThreadMutex );
 	CloseHandle( _hSamplesAndDevicesMutex );
 
@@ -838,9 +1004,63 @@ BOOL fpadio_IsInstalled( void )
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+// PC port: rumble. fforce (fxbforce.cpp, shared with the Xbox build) reports a
+// coarse and a fine motor level per port; XInput pads get them as the low- and
+// high-frequency motors. DirectInput pads do not rumble.
+void fpadio_SetForcefeedback_XB( u32 uDeviceIndex, f32 fUnitVibeCoarse, f32 fUnitVibeFine )
+{
+	if( ! _bModuleInstalled || ( uDeviceIndex >= FPADIO_MAX_DEVICES ) )
+	{
+		return;
+	}
+
+	FMATH_CLAMP( fUnitVibeCoarse, 0.0f, 1.0f );
+	FMATH_CLAMP( fUnitVibeFine, 0.0f, 1.0f );
+	_aafSlotVibe[ uDeviceIndex ][ 0 ] = fUnitVibeCoarse;
+	_aafSlotVibe[ uDeviceIndex ][ 1 ] = fUnitVibeFine;
+
+} // fpadio_SetForcefeedback_XB
+
 void fpadio_ApplyAllForcefeedbacks( void )
 {
 	FASSERT_MSG( _bModuleInstalled, "[ FPADIO ] Error: System not installed !!!" );
+
+	if( ! _pFcnXInputSetState )
+	{
+		return;
+	}
+
+	WORD aawWanted[ _XINPUT_USER_COUNT ][ 2 ];
+	u32 uIndex;
+
+	fang_MemZero( aawWanted, sizeof( aawWanted ) );
+
+	WaitForSingleObject( _hSamplesAndDevicesMutex, INFINITE );
+	for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex )
+	{
+		s32 nUser = _anSlotXInputUser[ uIndex ];
+		if( nUser >= 0 && nUser < _XINPUT_USER_COUNT )
+		{
+			aawWanted[ nUser ][ 0 ] = (WORD)fmath_FloatToU32( _aafSlotVibe[ uIndex ][ 0 ] * 65535.0f );
+			aawWanted[ nUser ][ 1 ] = (WORD)fmath_FloatToU32( _aafSlotVibe[ uIndex ][ 1 ] * 65535.0f );
+		}
+	}
+	ReleaseMutex( _hSamplesAndDevicesMutex );
+
+	for( uIndex = 0; uIndex < _XINPUT_USER_COUNT; ++uIndex )
+	{
+		if( ( aawWanted[ uIndex ][ 0 ] != _aawXInputSentVibe[ uIndex ][ 0 ] ) || ( aawWanted[ uIndex ][ 1 ] != _aawXInputSentVibe[ uIndex ][ 1 ] ) )
+		{
+			XINPUT_VIBRATION oVibe;
+			oVibe.wLeftMotorSpeed  = aawWanted[ uIndex ][ 0 ];
+			oVibe.wRightMotorSpeed = aawWanted[ uIndex ][ 1 ];
+			if( ERROR_SUCCESS == _pFcnXInputSetState( uIndex, &oVibe ) )
+			{
+				_aawXInputSentVibe[ uIndex ][ 0 ] = oVibe.wLeftMotorSpeed;
+				_aawXInputSentVibe[ uIndex ][ 1 ] = oVibe.wRightMotorSpeed;
+			}
+		}
+	}
 
 } // fpadio_ApplyAllForcefeedbacks
 
@@ -873,7 +1093,26 @@ void fpadio_GetDeviceInfo( u32 uDeviceIndex, FPadio_DeviceInfo_t *poDeviceInfo )
 
 	WaitForSingleObject( _hSamplesAndDevicesMutex, INFINITE );
 
-	fang_MemCopy( poDeviceInfo, &( _aoDevices[ uDeviceIndex ].oInfo ), sizeof( _aoDevices[ uDeviceIndex ].oInfo ) );
+	// PC port: port slots are reassigned as controllers come and go.
+	if( _anSlotXInputUser[ uDeviceIndex ] >= 0 )
+	{
+		fang_MemZero( poDeviceInfo, sizeof( *poDeviceInfo ) );
+		sprintf( poDeviceInfo->szName, "XInput Controller %d", _anSlotXInputUser[ uDeviceIndex ] + 1 );
+		poDeviceInfo->oeID = FPADIO_INPUT_DX_GAMEPAD;
+		poDeviceInfo->uInputs = FPADIO_MAX_INPUTS;
+		for( u32 uInput = 0; uInput < FPADIO_MAX_INPUTS; ++uInput )
+		{
+			poDeviceInfo->aeInputIDs[ uInput ] = (FPadio_InputID_e)( uInput + 1 );
+		}
+	}
+	else if( _anSlotDIDevice[ uDeviceIndex ] >= 0 )
+	{
+		fang_MemCopy( poDeviceInfo, &( _aoDevices[ _anSlotDIDevice[ uDeviceIndex ] ].oInfo ), sizeof( *poDeviceInfo ) );
+	}
+	else
+	{
+		fang_MemCopy( poDeviceInfo, &( _aoDevices[ uDeviceIndex ].oInfo ), sizeof( _aoDevices[ uDeviceIndex ].oInfo ) );
+	}
 
 	ReleaseMutex( _hSamplesAndDevicesMutex );
 
@@ -881,49 +1120,37 @@ void fpadio_GetDeviceInfo( u32 uDeviceIndex, FPadio_DeviceInfo_t *poDeviceInfo )
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
-	_Device_t *poTempDevice;
-	FPadio_Sample_t *poTempSample;
+// PC port: samples one DirectInput device (the original per-device body of the
+// sampling thread). Returns FALSE if the device is gone.
+static BOOL _SampleDirectInputDevice( u32 uIndex, f32 *pafInputValues ) {
+	_Device_t *poTempDevice = &( _aoDevices[ uIndex ] );
 	DIJOYSTATE2 oTempState;
-	u32 uIndex, uTemp, uCount;
-	f32 *pafInputValues, fX, fY;
+	u32 uTemp, uCount;
+	f32 fX, fY;
 
-	do {
-		WaitForSingleObject( _hSamplesAndDevicesMutex, INFINITE );
-
-		for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex ) {
-			poTempSample = (FPadio_Sample_t *)&( _papaoCurrentSamples[ uIndex ][ _uValidSamples ] );
-			poTempDevice = &( _aoDevices[ uIndex ] );
-			
-			if( poTempDevice->bAcquired ) {
 				//// Sample.
 				if( FAILED( poTempDevice->poDIDevice->Poll() ) ) {
 					DEVPRINTF( "[ FPADIO ] Error %u: Poll() failed !!!\n", __LINE__ );
 					poTempDevice->poDIDevice->Unacquire();
 					FDX8_SAFE_RELEASE( poTempDevice->poDIDevice );
 					poTempDevice->bAcquired = FALSE;
-					poTempSample->bValid = FALSE;
-					continue;
+					return FALSE;
 				}
-				
+
 				//// Get values.
 				if( FAILED( poTempDevice->poDIDevice->GetDeviceState( sizeof( DIJOYSTATE2 ), &oTempState ) ) ) {
 					DEVPRINTF( "[ FPADIO ] Error %u: GetDeviceState() failed !!!\n", __LINE__ );
 					poTempDevice->poDIDevice->Unacquire();
 					FDX8_SAFE_RELEASE( poTempDevice->poDIDevice );
 					poTempDevice->bAcquired = FALSE;
-					poTempSample->bValid = FALSE;
-					continue;
+					return FALSE;
 				}
-				
-				poTempSample->bValid = TRUE;
-				pafInputValues = poTempSample->afInputValues;
 
 				// PC port: modern controllers go through the built-in mapping
 				// instead of the dev Input Setup translation table.
 				if( poTempDevice->bUseDefaultMap ) {
 					_SampleDefaultPad( poTempDevice, &oTempState, pafInputValues );
-					continue;
+					return TRUE;
 				}
 
 
@@ -1052,9 +1279,74 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 						pafInputValues[ uCount + uTemp ] = ( oTempState.rgbButtons[ uTemp ] & 0x80 ) ? 1.0f : 0.0f;
 					}
 				}
-			} else {
-				poTempSample->bValid = FALSE;
+
+	return TRUE;
+
+} // _SampleDirectInputDevice
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
+	FPadio_Sample_t *poTempSample;
+	u32 uIndex, uSlot;
+
+	do {
+		WaitForSingleObject( _hSamplesAndDevicesMutex, INFINITE );
+
+		uSlot = 0;
+
+		// PC port: connected XInput pads take the first port slots.
+		if( _pFcnXInputGetState ) {
+			DWORD dwNow = GetTickCount();
+			XINPUT_STATE oState;
+
+			for( uIndex = 0; ( uIndex < _XINPUT_USER_COUNT ) && ( uSlot < FPADIO_MAX_DEVICES ); ++uIndex ) {
+				if( !_abXInputConnected[ uIndex ] && ( (s32)( dwNow - _adwXInputNextProbe[ uIndex ] ) < 0 ) ) {
+					continue;
+				}
+
+				if( _pFcnXInputGetState( uIndex, &oState ) != ERROR_SUCCESS ) {
+					if( _abXInputConnected[ uIndex ] ) {
+						DEVPRINTF( "[ FPADIO ] XInput controller %u disconnected.\n", uIndex + 1 );
+					}
+					_abXInputConnected[ uIndex ] = FALSE;
+					_adwXInputNextProbe[ uIndex ] = dwNow + _XINPUT_PROBE_INTERVAL_MS;
+					continue;
+				}
+
+				if( !_abXInputConnected[ uIndex ] ) {
+					DEVPRINTF( "[ FPADIO ] XInput controller %u connected (port %u).\n", uIndex + 1, uSlot + 1 );
+					_abXInputConnected[ uIndex ] = TRUE;
+				}
+
+				poTempSample = (FPadio_Sample_t *)&( _papaoCurrentSamples[ uSlot ][ _uValidSamples ] );
+				_SampleXInputPad( &oState.Gamepad, poTempSample->afInputValues );
+				poTempSample->bValid = TRUE;
+				_anSlotXInputUser[ uSlot ] = (s32)uIndex;
+				_anSlotDIDevice[ uSlot ] = -1;
+				++uSlot;
 			}
+		}
+
+		// Then DirectInput devices, in enumeration order.
+		for( uIndex = 0; ( uIndex < FPADIO_MAX_DEVICES ) && ( uSlot < FPADIO_MAX_DEVICES ); ++uIndex ) {
+			if( !_aoDevices[ uIndex ].bAcquired ) {
+				continue;
+			}
+
+			poTempSample = (FPadio_Sample_t *)&( _papaoCurrentSamples[ uSlot ][ _uValidSamples ] );
+			if( _SampleDirectInputDevice( uIndex, poTempSample->afInputValues ) ) {
+				poTempSample->bValid = TRUE;
+				_anSlotXInputUser[ uSlot ] = -1;
+				_anSlotDIDevice[ uSlot ] = (s32)uIndex;
+				++uSlot;
+			}
+		}
+
+		for( ; uSlot < FPADIO_MAX_DEVICES; ++uSlot ) {
+			_papaoCurrentSamples[ uSlot ][ _uValidSamples ].bValid = FALSE;
+			_anSlotXInputUser[ uSlot ] = -1;
+			_anSlotDIDevice[ uSlot ] = -1;
 		}
 
 		if( _uValidSamples < ( _uSamplesPerBuffer - 1 ) ) {

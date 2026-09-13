@@ -187,7 +187,7 @@ extern FPadio_Error_e fpadio_Install( const FPadio_Init_t *poInit = NULL ); // i
 extern void fpadio_Uninstall( void );
 extern BOOL fpadio_IsInstalled( void );
 
-#if FANG_PLATFORM_XB
+#if FANG_PLATFORM_XB || FANG_PLATFORM_WIN	// PC port: XInput rumble uses the Xbox interface
 	extern void fpadio_SetForcefeedback_XB( u32 uDeviceIndex, f32 fUnitVibeCoarse, f32 fUnitVibeFine );
 #elif FANG_PLATFORM_GC
 	extern void fpadio_SetForcefeedback_GC( u32 uDeviceIndex, FPadio_GCFFMode_e oeMode );
