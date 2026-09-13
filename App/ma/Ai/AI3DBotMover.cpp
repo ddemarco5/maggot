@@ -1,4 +1,5 @@
 #include "fang.h"
+#include <math.h>
 #include "floop.h"
 #include "AI3DBotMover.h"
 #include "AIBrain.h"
@@ -1130,6 +1131,10 @@ void CAI3DBotMover::DoStuckWork(void)
 
 void CAI3DBotMover::EndFrame(void)
 {
+	// PC port: the previous-force memory decayed by 0.8 per frame, i.e. five times
+	// faster at 300 fps than at the Xbox's 60. Same decay per 1/60 s at any rate.
+	f32 _fPreviousForceDecay = (f32)pow( 0.8, (f64)FLoop_fPreviousLoopSecs * 60.0 );
+
 	if (m_pBot->m_Velocity_WS.MagSq() >= kfEssentiallyStoppedSpeed)
 	{  //moving
 		m_nRoomId = airooms_FindRoomID(GetLoc());
@@ -1154,7 +1159,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afYawForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afYawForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afYawForce[FORCETYPE_PREVIOUS] *= _fPreviousForceDecay;
 	}
 	else
 	{
@@ -1168,7 +1173,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afPitchForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afPitchForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afPitchForce[FORCETYPE_PREVIOUS] *= _fPreviousForceDecay;
 	}
 	else
 	{
@@ -1182,7 +1187,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDXForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDXForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDXForce[FORCETYPE_PREVIOUS] *= _fPreviousForceDecay;
 	}
 	else
 	{
@@ -1196,7 +1201,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDYForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDYForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDYForce[FORCETYPE_PREVIOUS] *= _fPreviousForceDecay;
 	}
 	else
 	{
@@ -1210,7 +1215,7 @@ void CAI3DBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDZForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDZForce[FORCETYPE_PREVIOUS] *= 0.8f;
+		m_afDZForce[FORCETYPE_PREVIOUS] *= _fPreviousForceDecay;
 	}
 	else
 	{

@@ -80,6 +80,7 @@ void CAIControlGoals::ResetAverages(void)
 {
 	m_nCurSample = 0;
 	m_nNumSamples = 0;
+	m_fCurSampleSecs = 0.0f;
 
 	for (s32 i = 0; i < NUM_SAMPLES_TO_AVG; i++)
 	{
@@ -140,14 +141,32 @@ f32 CAIControlGoals::AddSampleAndGetAverage(f32 fNewSample, f32* paSampleHistory
 }
 
 
+// PC port: the goal averages hold 8 samples. One sample per frame made the
+// window 0.13 s at the Xbox's 60 fps but 0.027 s at 300 fps, so uncapped AI
+// steering and aiming turned twitchy. A new sample now starts at most every
+// 1/60 s; faster frames keep refining the newest one (its value becomes the
+// latest goal and its weight the time it has covered). At 60 fps and below
+// every frame still gets its own sample, as before.
+#define _AI_SAMPLE_MIN_SECS		( 0.95f / 60.0f )
+
 void CAIControlGoals::ApplyGoals(void)
 {
-	m_afSampleTimes[m_nCurSample] = FLoop_fPreviousLoopSecs;
-	m_nNumSamples++;
-	if (m_nNumSamples > NUM_SAMPLES_TO_AVG)
+	if (m_nNumSamples == 0 || m_fCurSampleSecs >= _AI_SAMPLE_MIN_SECS)
 	{
-		m_nNumSamples = NUM_SAMPLES_TO_AVG;
+		m_nNumSamples++;
+		if (m_nNumSamples > NUM_SAMPLES_TO_AVG)
+		{
+			m_nNumSamples = NUM_SAMPLES_TO_AVG;
+		}
+		if (m_nNumSamples > 1)
+		{
+			m_nCurSample++;
+			m_nCurSample&=7;
+		}
+		m_fCurSampleSecs = 0.0f;
 	}
+	m_fCurSampleSecs += FLoop_fPreviousLoopSecs;
+	m_afSampleTimes[m_nCurSample] = m_fCurSampleSecs;
 
 	m_fOoSampleTimeTotal = 0.0f;
 	for (s32 i = 0; i < m_nNumSamples; i++)
@@ -162,8 +181,6 @@ void CAIControlGoals::ApplyGoals(void)
 	{
 		m_fOoSampleTimeTotal = 0.01f;
 	}
-	m_nCurSample++;
-	m_nCurSample&=7;
 
 	m_Controls.m_XlatNormSpeedXZ_WS.x = AddSampleAndGetAverage(m_fDXGoal, m_afDXAvg);
 	m_Controls.m_XlatNormSpeedXZ_WS.z = AddSampleAndGetAverage(m_fDZGoal, m_afDZAvg);

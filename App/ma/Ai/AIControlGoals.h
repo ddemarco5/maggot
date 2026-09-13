@@ -116,6 +116,7 @@ protected:
 	f32 m_fOoSampleTimeTotal;											//averaging data static if we knew that all
 	u16 m_nCurSample;													//AI controlgoals would be Updated at the same frequence!
 	u16 m_nNumSamples;
+	f32 m_fCurSampleSecs;												// PC port: time gathered into the newest sample (see ApplyGoals)
 	u8 m_uFlags;
 
 	FCLASS_STACKMEM_NOALIGN(CAIControlGoals);
