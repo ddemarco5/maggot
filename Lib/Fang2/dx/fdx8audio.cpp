@@ -387,6 +387,11 @@ static void _DecodeWave( const FDX8Data_WaveFormatEx_t *poFormat, const u8 *pSou
 	}
 }
 
+// PC port: stream playback (defined with the CFAudioStream methods at the end of this file).
+static BOOL _StreamsInstall( u32 uMaxStreams );
+static void _StreamsUninstall( void );
+static void _StreamsWork( void );
+
 // Temp.
 static CFVec3A _oTempVec3A, _oTempVec3A_Velocity;
 static CFSphere _oTempSphere;
@@ -861,6 +866,9 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 	//
 	////
 
+	// Streams failing to start is not fatal: sound effects still work.
+	_StreamsInstall( poInit->uMaxStreams );
+
 	FAudio_bModuleInstalled = TRUE;
 
 	return FAUDIO_NO_ERROR;
@@ -877,6 +885,7 @@ void faudio_Uninstall( void )
 	}
 
 	CFAudioEmitter::DestroyAll();
+	_StreamsUninstall();
 
 	u32 uIndex;
 
@@ -1942,6 +1951,8 @@ void faudio_Work( void )
 	}
 	//
 	//// Emitters and listeners work.
+
+	_StreamsWork();
 
 	// reset the master volume change vars
 	FAudio_bMasterSfxVolChanged = FALSE;
@@ -3924,71 +3935,713 @@ static void _DestroyAllEmittersFromABank( FAudio_BankHandle_t hBank ) {
 
 
 //////////////////////////////////////////////////////////////////////////////////
-// CFAudioStream Methods - the windows platform has no streaming support currently
+// CFAudioStream Methods
+//
+// PC port: this platform originally had no streaming support at all, so music,
+// ambience and every spoken line (the .wvs files) were silent. Streams are
+// played here through a looping DirectSound ring buffer. A worker thread keeps
+// about a second of decoded PCM ahead of the play cursor, reading the .wvs
+// file (a FDX8Data_WvsFile_Header_t followed by Xbox ADPCM blocks) and
+// decoding it with _DecodeWave. State and callbacks follow the Xbox
+// implementation in fxbaudio.cpp: Create() leaves the stream STOPPED, looping
+// is by whole-file repeats, and a finite stream stops once fSecondsToPlay
+// seconds of content have played, firing the end-of-play callback from
+// faudio_Work() on the main thread.
+//
+// Progress is measured from the DirectSound play cursor rather than from
+// frame time, so it stays correct at any framerate and across load hitches.
 //////////////////////////////////////////////////////////////////////////////////
+
+#define _STREAM_BUFFER_SECS			( 2 )		// ring buffer length
+#define _STREAM_FILL_AHEAD_SECS		( 1.0f )	// decoded audio kept ahead of the play cursor
+#define _STREAM_THREAD_PERIOD_MS	( 20 )
+
+struct _PcStream_t {
+	CFAudioStream *poAudioStream;
+
+	BOOL bIsActive;
+	HANDLE hFile;
+	char szName[ FAUDIO_MAX_ASSET_NAME_LENGTH + 1 ];
+
+	FDX8Data_WvsFile_Header_t oHeader;
+	u32 uChannels;
+	u32 uBlockBytes;			// compressed bytes per block (0 for PCM)
+	u32 uFrameBytes;			// 2 * channels
+	u32 uDataPos;				// bytes of audio data consumed from the file
+
+	LPDIRECTSOUNDBUFFER poDSBuffer;
+	u32 uBufferBytes;
+	u32 uWriteOffset;			// ring buffer position of the next byte to write
+	u32 uLastPlayOffset;		// play cursor at the previous progress update
+	BOOL bEndOfData;			// non-looping stream has written all its data (silence follows)
+	u64 uPlayedBytes;			// PCM bytes played since Play()
+
+	f32 fVolume;
+	f32 fPanLeftRight;
+	f32 fFrequencyFactor;
+	f32 fLengthInSeconds;
+	f32 fSecondsPlayed;
+	f32 fSecondsToPlay;
+
+	BOOL bIsLooping;
+	BOOL bIgnoreInPauseMode;
+	BOOL bTreatAsSfx;
+	BOOL bReachedEnd;			// set by the feeder, consumed by faudio_Work()
+	BOOL bStopCallbackPending;
+
+	FAudio_StreamState_e oeState;
+	FAudio_PauseLevel_e ePauseLevel;
+	CFAudioStream::FAudio_StreamEndOfPlayCallback_t *pEndOfPlayCallback;
+};
+
+static _PcStream_t *_paoPcStreams;
+static CFAudioStream *_paoPcAudioStreams;
+static u32 _uMaxPcStreams;
+static CRITICAL_SECTION _oStreamLock;
+static HANDLE _hStreamThread, _hStreamThreadStop;
+static FAudio_PauseLevel_e _ePauseLevelStreams;
+static u8 *_pauStreamReadBuff;			// shared by the feeder thread only
+static s16 *_panStreamPcmBuff;
+static u32 _uStreamReadBuffBytes;
+
+static void _StreamApplyVolume( _PcStream_t *poStream ) {
+	if( ! poStream->poDSBuffer ) {
+		return;
+	}
+	f32 fVolume = ( poStream->bTreatAsSfx ? FAudio_fMasterSfxUnitVol : FAudio_fMasterMusicUnitVol ) * poStream->fVolume;
+	FMATH_CLAMP( fVolume, 0.0f, 1.0f );
+	poStream->poDSBuffer->SetVolume( _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * fVolume ) ] );
+}
+
+static void _StreamApplyPan( _PcStream_t *poStream ) {
+	if( ! poStream->poDSBuffer ) {
+		return;
+	}
+	// Same mapping the 2D emitters use.
+	if( 0.0f <= poStream->fPanLeftRight ) {
+		poStream->poDSBuffer->SetPan( - _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f - poStream->fPanLeftRight ) ) ] );
+	} else {
+		poStream->poDSBuffer->SetPan( + _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f + poStream->fPanLeftRight ) ) ] );
+	}
+}
+
+static void _StreamApplyFrequency( _PcStream_t *poStream ) {
+	if( ! poStream->poDSBuffer ) {
+		return;
+	}
+	u32 uNewFreq = fmath_FloatToU32( poStream->fFrequencyFactor * (f32)poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec );
+	FMATH_CLAMP( uNewFreq, DSBFREQUENCY_MIN, DSBFREQUENCY_MAX );
+	poStream->poDSBuffer->SetFrequency( uNewFreq );
+}
+
+static void _StreamSeekToStart( _PcStream_t *poStream ) {
+	SetFilePointer( poStream->hFile, sizeof( FDX8Data_WvsFile_Header_t ), NULL, FILE_BEGIN );
+	poStream->uDataPos = 0;
+}
+
+// Reads and decodes whole blocks into the ring buffer until it holds at least
+// uTargetAhead bytes beyond the play cursor (uAhead is the current amount).
+// Caller holds _oStreamLock.
+static void _StreamFill( _PcStream_t *poStream, u32 uAhead, u32 uTargetAhead ) {
+	const FDX8Data_WaveFormatEx_t *poFormat = &poStream->oHeader.WavFormat;
+	u32 uBlockBytes = poStream->uBlockBytes ? poStream->uBlockBytes : ( 64 * poStream->uFrameBytes );
+	u32 uMaxAhead = poStream->uBufferBytes - ( 64 * 2 * poStream->uFrameBytes );
+
+	while( uAhead < uTargetAhead && uAhead < uMaxAhead ) {
+		u32 uDecodedBytes = 0;
+
+		if( ! poStream->bEndOfData ) {
+			u32 uRemaining = poStream->oHeader.nNumBytes - poStream->uDataPos;
+
+			if( uRemaining == 0 ) {
+				if( poStream->bIsLooping && poStream->oHeader.nNumBytes ) {
+					_StreamSeekToStart( poStream );
+					continue;
+				}
+				poStream->bEndOfData = TRUE;
+				continue;
+			}
+
+			u32 uWant = FMATH_MIN( uBlockBytes, uRemaining );
+			DWORD dwRead = 0;
+			if( ! ReadFile( poStream->hFile, _pauStreamReadBuff, uWant, &dwRead, NULL ) || dwRead == 0 ) {
+				// Truncated file: treat like the end of the data.
+				poStream->oHeader.nNumBytes = poStream->uDataPos;
+				continue;
+			}
+			poStream->uDataPos += dwRead;
+
+			uDecodedBytes = _DecodedByteCount( poFormat, dwRead );
+			_DecodeWave( poFormat, _pauStreamReadBuff, dwRead, _panStreamPcmBuff, uDecodedBytes );
+		} else {
+			// Non-looping stream past its end: keep writing silence so stale
+			// ring-buffer contents never replay before the stop lands.
+			uDecodedBytes = 64 * poStream->uFrameBytes;
+			fang_MemZero( _panStreamPcmBuff, uDecodedBytes );
+		}
+
+		if( uDecodedBytes == 0 ) {
+			continue;
+		}
+
+		void *pvPart1, *pvPart2;
+		DWORD dwPart1, dwPart2;
+		HRESULT hr = poStream->poDSBuffer->Lock( poStream->uWriteOffset, uDecodedBytes, &pvPart1, &dwPart1, &pvPart2, &dwPart2, 0 );
+		if( hr == DSERR_BUFFERLOST ) {
+			poStream->poDSBuffer->Restore();
+			hr = poStream->poDSBuffer->Lock( poStream->uWriteOffset, uDecodedBytes, &pvPart1, &dwPart1, &pvPart2, &dwPart2, 0 );
+		}
+		if( FAILED( hr ) ) {
+			return;
+		}
+		fang_MemCopy( pvPart1, _panStreamPcmBuff, dwPart1 );
+		if( pvPart2 ) {
+			fang_MemCopy( pvPart2, (u8 *)_panStreamPcmBuff + dwPart1, dwPart2 );
+		}
+		poStream->poDSBuffer->Unlock( pvPart1, dwPart1, pvPart2, dwPart2 );
+
+		poStream->uWriteOffset = ( poStream->uWriteOffset + uDecodedBytes ) % poStream->uBufferBytes;
+		uAhead += uDecodedBytes;
+	}
+}
+
+// Caller holds _oStreamLock.
+static void _StreamUpdate( _PcStream_t *poStream ) {
+	if( ! poStream->bIsActive || poStream->oeState != FAUDIO_STREAM_STATE_PLAYING || ! poStream->poDSBuffer ) {
+		return;
+	}
+
+	DWORD dwPlay, dwWrite;
+	if( FAILED( poStream->poDSBuffer->GetCurrentPosition( &dwPlay, &dwWrite ) ) ) {
+		return;
+	}
+
+	// Progress in content seconds (the frequency factor is already reflected
+	// in how fast the cursor moves, matching the Xbox's scaled seconds).
+	u32 uAdvanced = ( dwPlay + poStream->uBufferBytes - poStream->uLastPlayOffset ) % poStream->uBufferBytes;
+	poStream->uLastPlayOffset = dwPlay;
+	poStream->uPlayedBytes += uAdvanced;
+	poStream->fSecondsPlayed = (f32)( (f64)poStream->uPlayedBytes / (f64)( poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec * poStream->uFrameBytes ) );
+
+	if( 0.0f <= poStream->fSecondsToPlay && poStream->fSecondsToPlay <= poStream->fSecondsPlayed ) {
+		poStream->bReachedEnd = TRUE;
+		return;
+	}
+
+	u32 uAhead = ( poStream->uWriteOffset + poStream->uBufferBytes - dwPlay ) % poStream->uBufferBytes;
+	u32 uTarget = fmath_FloatToU32( _STREAM_FILL_AHEAD_SECS * (f32)( poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec * poStream->uFrameBytes ) );
+	_StreamFill( poStream, uAhead, uTarget );
+}
+
+static DWORD WINAPI _StreamThreadProc( LPVOID ) {
+	while( WaitForSingleObject( _hStreamThreadStop, _STREAM_THREAD_PERIOD_MS ) == WAIT_TIMEOUT ) {
+		EnterCriticalSection( &_oStreamLock );
+		for( u32 uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+			_StreamUpdate( &_paoPcStreams[ uIndex ] );
+		}
+		LeaveCriticalSection( &_oStreamLock );
+	}
+	return 0;
+}
+
+static BOOL _StreamsInstall( u32 uMaxStreams ) {
+	_uMaxPcStreams = 0;
+	_ePauseLevelStreams = FAUDIO_PAUSE_LEVEL_NONE;
+
+	// Largest block: stereo Xbox ADPCM, 72 bytes -> 64 frames of 16-bit stereo.
+	_uStreamReadBuffBytes = 64 * 2 * 8;
+	_pauStreamReadBuff = (u8 *)fres_AllocAndZero( _uStreamReadBuffBytes );
+	_panStreamPcmBuff = (s16 *)fres_AllocAndZero( 64 * 2 * 8 * sizeof( s16 ) );
+	_paoPcStreams = (_PcStream_t *)fres_AllocAndZero( sizeof( _PcStream_t ) * uMaxStreams );
+	_paoPcAudioStreams = fnew CFAudioStream[ uMaxStreams ];
+
+	if( ! ( _pauStreamReadBuff && _panStreamPcmBuff && _paoPcStreams && _paoPcAudioStreams ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: Could not allocate %u streams; streaming disabled.\n", __LINE__, uMaxStreams );
+		return FALSE;
+	}
+
+	for( u32 uIndex = 0; uIndex < uMaxStreams; ++uIndex ) {
+		_paoPcStreams[ uIndex ].poAudioStream = &_paoPcAudioStreams[ uIndex ];
+		_paoPcStreams[ uIndex ].hFile = INVALID_HANDLE_VALUE;
+		_paoPcAudioStreams[ uIndex ].m_uData = (u32)&_paoPcStreams[ uIndex ];
+	}
+
+	InitializeCriticalSection( &_oStreamLock );
+	_hStreamThreadStop = CreateEvent( NULL, TRUE, FALSE, NULL );
+	_hStreamThread = CreateThread( NULL, 0, _StreamThreadProc, NULL, 0, NULL );
+	if( ! _hStreamThread ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: Could not start the stream thread; streaming disabled.\n", __LINE__ );
+		CloseHandle( _hStreamThreadStop );
+		DeleteCriticalSection( &_oStreamLock );
+		return FALSE;
+	}
+	SetThreadPriority( _hStreamThread, THREAD_PRIORITY_ABOVE_NORMAL );
+
+	_uMaxPcStreams = uMaxStreams;
+	return TRUE;
+}
+
+static void _StreamsUninstall( void ) {
+	if( ! _uMaxPcStreams ) {
+		return;
+	}
+
+	CFAudioStream::DestroyAll();
+
+	SetEvent( _hStreamThreadStop );
+	WaitForSingleObject( _hStreamThread, INFINITE );
+	CloseHandle( _hStreamThread );
+	CloseHandle( _hStreamThreadStop );
+	DeleteCriticalSection( &_oStreamLock );
+
+	fdelete_array( _paoPcAudioStreams );
+	_paoPcAudioStreams = NULL;
+	_paoPcStreams = NULL;		// fres memory, released with the audio frame
+	_uMaxPcStreams = 0;
+}
+
+// Main-thread work: master volume changes, stream ends and end-of-play callbacks.
+static void _StreamsWork( void ) {
+	if( ! _uMaxPcStreams ) {
+		return;
+	}
+
+	u32 uIndex;
+
+	EnterCriticalSection( &_oStreamLock );
+	for( uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+		_PcStream_t *poStream = &_paoPcStreams[ uIndex ];
+
+		if( ! poStream->bIsActive ) {
+			continue;
+		}
+
+		if( poStream->bTreatAsSfx ? FAudio_bMasterSfxVolChanged : FAudio_bMasterMusicVolChanged ) {
+			_StreamApplyVolume( poStream );
+		}
+
+		if( poStream->bReachedEnd ) {
+			poStream->bReachedEnd = FALSE;
+			if( poStream->oeState == FAUDIO_STREAM_STATE_PLAYING ) {
+				poStream->poDSBuffer->Stop();
+				poStream->oeState = FAUDIO_STREAM_STATE_STOPPED;
+				poStream->bIsLooping = FALSE;
+				poStream->bStopCallbackPending = TRUE;
+			}
+		}
+	}
+	LeaveCriticalSection( &_oStreamLock );
+
+	// Callbacks run unlocked; they may destroy or restart streams.
+	for( uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+		_PcStream_t *poStream = &_paoPcStreams[ uIndex ];
+
+		if( poStream->bIsActive && poStream->bStopCallbackPending ) {
+			poStream->bStopCallbackPending = FALSE;
+			if( poStream->pEndOfPlayCallback ) {
+				poStream->pEndOfPlayCallback( poStream->poAudioStream );
+			}
+		}
+	}
+}
+
+static BOOL _StreamOpenFile( _PcStream_t *poStream, cchar *pszName ) {
+	char szPath[ MAX_PATH ];
+	szPath[ 0 ] = 0;
+
+	// Streams are loose files beside the master file (the Xbox build used the
+	// game root, which this platform never sets).
+	cchar *pszMaster = Fang_ConfigDefs.pszFile_MasterFilePathName;
+	if( Fang_ConfigDefs.pszFile_GameRootPathName ) {
+		fclib_strcpy( szPath, Fang_ConfigDefs.pszFile_GameRootPathName );
+	} else if( pszMaster ) {
+		cchar *pszSlash = NULL;
+		for( cchar *p = pszMaster; *p; ++p ) {
+			if( *p == '\\' || *p == '/' ) {
+				pszSlash = p;
+			}
+		}
+		if( pszSlash && (u32)( pszSlash - pszMaster + 1 ) < sizeof( szPath ) - 32 ) {
+			fclib_strncpy( szPath, pszMaster, pszSlash - pszMaster + 1 );
+			szPath[ pszSlash - pszMaster + 1 ] = 0;
+		}
+	}
+	if( fclib_strlen( szPath ) + fclib_strlen( pszName ) + 5 >= sizeof( szPath ) ) {
+		return FALSE;
+	}
+	fclib_strcat( szPath, pszName );
+	fclib_strcat( szPath, ".wvs" );
+
+	poStream->hFile = CreateFileA( szPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL );
+	if( poStream->hFile == INVALID_HANDLE_VALUE ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: Could not open \"%s\" file !!!\n", __LINE__, szPath );
+		return FALSE;
+	}
+
+	DWORD dwRead = 0;
+	if( ! ReadFile( poStream->hFile, &poStream->oHeader, sizeof( poStream->oHeader ), &dwRead, NULL ) || dwRead != sizeof( poStream->oHeader ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: \"%s\" has no stream header !!!\n", __LINE__, szPath );
+		return FALSE;
+	}
+
+	const WAVEFORMATEX *poWfx = &poStream->oHeader.WavFormat.WaveFormatEx;
+	DWORD dwFileBytes = GetFileSize( poStream->hFile, NULL );
+
+	if( ! _IsDecodableFormat( &poStream->oHeader.WavFormat ) || poWfx->nChannels > 2 || poWfx->nSamplesPerSec < 1000 || poWfx->nSamplesPerSec > 96000 ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: \"%s\" has unsupported format 0x%04x (%u ch, %u Hz) !!!\n", __LINE__, szPath, poWfx->wFormatTag, poWfx->nChannels, poWfx->nSamplesPerSec );
+		return FALSE;
+	}
+	if( dwFileBytes < sizeof( poStream->oHeader ) ) {
+		return FALSE;
+	}
+	// Trust the file over the header if they disagree.
+	poStream->oHeader.nNumBytes = FMATH_MIN( poStream->oHeader.nNumBytes, (u32)( dwFileBytes - sizeof( poStream->oHeader ) ) );
+
+	return TRUE;
+}
+
 CFAudioStream *CFAudioStream::Create( cchar *pszName, BOOL bWillBeUsedForMusic/*=TRUE*/ ) {
-	return NULL;
+	if( ! FAudio_bModuleInstalled || ! _uMaxPcStreams ) {
+		return NULL;
+	}
+	if( ! pszName ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: CFAudioStream::Create() failed !!!\n", __LINE__ );
+		return NULL;
+	}
+	if( fclib_strlen( pszName ) > FAUDIO_MAX_ASSET_NAME_LENGTH ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: CFAudioStream::Create() failed. Stream name '%s' is longer than %u characters.\n", __LINE__, pszName, FAUDIO_MAX_ASSET_NAME_LENGTH );
+		return NULL;
+	}
+
+	_PcStream_t *poStream = NULL;
+	u32 uIndex;
+
+	EnterCriticalSection( &_oStreamLock );
+	for( uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+		if( ! _paoPcStreams[ uIndex ].bIsActive ) {
+			poStream = &_paoPcStreams[ uIndex ];
+			break;
+		}
+	}
+	LeaveCriticalSection( &_oStreamLock );
+
+	if( ! poStream ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: CFAudioStream::Create() failed - all %u streams in use !!!\n", __LINE__, _uMaxPcStreams );
+		return NULL;
+	}
+
+	CFAudioStream *poAudioStream = poStream->poAudioStream;
+	fang_MemZero( poStream, sizeof( *poStream ) );
+	poStream->poAudioStream = poAudioStream;
+	poStream->hFile = INVALID_HANDLE_VALUE;
+
+	if( ! _StreamOpenFile( poStream, pszName ) ) {
+		if( poStream->hFile != INVALID_HANDLE_VALUE ) {
+			CloseHandle( poStream->hFile );
+			poStream->hFile = INVALID_HANDLE_VALUE;
+		}
+		return NULL;
+	}
+
+	const WAVEFORMATEX *poWfx = &poStream->oHeader.WavFormat.WaveFormatEx;
+	poStream->uChannels = poWfx->nChannels;
+	poStream->uFrameBytes = 2 * poWfx->nChannels;
+	poStream->uBlockBytes = ( poWfx->wFormatTag == FDX8DATA_WAVEFORMATEX_ID_XBOX_ADPCM ) ? ( _XBADPCM_BLOCK_BYTES_PER_CHANNEL * poWfx->nChannels ) : 0;
+	poStream->fLengthInSeconds = poStream->oHeader.fSecs;
+
+	WAVEFORMATEX oPcm;
+	fang_MemZero( &oPcm, sizeof( oPcm ) );
+	oPcm.wFormatTag = WAVE_FORMAT_PCM;
+	oPcm.nChannels = poWfx->nChannels;
+	oPcm.nSamplesPerSec = poWfx->nSamplesPerSec;
+	oPcm.wBitsPerSample = 16;
+	oPcm.nBlockAlign = (WORD)poStream->uFrameBytes;
+	oPcm.nAvgBytesPerSec = oPcm.nSamplesPerSec * oPcm.nBlockAlign;
+
+	DSBUFFERDESC oDesc;
+	fang_MemZero( &oDesc, sizeof( oDesc ) );
+	oDesc.dwSize = sizeof( oDesc );
+	oDesc.dwFlags = DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_LOCSOFTWARE;
+	oDesc.dwBufferBytes = _STREAM_BUFFER_SECS * oPcm.nAvgBytesPerSec;
+	oDesc.lpwfxFormat = &oPcm;
+
+	if( FAILED( _poDS->CreateSoundBuffer( &oDesc, &poStream->poDSBuffer, NULL ) ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed for stream '%s' !!!\n", __LINE__, pszName );
+		CloseHandle( poStream->hFile );
+		poStream->hFile = INVALID_HANDLE_VALUE;
+		return NULL;
+	}
+	poStream->uBufferBytes = oDesc.dwBufferBytes;
+
+	fclib_strncpy( poStream->szName, pszName, FAUDIO_MAX_ASSET_NAME_LENGTH );
+	poStream->bTreatAsSfx = ! bWillBeUsedForMusic;
+	poStream->fVolume = 1.0f;
+	poStream->fPanLeftRight = 0.0f;
+	poStream->fFrequencyFactor = 1.0f;
+	poStream->ePauseLevel = FAUDIO_PAUSE_LEVEL_1;
+	poStream->oeState = FAUDIO_STREAM_STATE_STOPPED;	// the header is already read
+
+	_StreamApplyVolume( poStream );
+	_StreamApplyPan( poStream );
+	_StreamApplyFrequency( poStream );
+
+	EnterCriticalSection( &_oStreamLock );
+	poStream->bIsActive = TRUE;
+	LeaveCriticalSection( &_oStreamLock );
+
+	return poAudioStream;
 }
 
 void CFAudioStream::Destroy( void ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+
+	if( ! poStream || ! poStream->bIsActive ) {
+		return;
+	}
+
+	// Xbox parity: destroying a playing stream reports the end of play.
+	if( poStream->oeState == FAUDIO_STREAM_STATE_PLAYING && poStream->pEndOfPlayCallback ) {
+		CFAudioStream::FAudio_StreamEndOfPlayCallback_t *pCallback = poStream->pEndOfPlayCallback;
+		poStream->pEndOfPlayCallback = NULL;
+		pCallback( this );
+	}
+
+	EnterCriticalSection( &_oStreamLock );
+	poStream->bIsActive = FALSE;
+	if( poStream->poDSBuffer ) {
+		poStream->poDSBuffer->Stop();
+		FDX8_SAFE_RELEASE( poStream->poDSBuffer );
+	}
+	if( poStream->hFile != INVALID_HANDLE_VALUE ) {
+		CloseHandle( poStream->hFile );
+		poStream->hFile = INVALID_HANDLE_VALUE;
+	}
+	poStream->oeState = FAUDIO_STREAM_STATE_NONE;
+	LeaveCriticalSection( &_oStreamLock );
 }
 
 void CFAudioStream::DestroyAll( void ) {
+	for( u32 uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+		if( _paoPcStreams[ uIndex ].bIsActive ) {
+			_paoPcStreams[ uIndex ].poAudioStream->Destroy();
+		}
+	}
 }
 
 void CFAudioStream::SetVolume( f32 fVolume ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	if( ! poStream->bIsActive || fVolume == poStream->fVolume ) {
+		return;
+	}
+	poStream->fVolume = fVolume;
+	_StreamApplyVolume( poStream );
 }
 
 void CFAudioStream::SetPan( f32 fPanLeftRight ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	if( ! poStream->bIsActive || fPanLeftRight == poStream->fPanLeftRight ) {
+		return;
+	}
+	poStream->fPanLeftRight = fPanLeftRight;
+	_StreamApplyPan( poStream );
 }
 
 void CFAudioStream::SetEndOfPlayCallback( FAudio_StreamEndOfPlayCallback_t *pEndOfPlayCallback ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	if( poStream->bIsActive ) {
+		poStream->pEndOfPlayCallback = pEndOfPlayCallback;
+	}
 }
 
 void CFAudioStream::SetFrequencyFactor( f32 fFrequencyFactor ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	if( ! poStream->bIsActive || fFrequencyFactor == poStream->fFrequencyFactor ) {
+		return;
+	}
+	poStream->fFrequencyFactor = fFrequencyFactor;
+	_StreamApplyFrequency( poStream );
 }
 
 void CFAudioStream::Play( u32 uLoops /* = 1 */ ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+
+	if( ! poStream->bIsActive ||
+		poStream->oeState == FAUDIO_STREAM_STATE_PLAYING ||
+		poStream->oeState == FAUDIO_STREAM_STATE_ERROR ||
+		poStream->oeState == FAUDIO_STREAM_STATE_CREATING ) {
+		return;
+	}
+
+	EnterCriticalSection( &_oStreamLock );
+
+	if( uLoops ) {
+		poStream->bIsLooping = ( 1 < uLoops );
+		poStream->fSecondsToPlay = poStream->fLengthInSeconds * (f32)uLoops;
+	} else {
+		poStream->bIsLooping = TRUE;
+		poStream->fSecondsToPlay = FAUDIO_UNLIMITED_SECONDS;
+	}
+
+	if( poStream->oeState == FAUDIO_STREAM_STATE_PAUSED ) {
+		// Play() on a paused stream restarts it from the top.
+		poStream->poDSBuffer->Stop();
+	}
+
+	// Start from the top of the file with a primed buffer.
+	_StreamSeekToStart( poStream );
+	poStream->bEndOfData = FALSE;
+	poStream->bReachedEnd = FALSE;
+	poStream->bStopCallbackPending = FALSE;
+	poStream->uWriteOffset = 0;
+	poStream->uLastPlayOffset = 0;
+	poStream->uPlayedBytes = 0;
+	poStream->fSecondsPlayed = 0.0f;
+	poStream->poDSBuffer->SetCurrentPosition( 0 );
+	_StreamFill( poStream, 0, fmath_FloatToU32( _STREAM_FILL_AHEAD_SECS * (f32)( poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec * poStream->uFrameBytes ) ) );
+
+	_StreamApplyVolume( poStream );
+	if( FAILED( poStream->poDSBuffer->Play( 0, 0, DSBPLAY_LOOPING ) ) ) {
+		poStream->oeState = FAUDIO_STREAM_STATE_ERROR;
+	} else {
+		poStream->oeState = FAUDIO_STREAM_STATE_PLAYING;
+	}
+
+	LeaveCriticalSection( &_oStreamLock );
 }
 
 void CFAudioStream::Pause( BOOL bEnabled ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+
+	if( ! poStream->bIsActive ) {
+		return;
+	}
+
+	EnterCriticalSection( &_oStreamLock );
+	if( bEnabled ) {
+		if( poStream->oeState == FAUDIO_STREAM_STATE_PLAYING ) {
+			poStream->poDSBuffer->Stop();
+			poStream->oeState = FAUDIO_STREAM_STATE_PAUSED;
+		}
+	} else {
+		if( poStream->oeState == FAUDIO_STREAM_STATE_PAUSED ) {
+			DWORD dwPlay, dwWrite;
+			poStream->poDSBuffer->GetCurrentPosition( &dwPlay, &dwWrite );
+			poStream->uLastPlayOffset = dwPlay;
+			poStream->poDSBuffer->Play( 0, 0, DSBPLAY_LOOPING );
+			poStream->oeState = FAUDIO_STREAM_STATE_PLAYING;
+		}
+	}
+	LeaveCriticalSection( &_oStreamLock );
 }
 
 void CFAudioStream::Stop( BOOL bAfterCurrentLoop ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+
+	if( ! poStream->bIsActive ||
+		poStream->oeState == FAUDIO_STREAM_STATE_STOPPED ||
+		poStream->oeState == FAUDIO_STREAM_STATE_ERROR ||
+		poStream->oeState == FAUDIO_STREAM_STATE_CREATING ) {
+		return;
+	}
+
+	EnterCriticalSection( &_oStreamLock );
+	poStream->bIsLooping = FALSE;
+
+	if( ! bAfterCurrentLoop ) {
+		poStream->poDSBuffer->Stop();
+		poStream->oeState = FAUDIO_STREAM_STATE_STOPPED;
+		poStream->bStopCallbackPending = TRUE;	// delivered by faudio_Work(), as on Xbox
+	} else if( poStream->fLengthInSeconds > 0.0f ) {
+		poStream->fSecondsToPlay = ( poStream->fLengthInSeconds * (f32)( (u32)( poStream->fSecondsPlayed / poStream->fLengthInSeconds ) ) ) + poStream->fLengthInSeconds;
+	}
+	LeaveCriticalSection( &_oStreamLock );
 }
 
 FAudio_StreamState_e CFAudioStream::GetState( void ) {
-	return FAUDIO_STREAM_STATE_ERROR;
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	return poStream->bIsActive ? poStream->oeState : FAUDIO_STREAM_STATE_ERROR;
 }
 
 CFAudioStream *CFAudioStream::GetStream( u32 uStreamIdx ) {
+	if( uStreamIdx < _uMaxPcStreams ) {
+		return _paoPcStreams[ uStreamIdx ].poAudioStream;
+	}
 	return NULL;
 }
 
 f32 CFAudioStream::GetSecondsPlayed( void ) {
-	return 0.0f;
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	return poStream->fSecondsPlayed;
 }
 
 f32 CFAudioStream::GetSecondsToPlay( void ) {
-	return 0.0f;
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	return poStream->fSecondsToPlay;
 }
 
 FAudio_PauseLevel_e CFAudioStream::SetGlobalPauseLevel( FAudio_PauseLevel_e eNewPauseLevel ) {
-	return eNewPauseLevel;
+	if( ! FAudio_bModuleInstalled ) {
+		return FAUDIO_PAUSE_LEVEL_NONE;
+	}
+
+	FAudio_PauseLevel_e eOldPauseLevel = _ePauseLevelStreams;
+
+	for( u32 uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+		_PcStream_t *poStream = &_paoPcStreams[ uIndex ];
+		if( ! poStream->bIsActive ) {
+			continue;
+		}
+		if( poStream->ePauseLevel <= eNewPauseLevel ) {
+			poStream->poAudioStream->Pause( TRUE );
+			poStream->bIgnoreInPauseMode = TRUE;
+		} else if( poStream->bIgnoreInPauseMode ) {
+			poStream->poAudioStream->Pause( FALSE );
+			poStream->bIgnoreInPauseMode = FALSE;
+		}
+	}
+	_ePauseLevelStreams = eNewPauseLevel;
+
+	return eOldPauseLevel;
 }
 
 FAudio_PauseLevel_e CFAudioStream::GetGlobalPauseLevel( void ) {
-	return FAUDIO_PAUSE_LEVEL_NONE;
+	return FAudio_bModuleInstalled ? _ePauseLevelStreams : FAUDIO_PAUSE_LEVEL_NONE;
+}
+
+FAudio_PauseLevel_e CFAudioStream::GetPauseLevel( void ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	return poStream->ePauseLevel;
+}
+
+void CFAudioStream::SetPauseLevel( FAudio_PauseLevel_e eNewPauseLevel ) {
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	poStream->ePauseLevel = eNewPauseLevel;
 }
 
 u32 CFAudioStream::GetNumActive( void ) {
-	return 0;
+	u32 uCount = 0;
+	for( u32 uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+		if( _paoPcStreams[ uIndex ].bIsActive ) {
+			++uCount;
+		}
+	}
+	return uCount;
 }
 
 cchar *CFAudioStream::GetName( void ) {
-	return NULL;
+	_PcStream_t *poStream = (_PcStream_t *)m_uData;
+	return poStream->szName;
 }
 
 cchar *CFAudioStream::GetName( u32 uIndex ) {
+	u32 uCount = 0;
+	for( u32 uTemp = 0; uTemp < _uMaxPcStreams; ++uTemp ) {
+		if( _paoPcStreams[ uTemp ].bIsActive ) {
+			if( uCount == uIndex ) {
+				return _paoPcStreams[ uTemp ].szName;
+			}
+			++uCount;
+		}
+	}
 	return NULL;
 }
