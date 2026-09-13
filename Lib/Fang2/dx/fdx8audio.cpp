@@ -30,7 +30,7 @@
 
 #include <dsound.h>
 #include <mmreg.h>
-#include <msacm.h>
+// (msacm.h no longer needed: Xbox ADPCM is decoded in-engine)
 #include <math.h>
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -262,10 +262,125 @@ static u32 _uTimeStamp;
 static s32 _anVolumes[ _UNIQUE_VOLUME_LEVELS ]; // Optimization.
 
 // Codec.
-static HINSTANCE _ohCodecInstance;
-static ACMDRIVERPROC _oCodecDriverProc;
-static HACMDRIVERID _ohCodecDriverID;
-static HACMDRIVER _ohCodecDriver;
+//
+// PC port: the Windows build decoded Xbox ADPCM through xbadpcm.acm, an ACM
+// driver from the Xbox SDK that no player machine has - without it the audio
+// system refused to install and the game ran silent. Wave banks are decoded
+// here instead. Xbox ADPCM (WAVE_FORMAT_XBOX_ADPCM, 0x0069) is IMA ADPCM with
+// fixed 36-byte blocks per channel yielding 64 samples: per channel a 4-byte
+// header { s16 first sample; u8 step index; u8 reserved }, then 32 bytes of
+// 4-bit codes per channel, low nibble first, interleaved by channel. The
+// header sample is output as sample 0 and 63 codes follow; the final code in
+// each block is padding.
+
+#define _XBADPCM_BLOCK_BYTES_PER_CHANNEL	36
+#define _XBADPCM_SAMPLES_PER_BLOCK			64
+
+static const s32 _anImaStepTable[ 89 ] = {
+	7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+	50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307,
+	337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066,
+	2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+	15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
+};
+
+static const s32 _anImaIndexTable[ 16 ] = {
+	-1, -1, -1, -1, 2, 4, 6, 8,
+	-1, -1, -1, -1, 2, 4, 6, 8
+};
+
+static BOOL _IsDecodableFormat( const FDX8Data_WaveFormatEx_t *poFormat ) {
+	u32 uChannels = poFormat->WaveFormatEx.nChannels;
+
+	if( uChannels < 1 || uChannels > 8 ) {
+		return FALSE;
+	}
+	if( poFormat->WaveFormatEx.wFormatTag == FDX8DATA_WAVEFORMATEX_ID_PCM ) {
+		return ( poFormat->WaveFormatEx.wBitsPerSample == 16 );
+	}
+	return ( poFormat->WaveFormatEx.wFormatTag == FDX8DATA_WAVEFORMATEX_ID_XBOX_ADPCM );
+}
+
+// Bytes of 16-bit PCM that uSourceBytes of the given format decodes to.
+static u32 _DecodedByteCount( const FDX8Data_WaveFormatEx_t *poFormat, u32 uSourceBytes ) {
+	u32 uChannels = poFormat->WaveFormatEx.nChannels;
+
+	if( poFormat->WaveFormatEx.wFormatTag == FDX8DATA_WAVEFORMATEX_ID_PCM ) {
+		return ( uSourceBytes & ~( ( 2 * uChannels ) - 1 ) );
+	}
+
+	u32 uBlockBytes = _XBADPCM_BLOCK_BYTES_PER_CHANNEL * uChannels;
+	u32 uSamples = ( uSourceBytes / uBlockBytes ) * _XBADPCM_SAMPLES_PER_BLOCK;
+	u32 uRemainder = uSourceBytes % uBlockBytes;
+
+	if( uRemainder > ( 4 * uChannels ) ) {
+		// A trailing partial block: header sample plus whatever codes are present.
+		u32 uPartial = 1 + ( ( ( uRemainder - ( 4 * uChannels ) ) * 2 ) / uChannels );
+		uSamples += FMATH_MIN( uPartial, (u32)_XBADPCM_SAMPLES_PER_BLOCK );
+	}
+
+	return ( uSamples * 2 * uChannels );
+}
+
+static void _DecodeWave( const FDX8Data_WaveFormatEx_t *poFormat, const u8 *pSource, u32 uSourceBytes, s16 *pDest, u32 uDestBytes ) {
+	u32 uChannels = poFormat->WaveFormatEx.nChannels;
+	u32 uDestSamples = uDestBytes / ( 2 * uChannels );
+
+	if( poFormat->WaveFormatEx.wFormatTag == FDX8DATA_WAVEFORMATEX_ID_PCM ) {
+		fang_MemCopy( pDest, pSource, uDestSamples * 2 * uChannels );
+		return;
+	}
+
+	u32 uBlockBytes = _XBADPCM_BLOCK_BYTES_PER_CHANNEL * uChannels;
+	s32 anPredictor[ 8 ], anIndex[ 8 ];
+	u32 uChannel, uSample, uWritten = 0;
+
+	while( uWritten < uDestSamples && uSourceBytes > ( 4 * uChannels ) ) {
+		const u8 *pBlock = pSource;
+		u32 uThisBlock = FMATH_MIN( uSourceBytes, uBlockBytes );
+		u32 uCodes = ( ( uThisBlock - ( 4 * uChannels ) ) * 2 ) / uChannels;
+		u32 uBlockSamples = FMATH_MIN( 1 + uCodes, (u32)_XBADPCM_SAMPLES_PER_BLOCK );
+
+		for( uChannel = 0; uChannel < uChannels; ++uChannel ) {
+			anPredictor[ uChannel ] = (s16)( pBlock[ 0 ] | ( pBlock[ 1 ] << 8 ) );
+			anIndex[ uChannel ] = FMATH_MIN( (s32)pBlock[ 2 ], 88 );
+			pBlock += 4;
+			pDest[ uChannel ] = (s16)anPredictor[ uChannel ];
+		}
+		pDest += uChannels;
+		++uWritten;
+
+		for( uSample = 1; uSample < uBlockSamples && uWritten < uDestSamples; ++uSample, ++uWritten ) {
+			for( uChannel = 0; uChannel < uChannels; ++uChannel ) {
+				u32 uCode = ( ( uSample - 1 ) * uChannels ) + uChannel;
+				s32 nNibble = ( pBlock[ uCode >> 1 ] >> ( ( uCode & 1 ) << 2 ) ) & 0x0F;
+				s32 nStep = _anImaStepTable[ anIndex[ uChannel ] ];
+				s32 nDiff = nStep >> 3;
+
+				if( nNibble & 4 ) nDiff += nStep;
+				if( nNibble & 2 ) nDiff += nStep >> 1;
+				if( nNibble & 1 ) nDiff += nStep >> 2;
+				if( nNibble & 8 ) nDiff = -nDiff;
+
+				anPredictor[ uChannel ] += nDiff;
+				FMATH_CLAMP( anPredictor[ uChannel ], -32768, 32767 );
+				anIndex[ uChannel ] += _anImaIndexTable[ nNibble ];
+				FMATH_CLAMP( anIndex[ uChannel ], 0, 88 );
+
+				pDest[ uChannel ] = (s16)anPredictor[ uChannel ];
+			}
+			pDest += uChannels;
+		}
+
+		pSource += uThisBlock;
+		uSourceBytes -= uThisBlock;
+	}
+
+	// Zero anything the source did not cover (sizes come from _DecodedByteCount, so this is only a guard).
+	if( uWritten < uDestSamples ) {
+		fang_MemZero( pDest, ( uDestSamples - uWritten ) * 2 * uChannels );
+	}
+}
 
 // Temp.
 static CFVec3A _oTempVec3A, _oTempVec3A_Velocity;
@@ -329,47 +444,13 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 	FASSERT_MSG( poInit->DX8ONLY_ohWnd,                                                                            "[ FAUDIO ] Error: Invalid DX8ONLY_ohWnd !!!" );
 	FASSERT_MSG( poInit->DX8ONLY_ohInstance,                                                                       "[ FAUDIO ] Error: Invalid DX8ONLY_ohInstance !!!" );
 
-	////
-	//
-	_ohCodecInstance = LoadLibraryA( "xbadpcm.acm" );
-	if( ! _ohCodecInstance )
-	{
-		DEVPRINTF( "[ FAUDIO ] Error %u: LoadLibrary() failed !!!\n", __LINE__ );
-		return FAUDIO_ERROR;
-	}
-
-	_oCodecDriverProc = (ACMDRIVERPROC)GetProcAddress( _ohCodecInstance, "DriverProc" );
-	if( ! _oCodecDriverProc )
-	{
-		DEVPRINTF( "[ FAUDIO ] Error %u: GetProcAddress() failed !!!\n", __LINE__ );
-		FreeLibrary( _ohCodecInstance );
-		return FAUDIO_ERROR;
-	}
-
-	if( 0 != acmDriverAdd( &_ohCodecDriverID, _ohCodecInstance, (LPARAM)_oCodecDriverProc, 0, ( ACM_DRIVERADDF_FUNCTION | ACM_DRIVERADDF_LOCAL ) ) )
-	{
-		DEVPRINTF( "[ FAUDIO ] Error %u: acmDriverAdd() failed !!!\n", __LINE__ );
-		FreeLibrary( _ohCodecInstance );
-		return FAUDIO_ERROR;
-	}
-
-	if( 0 != acmDriverOpen( &_ohCodecDriver, _ohCodecDriverID, 0 ) )
-	{
-		DEVPRINTF( "[ FAUDIO ] Error %u: acmDriverOpen() failed !!!\n", __LINE__ );
-		acmDriverRemove( _ohCodecDriverID, 0 );
-		FreeLibrary( _ohCodecInstance );
-		return FAUDIO_ERROR;
-	}
-	//
-	////
+	// PC port: Xbox ADPCM is decoded in-engine (see _DecodeWave), so no ACM codec is loaded.
 
 	////
 	//
 	if( FAILED( DirectSoundCreate8( NULL, &_poDS, NULL ) ) )
 	{
 		DEVPRINTF( "[ FAUDIO ] Error %u: DirectSoundCreate8() failed !!!\n", __LINE__ );
-		acmDriverRemove( _ohCodecDriverID, 0 );
-		FreeLibrary( _ohCodecInstance );
 		return FAUDIO_ERROR;
 	}
 
@@ -377,8 +458,6 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 	{
 		DEVPRINTF( "[ FAUDIO ] Error %u: SetCooperativeLevel() failed !!!\n", __LINE__ );
 		FDX8_SAFE_RELEASE( _poDS );
-		acmDriverRemove( _ohCodecDriverID, 0 );
-		FreeLibrary( _ohCodecInstance );
 		return FAUDIO_ERROR;
 	}
 
@@ -443,8 +522,6 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 			DEVPRINTF( "[ FAUDIO ] Error %u: fresload_RegisterHandler() failed !!!\n", __LINE__ );
 			FDX8_SAFE_RELEASE( _poDSRealListener );
 			FDX8_SAFE_RELEASE( _poDS );
-			acmDriverRemove( _ohCodecDriverID, 0 );
-			FreeLibrary( _ohCodecInstance );
 			return FAUDIO_ERROR;
 		}
 	}
@@ -541,8 +618,6 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 		DEVPRINTF( "[ FAUDIO ] Error %u: fres_AllocAndZero() failed !!!\n", __LINE__ );
 		FDX8_SAFE_RELEASE( _poDSRealListener );
 		FDX8_SAFE_RELEASE( _poDS );
-		acmDriverRemove( _ohCodecDriverID, 0 );
-		FreeLibrary( _ohCodecInstance );
 		fres_ReleaseFrame( oResFrame );
 		return FAUDIO_ERROR;
 	}
@@ -621,8 +696,6 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 
 		FDX8_SAFE_RELEASE( _poDSRealListener );
 		FDX8_SAFE_RELEASE( _poDS );
-		acmDriverRemove( _ohCodecDriverID, 0 );
-		FreeLibrary( _ohCodecInstance );
 		fres_ReleaseFrame( oResFrame );
 
 		return FAUDIO_ERROR;
@@ -848,8 +921,6 @@ void faudio_Uninstall( void )
 	//
 	////
 
-	acmDriverRemove( _ohCodecDriverID, 0 );
-	FreeLibrary( _ohCodecInstance );
 
 	FAudio_bModuleInstalled = FALSE;
 
@@ -912,9 +983,7 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 	//
 	FDataWvbFile_Bank_t *poBankDestination;
 	FDataWvbFile_Wave_t *poWaveSource, *poWaveDestination;
-	FDX8Data_WaveFormatEx_t oTempWaveformat, *poWaveformatSource, *poWaveformatDestination;
-	HACMSTREAM ohCodecStream;
-	ACMSTREAMHEADER oCodecStreamHeader;
+	FDX8Data_WaveFormatEx_t *poWaveformatSource, *poWaveformatDestination;
 	u32 uIndex, uSize, uTotalSize;
 
 	uTotalSize         = ( sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * ( sizeof( FDataWvbFile_Wave_t ) + sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
@@ -923,32 +992,14 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	for( uIndex = 0; uIndex < poBankSource->uWaves; ++uIndex, ++poWaveSource, ++poWaveformatSource )
 	{
-		oTempWaveformat                             = *poWaveformatSource;
-		oTempWaveformat.WaveFormatEx.wFormatTag     = FDX8DATA_WAVEFORMATEX_ID_PCM;
-		oTempWaveformat.WaveFormatEx.wBitsPerSample = 16;
-
-		if( 0 != acmFormatSuggest( _ohCodecDriver, (WAVEFORMATEX *)poWaveformatSource, (WAVEFORMATEX *)&oTempWaveformat, sizeof( oTempWaveformat ), ( ACM_FORMATSUGGESTF_NCHANNELS | ACM_FORMATSUGGESTF_NSAMPLESPERSEC | ACM_FORMATSUGGESTF_WBITSPERSAMPLE | ACM_FORMATSUGGESTF_WFORMATTAG ) ) )
+		if( ! _IsDecodableFormat( poWaveformatSource ) )
 		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmFormatSuggest() !!!\n", __LINE__ );
+			DEVPRINTF( "[ FAUDIO ] Error %u: Bank '%s' wave %u has unsupported format 0x%04x (%u ch, %u bits) !!!\n", __LINE__, pszResName, uIndex,
+					   poWaveformatSource->WaveFormatEx.wFormatTag, poWaveformatSource->WaveFormatEx.nChannels, poWaveformatSource->WaveFormatEx.wBitsPerSample );
 			return FALSE;
 		}
 
-		if( 0 != acmStreamOpen( &ohCodecStream, _ohCodecDriver, (WAVEFORMATEX *)poWaveformatSource, (WAVEFORMATEX *)&oTempWaveformat, NULL, NULL, NULL, ACM_STREAMOPENF_NONREALTIME ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamOpen() !!!\n", __LINE__ );
-			return FALSE;
-		}
-
-		uSize = 0;
-		if( 0 != acmStreamSize( ohCodecStream, poWaveSource->uLength, (unsigned long *)&uSize, ACM_STREAMSIZEF_SOURCE ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamSize() !!!\n", __LINE__ );
-			acmDriverClose( _ohCodecDriver, 0 );
-			return FALSE;
-		}
-
-		uTotalSize += uSize;
-		acmDriverClose( _ohCodecDriver, 0 );
+		uTotalSize += _DecodedByteCount( poWaveformatSource, poWaveSource->uLength );
 	}
 	//
 	////
@@ -980,29 +1031,16 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	for( uIndex = 0; uIndex < poBankSource->uWaves; ++uIndex, ++poWaveSource, ++poWaveDestination, ++poWaveformatSource, ++poWaveformatDestination )
 	{
-		*poWaveformatDestination                             = *poWaveformatSource;
-		poWaveformatDestination->WaveFormatEx.wFormatTag     = FDX8DATA_WAVEFORMATEX_ID_PCM;
-		poWaveformatDestination->WaveFormatEx.wBitsPerSample = 16;
+		// Destination format: plain 16-bit PCM, same channels and rate.
+		*poWaveformatDestination                              = *poWaveformatSource;
+		poWaveformatDestination->WaveFormatEx.wFormatTag      = FDX8DATA_WAVEFORMATEX_ID_PCM;
+		poWaveformatDestination->WaveFormatEx.wBitsPerSample  = 16;
+		poWaveformatDestination->WaveFormatEx.nBlockAlign     = (u16)( 2 * poWaveformatSource->WaveFormatEx.nChannels );
+		poWaveformatDestination->WaveFormatEx.nAvgBytesPerSec = poWaveformatSource->WaveFormatEx.nSamplesPerSec * poWaveformatDestination->WaveFormatEx.nBlockAlign;
+		poWaveformatDestination->WaveFormatEx.cbSize          = 0;
+		poWaveformatDestination->nSamplesPerBlock             = 0;
 
-		if( 0 != acmFormatSuggest( _ohCodecDriver, (WAVEFORMATEX *)poWaveformatSource, (WAVEFORMATEX *)poWaveformatDestination, sizeof( FDX8Data_WaveFormatEx_t ), ( ACM_FORMATSUGGESTF_NCHANNELS | ACM_FORMATSUGGESTF_NSAMPLESPERSEC | ACM_FORMATSUGGESTF_WBITSPERSAMPLE | ACM_FORMATSUGGESTF_WFORMATTAG ) ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmFormatSuggest() !!!\n", __LINE__ );
-			return FALSE;
-		}
-
-		if( 0 != acmStreamOpen( &ohCodecStream, _ohCodecDriver, (WAVEFORMATEX *)poWaveformatSource, (WAVEFORMATEX *)poWaveformatDestination, NULL, NULL, NULL, ACM_STREAMOPENF_NONREALTIME ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamOpen() !!!\n", __LINE__ );
-			return FALSE;
-		}
-
-		uSize = 0;
-		if( 0 != acmStreamSize( ohCodecStream, poWaveSource->uLength, (unsigned long *)&uSize, ACM_STREAMSIZEF_SOURCE ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamSize() !!!\n", __LINE__ );
-			acmDriverClose( _ohCodecDriver, 0 );
-			return FALSE;
-		}
+		uSize = _DecodedByteCount( poWaveformatSource, poWaveSource->uLength );
 
 		poWaveDestination->oBankHandle = (FAudio_BankHandle_t)poBankDestination;
 		poWaveDestination->uLength = uSize;
@@ -1015,36 +1053,9 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 			poWaveDestination->uOffset = 0;
 		}
 
-		fang_MemZero( &oCodecStreamHeader, sizeof( oCodecStreamHeader ) );
-		oCodecStreamHeader.cbStruct    = sizeof( oCodecStreamHeader );
-		oCodecStreamHeader.pbSrc       = (unsigned char *)( (u32)poBankSource->pData + uFormatDataSize + poWaveSource->uOffset );
-		oCodecStreamHeader.cbSrcLength = poWaveSource->uLength;
-		oCodecStreamHeader.pbDst       = (unsigned char *)( (u32)poBankDestination->pData + uFormatDataSize + poWaveDestination->uOffset );
-		oCodecStreamHeader.cbDstLength = uSize;
-
-		if( 0 != acmStreamPrepareHeader( ohCodecStream, &oCodecStreamHeader, 0 ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamPrepareHeader() !!!\n", __LINE__ );
-			acmDriverClose( _ohCodecDriver, 0 );
-			return FALSE;
-		}
-
-		if( 0 != acmStreamConvert( ohCodecStream, &oCodecStreamHeader, ACM_STREAMCONVERTF_START ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamConvert() !!!\n", __LINE__ );
-			acmStreamUnprepareHeader( ohCodecStream, &oCodecStreamHeader, 0 );
-			acmDriverClose( _ohCodecDriver, 0 );
-			return FALSE;
-		}
-
-		if( 0 != acmStreamUnprepareHeader( ohCodecStream, &oCodecStreamHeader, 0 ) )
-		{
-			DEVPRINTF( "[ FAUDIO ] Error %u: acmStreamUnprepareHeader() !!!\n", __LINE__ );
-			acmDriverClose( _ohCodecDriver, 0 );
-			return FALSE;
-		}
-
-		acmDriverClose( _ohCodecDriver, 0 );
+		_DecodeWave( poWaveformatSource,
+					 (const u8 *)( (u32)poBankSource->pData + uFormatDataSize + poWaveSource->uOffset ), poWaveSource->uLength,
+					 (s16 *)( (u32)poBankDestination->pData + uFormatDataSize + poWaveDestination->uOffset ), uSize );
 	}
 	//
 	////
