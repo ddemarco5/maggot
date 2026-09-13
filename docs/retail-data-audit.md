@@ -45,12 +45,21 @@ groups, debris mesh sets (all fixed/matching).
 - AA gun mortar fire rate min 0.001 (source min 1 raised 0.67/s to 1/s)
 - debris priority 0..4, debris mesh `m_bFlatObject` 0..2
 
+**Retail data quirks (not port bugs):** `decals.csv` defines `laserl3` twice;
+an explosion definition references damage profile `SentinelCannon` and the
+executable asks for `Debris`, neither of which is in retail `damage.csv`.
+
 **Removed in retail:** debris group `bRandomOrientation` (deb_group.csv has 24
 fields; all 104 groups failed to load, so no debris spawned).
 
 **Trailing additions** (parsed, not yet used): bot `Gen` death sound group,
 Grunt shield armor + two floats, AA gun particles + gunner armor, Elite Guard
-staff beam-impact sound, vehicle extra damage profiles, Rat armor profiles.
+staff beam-impact sound, Rat armor profiles.
+
+**Semantic split:** vehicle weapons have player and NPC damage profiles in retail
+(`[22]` primary PC, `[23]` primary NPC, `[24]` secondary PC, `[25]` secondary NPC).
+The source read `[23]` as the secondary weapon, so the Sentinel machine gun used
+the NPC cannon profile. Now selected by the damager's player index.
 
 ## Binary formats
 

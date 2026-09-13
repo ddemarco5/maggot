@@ -266,10 +266,15 @@ public:
 		CArmorProfile *pOccupantRacingArmorProfile;		// Armor profile assigned to vehicle occupants when racing
 		cchar *pszDamageProfile;						// name of Damage profile used when vehicle hits with non bumpers
 		CDamageProfile *pRammingDamageProfile;			// Damage profile used when vehicle rams with bumpers
-		CDamageProfile *pPrimaryWeaponDamageProfile;	// Damage profile for vehicle's primary weapon
-		CDamageProfile *pSecondaryWeaponDamageProfile;	// Damage profile for vehicle's secondary weapon
-		CDamageProfile *pRetailDamageProfile1;			// PC port: retail addition (unused)
-		CDamageProfile *pRetailDamageProfile2;			// PC port: retail addition (unused)
+		// PC port: retail data gives each weapon a player and an NPC profile
+		// (e.g. SentinelCannonPC, SentinelCannonNPC, SentinelMGunPC,
+		// SentinelMGunNPC). This source had one per weapon, so the secondary
+		// weapon was reading the primary weapon's NPC profile. Use
+		// GetPrimaryWeaponDamageProfile() / GetSecondaryWeaponDamageProfile().
+		CDamageProfile *pPrimaryWeaponDamageProfile;		// Primary weapon, player-driven
+		CDamageProfile *pPrimaryWeaponDamageProfileNPC;		// Primary weapon, NPC-driven
+		CDamageProfile *pSecondaryWeaponDamageProfile;		// Secondary weapon, player-driven
+		CDamageProfile *pSecondaryWeaponDamageProfileNPC;	// Secondary weapon, NPC-driven
 	} BotInfo_Vehicle_t;
 
 	typedef struct
@@ -330,6 +335,14 @@ public:
 	BotInfo_VehiclePhysics_t *m_pBotInfo_VehiclePhysics;		// pointer to vehicle's leaf class collision botinfo
 	BotInfo_Engine_t *m_pBotInfo_Engine;						// pointer to vehicle's leaf class engine botinfo
 	CVehicleCamera::BotInfo_VehicleCamera_t *m_pBotInfo_DriverCamera;	// pointer to vehicle's leaf class driver camera info
+
+	// PC port: pick the player or NPC profile by the damager's player index (-1 = NPC).
+	FINLINE CDamageProfile *GetPrimaryWeaponDamageProfile( s32 nDamagerPlayerIndex ) const {
+		return ( nDamagerPlayerIndex >= 0 ) ? m_pBotInfo_Vehicle->pPrimaryWeaponDamageProfile : m_pBotInfo_Vehicle->pPrimaryWeaponDamageProfileNPC;
+	}
+	FINLINE CDamageProfile *GetSecondaryWeaponDamageProfile( s32 nDamagerPlayerIndex ) const {
+		return ( nDamagerPlayerIndex >= 0 ) ? m_pBotInfo_Vehicle->pSecondaryWeaponDamageProfile : m_pBotInfo_Vehicle->pSecondaryWeaponDamageProfileNPC;
+	}
 
 	//----------------------------------------------------------------------------------------------------------------------------------
 	// Protected Data:

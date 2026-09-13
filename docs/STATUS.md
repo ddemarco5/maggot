@@ -61,8 +61,7 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 ## Known remaining issues
 
 - `CDamage::FindDamageProfile` misses: `''` x5, `Debris`, `SentinelCannon`.
-- `CFDecal` duplicate `laserl1` definition; `CDifficulty` expects a different
-  level count in the retail CSV; one pixel shader (table entry 63) fails.
+- One pixel shader (table entry 63) fails to create.
 - `CBotMiner`/`CBotSlosh`/`CBotGlitch`/`CFlamer`/`CEBotFire` report missing
   particle definitions by name - re-check now that .fpr files load.
 - `miner.sfb`/`miner.wvb` are absent from retail data.

@@ -1039,7 +1039,7 @@ void CVehicleSentinel::_TracerKilledCallback( TracerDef_t *pTracerDef, TracerKil
 		{
 			pDamageForm->m_nDamageLocale = CDamageForm::DAMAGE_LOCALE_BLAST;
 			pDamageForm->m_nDamageDelivery = CDamageForm::DAMAGE_DELIVERY_ALL_ENTITIES_WITHIN_PROFILE_RADIUS;
-			pDamageForm->m_pDamageProfile = m_pBotInfo_Vehicle->pPrimaryWeaponDamageProfile;
+			pDamageForm->m_pDamageProfile = pSentinel->GetPrimaryWeaponDamageProfile( pTracerDef->nOwnerPlayerIndex );
 			pDamageForm->m_Epicenter_WS = pImpact->ImpactPoint;
 			pDamageForm->m_Damager.nDamagerPlayerIndex = pTracerDef->nOwnerPlayerIndex;
 			pDamageForm->m_Damager.pEntity = pSentinel;
@@ -1221,7 +1221,7 @@ void CVehicleSentinel::_UpdateMachineGun( void )
 					{
 						pDamageForm->m_nDamageLocale = CDamageForm::DAMAGE_LOCALE_IMPACT;
 						pDamageForm->m_nDamageDelivery = CDamageForm::DAMAGE_DELIVERY_ONE_SPECIFIC_ENTITY;
-						pDamageForm->m_pDamageProfile = m_pBotInfo_Vehicle->pSecondaryWeaponDamageProfile;
+						pDamageForm->m_pDamageProfile = GetSecondaryWeaponDamageProfile( m_nPossessionPlayerIndex );
 						pDamageForm->m_Damager.pWeapon = NULL;
 						pDamageForm->m_Damager.pBot = this;
 						pDamageForm->m_Damager.nDamagerPlayerIndex = m_nPossessionPlayerIndex;
