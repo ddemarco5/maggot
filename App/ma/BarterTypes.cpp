@@ -17,6 +17,7 @@
 // 09/03/02 Link        Created.
 //////////////////////////////////////////////////////////////////////////////////////
 #include "fang.h"
+#include <math.h>
 #include "BarterTypes.h"
 
 #include "botglitch.h"
@@ -861,7 +862,8 @@ void CBarterItemInst::Work()
 		m_fTimer += FLoop_fPreviousLoopSecs;
 		
 		f32 fAngle = fmath_Sin( m_fTimer * SELECTED_ITEM_YAW_FREQ );
-		m_fAngle = FMATH_FPOT( 0.35f, m_fAngle, fAngle );
+		// PC port: was a fixed 0.35 per frame; same response per 1/60 s at any framerate.
+		m_fAngle = FMATH_FPOT( 1.0f - (f32)pow( 0.65, (f64)FLoop_fPreviousLoopSecs * 60.0 ), m_fAngle, fAngle );
 
 		CFMtx43A mtxRotate = CFMtx43A::m_IdentityMtx;
 		vNegativeScaledBoundSpherePos.Mul(m_pWorldMesh->m_BoundSphere_MS.m_Pos,-fScale);
@@ -939,7 +941,7 @@ void CBarterItemInst::Work()
 	else if( m_fTimer > 0.0f ) 
 	{
 		// quickly animate to zero rot
-		m_fAngle *= 0.85f;
+		m_fAngle *= (f32)pow( 0.85, (f64)FLoop_fPreviousLoopSecs * 60.0 );	// PC port: was 0.85 per frame
 		if( m_fAngle >= -0.01f && m_fAngle <= 0.01f ) 
 		{
 			m_fAngle = 0.0f;
