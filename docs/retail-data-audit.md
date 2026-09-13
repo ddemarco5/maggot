@@ -9,6 +9,7 @@ and what changed.
 
 | tool | what it does |
 |---|---|
+| `vocabcmp.pl <xbe> <src-root> --unmapped` | Same comparison for vocab tables no map references, located by searching the XBE for their leading flag/size bytes. |
 | `vocabcmp.pl <xbe> <src-root> --all` (or table names) | Expands the real vocab macros and enums from the headers and compares every `FGameDataMap_t` table entry by entry (flags, size, min/max) against the retail XBE. `STRUCT` = the loader writes something else; `range` = clamp index differs. **Use this, not hand counts.** |
 | `xbevocab.pl <xbe> <Table> [--cpp]` | Dumps one retail vocab table (optionally as C++). |
 | `xbescan.pl <xbe> <SIG>` | Finds vocab tables by type signature (`S`/`F`), for tables not reached through a named map (collectables, debris groups). |
@@ -21,8 +22,13 @@ and what changed.
 range differences.** Not located in the XBE (likely cut or renamed in retail):
 `Electronics` (a footstep-sound table in bot.cpp), `StaffL1`, `ImpactL1`.
 
-Tables outside the map system, checked by signature scan: collectables, debris
-groups, debris mesh sets (all fixed/matching).
+`vocabcmp.pl --unmapped`: the **23 vocab tables not reached through a map**
+(read with `fgamedata_GetTableData*`: debris, decals, explosions, damage and
+armor profiles, bot parts, collectables, materials, difficulty, fog, message
+boxes, sound groups...) all match retail. These were invisible to the map
+audit and hid two bugs: debris groups (all failed to load) and difficulty
+(retail has 5 fields per level; the file was rejected, so all difficulties
+played the same). Materials' `bLooseDust` clamp is 0..4 in retail (a dust kind).
 
 ## What was wrong, by kind
 

@@ -60,7 +60,8 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
 ## Known remaining issues
 
-- `CDamage::FindDamageProfile` misses: `''` x5, `Debris`, `SentinelCannon`.
+- `CDamage::FindDamageProfile` misses `Debris` and `SentinelCannon`: retail
+  data quirks, not port bugs (see retail-data-audit.md).
 - One pixel shader (table entry 63) fails to create.
 - `CBotMiner`/`CBotSlosh`/`CBotGlitch`/`CFlamer`/`CEBotFire` report missing
   particle definitions by name - re-check now that .fpr files load.
