@@ -250,7 +250,13 @@ BOOL CWeaponLaser::InitSystem( void ) {
 		// it to a CDamageProfile* - it is not a name to look up later.
 		m_apDamageProfile[i]               = (CDamageProfile *)pSlot[60];	// entry 59
 		pProps->pszDamageProfile           = NULL;
-		pProps->hFiringSound               = (FSndFx_FxHandle_t)pSlot[66];	// entry 65
+		// entries 65-70 are STRING_TO_SOUND_GROUP: already CFSoundGroup pointers
+		pProps->pSoundGroupFire            = (CFSoundGroup *)pSlot[66];	// entry 65
+		pProps->pSoundGroupCharge          = (CFSoundGroup *)pSlot[67];	// entry 66
+		pProps->pSoundGroupBurst1          = (CFSoundGroup *)pSlot[68];	// entry 67
+		pProps->pSoundGroupBurst2          = (CFSoundGroup *)pSlot[69];	// entry 68
+		pProps->pSoundGroupRicochet        = (CFSoundGroup *)pSlot[70];	// entry 69
+		pProps->pSoundGroupBurstBeep       = (CFSoundGroup *)pSlot[71];	// entry 70
 		pProps->hDecalDef                  = (FDecalDefHandle_t)pSlot[72];	// entry 71
 
 		// --- port defaults: retail carries no equivalent in a known slot ---
@@ -929,19 +935,9 @@ void CWeaponLaser::ClassHierarchyWork( void ) {
 						}
 					}
 
-					if ( IsOwnedByPlayer() )
+					if ( !m_pSoundEmitter )
 					{
-						if ( !m_pSoundEmitter )
-						{
-							m_pSoundEmitter = FSNDFX_ALLOCNPLAY2D( m_aUserProps[m_nUpgradeLevel].hFiringSound, 1.0f, 1.0f, FAudio_EmitterDefaultPriorityLevel, 0.f, TRUE );
-						}
-					}
-					else
-					{
-						if ( !m_pSoundEmitter )
-						{
-							m_pSoundEmitter = FSNDFX_ALLOCNPLAY3D( m_aUserProps[m_nUpgradeLevel].hFiringSound, &vecMuzzlePoint, m_aUserProps[m_nUpgradeLevel].fMaxLiveRange, 1.0f, 1.0f, FAudio_EmitterDefaultPriorityLevel, TRUE );
-						}
+						m_pSoundEmitter = AllocAndPlaySound( m_aUserProps[m_nUpgradeLevel].pSoundGroupFire, 1.0f, 1.0f, m_aUserProps[m_nUpgradeLevel].fMaxLiveRange, &vecMuzzlePoint );
 					}
 
 					if (GetOwner() && GetOwner()->m_nPossessionPlayerIndex > -1)
@@ -1001,18 +997,15 @@ void CWeaponLaser::ClassHierarchyWork( void ) {
 					tracer_NewTracer(m_hTracerGroup, &m_aoTracerDef[m_nUpgradeLevel], 0.2f, FALSE, FALSE, &CDamageForm::m_TempDamager);
 				}
 
+				// Sound group volume/radius come from the group definition; the
+				// original per-owner multipliers (0.75 2D, 0.6 @ 450 3D) are kept.
 				if ( IsOwnedByPlayer() )
 				{
-					fsndfx_Play2D( m_aUserProps[m_nUpgradeLevel].hFiringSound,
-									0.75f);	//fVolumeMultiplier  =
+					PlaySound( m_aUserProps[m_nUpgradeLevel].pSoundGroupFire, 0.75f, 1.0f, -1.0f, &vecMuzzlePoint );
 				}
 				else
 				{
-					fsndfx_Play3D( m_aUserProps[m_nUpgradeLevel].hFiringSound,
-									&vecMuzzlePoint,
-									450.0f,
-									-1.f,
-									0.6f);//fVolumeMultiplier);
+					PlaySound( m_aUserProps[m_nUpgradeLevel].pSoundGroupFire, 0.6f, 1.0f, 450.0f, &vecMuzzlePoint );
 				}
 
 				if (GetOwner() && GetOwner()->m_nPossessionPlayerIndex > -1)

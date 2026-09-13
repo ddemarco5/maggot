@@ -217,54 +217,13 @@ const FGameData_TableEntry_t CWeaponFlamer::m_aUserPropVocab[] = {
 	// pszRetailUnused3 - retail declares this a particle, not a plain string
 	FGAMEDATA_VOCAB_PARTICLE,
 
-	// hFiringSound (TstFire):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hFadeOutSound (TstTail):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hBurnSound (TstBurn, retail-added):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hEmptyClickSound (TstMT):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hEjectSound (TstEject):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hAttachClipSound (TstClip):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
-
-	// hSlapInSound (TstSlap):
-	FGAMEDATA_VAR_TYPE_STRING|
-	FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE,
-	sizeof( u32 ),
-	F32_DATATABLE_0,
-	F32_DATATABLE_0,
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupFire (TstFire)
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupFadeOut (TstTail)
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupBurn (TstBurn, retail-added)
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupEmpty (TstMT)
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupEjectClip (TstEject)
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupAttachClip (TstClip)
+	FGAMEDATA_VOCAB_SOUND_GROUP,	// pSoundGroupSlapInClip (TstSlap)
 
 	// End of table:
 	FGAMEDATA_VAR_TYPE_COUNT| 0, 0, F32_DATATABLE_0, F32_DATATABLE_0
@@ -501,7 +460,7 @@ BOOL CWeaponFlamer::ClassHierarchyBuild( void ) {
 		goto _ExitWithError;
 	}
 
-	if( !m_pFlamer->Create( this, m_apDamageProfileHit[0], m_apDamageProfileBurn[0], CFlamer::FLAMER_DEFAULT_STREAM_NODE_COUNT, m_aUserProps[0].hFiringSound, m_aUserProps[0].hFadeOutSound ) ) {
+	if( !m_pFlamer->Create( this, m_apDamageProfileHit[0], m_apDamageProfileBurn[0], CFlamer::FLAMER_DEFAULT_STREAM_NODE_COUNT, m_aUserProps[0].pSoundGroupFire, m_aUserProps[0].pSoundGroupFadeOut ) ) {
 		DEVPRINTF( "CWeaponFlamer::Create(): Could not create m_pFlamer.\n" );
 		goto _ExitWithError;
 	}
@@ -794,11 +753,7 @@ u32 CWeaponFlamer::TriggerWork( f32 fUnitTriggerVal1, f32 fUnitTriggerVal2, cons
 			if( !(m_nWeaponFlags & WEAPONFLAG_MADE_EMPTY_CLICK_SOUND) ) {
 				FMATH_SETBITMASK( m_nWeaponFlags, WEAPONFLAG_MADE_EMPTY_CLICK_SOUND );
 
-				if( IsOwnedByPlayer() ) {
-					fsndfx_Play2D( m_pUserProps->hEmptyClickSound );
-				} else {
-					fsndfx_Play3D( m_pUserProps->hEmptyClickSound, &m_MtxToWorld.m_vPos, m_pUserProps->fSoundRadius );
-				}
+				PlaySound( m_pUserProps->pSoundGroupEmpty );
 			}
 		}
 
@@ -890,11 +845,7 @@ void CWeaponFlamer::Clip_AttachToWeapon( void ) {
 	if( IsInWorld() ) {
 		_AddClipToWorld();
 
-		if( IsOwnedByPlayer() ) {
-			fsndfx_Play2D( m_pUserProps->hAttachClipSound );
-		} else {
-			fsndfx_Play3D( m_pUserProps->hAttachClipSound, &m_MtxToWorld.m_vPos, m_pUserProps->fSoundRadius );
-		}
+		PlaySound( m_pUserProps->pSoundGroupAttachClip );
 	}
 
 	FMATH_SETBITMASK( m_nWeaponFlags, WEAPONFLAG_CLIP_INSTALLED );
@@ -915,22 +866,14 @@ void CWeaponFlamer::Clip_Eject( void ) {
 
 	_RemoveClipFromWorld();
 
-	if( IsOwnedByPlayer() ) {
-		fsndfx_Play2D( m_pUserProps->hEjectSound );
-	} else {
-		fsndfx_Play3D( m_pUserProps->hEjectSound, &m_MtxToWorld.m_vPos, m_pUserProps->fSoundRadius );
-	}
+	PlaySound( m_pUserProps->pSoundGroupEjectClip );
 
 	EjectClip( &m_pClipMeshEntity->MtxToWorld()->m_vPos, m_pUserProps->pMeshEjectClip,m_pClipMeshEntity->ScaleToWorld() );
 }
 
 
 void CWeaponFlamer::Clip_SlapIn( void ) {
-	if( IsOwnedByPlayer() ) {
-		fsndfx_Play2D( m_pUserProps->hSlapInSound );
-	} else {
-		fsndfx_Play3D( m_pUserProps->hSlapInSound, &m_MtxToWorld.m_vPos, m_pUserProps->fSoundRadius );
-	}
+	PlaySound( m_pUserProps->pSoundGroupSlapInClip );
 }
 
 

@@ -123,8 +123,14 @@ private:
 
 		cchar *pszDamageProfile;			// Damage profile string (references a damage profile in damage.csv)
 
-		// Sound Effects
-		FSndFx_FxHandle_t hFiringSound;		// The sound made when firing
+		// Sound Effects - retail stores these as sound groups (flags 0x81000 =
+		// STRING_TO_SOUND_GROUP|NONE_TO_NULL), not fsndfx handles:
+		CFSoundGroup *pSoundGroupFire;		// 'LaserFire'
+		CFSoundGroup *pSoundGroupCharge;	// 'LaserCharge' (retail charge mechanic; unused)
+		CFSoundGroup *pSoundGroupBurst1;	// 'LaserBurst1' (unused)
+		CFSoundGroup *pSoundGroupBurst2;	// 'LaserBurst2' (unused)
+		CFSoundGroup *pSoundGroupRicochet;	// 'LaserRic' (unused)
+		CFSoundGroup *pSoundGroupBurstBeep;	// 'LaserBrstBeep' (unused)
 
 		FDecalDefHandle_t hDecalDef;		// decal def
 	} _UserProps_t;

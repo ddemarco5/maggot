@@ -219,7 +219,7 @@ CFlamer::~CFlamer() {
 }
 
 
-BOOL CFlamer::Create( CWeapon *pOwnerWeapon, const CDamageProfile *pDamageProfileHit, const CDamageProfile *pDamageProfileBurn, u32 nStreamNodeCount, FSndFx_FxHandle_t hSoundFire, FSndFx_FxHandle_t hSoundOff ) {
+BOOL CFlamer::Create( CWeapon *pOwnerWeapon, const CDamageProfile *pDamageProfileHit, const CDamageProfile *pDamageProfileBurn, u32 nStreamNodeCount, CFSoundGroup *pSoundGroupFire, CFSoundGroup *pSoundGroupOff ) {
 	FASSERT( m_bSystemInitialized );
 	FASSERT( !IsCreated() );
 
@@ -266,8 +266,8 @@ BOOL CFlamer::Create( CWeapon *pOwnerWeapon, const CDamageProfile *pDamageProfil
 
 	m_nActivePartCount = 0;
 
-	m_hSoundFire = hSoundFire;
-	m_hSoundOff = hSoundOff;
+	m_pSoundGroupFire = pSoundGroupFire;
+	m_pSoundGroupOff = pSoundGroupOff;
 
 	return TRUE;
 
@@ -307,8 +307,8 @@ void CFlamer::_ClearDataMembers( void ) {
 	m_fSecsUntilNextSmokeSpawn = 0.0f;
 	m_fSecsUntilNextNodeSpawn = 0.0f;
 	m_pPSGroup = NULL;
-	m_hSoundFire = NULL;
-	m_hSoundOff = NULL;
+	m_pSoundGroupFire = NULL;
+	m_pSoundGroupOff = NULL;
 	m_pSoundFireEmitter = NULL;
 
 	m_fSecsUntilNextBurner = 0.0f;
@@ -670,11 +670,7 @@ BOOL CFlamer::TriggerWork( f32 fTriggerValue, const CFVec3A *pUnitEmitterDir_WS,
 				m_pSoundFireEmitter = NULL;
 			}
 
-			if( m_pOwnerWeapon->IsOwnedByPlayer() ) {
-				fsndfx_Play2D( m_hSoundOff, 1.0f, _SOUND_FREQ_MULTIPLIER );
-			} else {
-				fsndfx_Play3D( m_hSoundOff, &m_pOwnerWeapon->MtxToWorld()->m_vPos, 100.0f, 1.0f, _SOUND_FREQ_MULTIPLIER );
-			}
+			m_pOwnerWeapon->PlaySound( m_pSoundGroupOff, 1.0f, _SOUND_FREQ_MULTIPLIER );
 		}
 
 		return FALSE;
@@ -720,11 +716,7 @@ BOOL CFlamer::TriggerWork( f32 fTriggerValue, const CFVec3A *pUnitEmitterDir_WS,
 	m_nEmitterNodeIndex = m_nNextAvailNodeIndex;
 	_CreateNewNode( pUnitEmitterDir_WS, pEmitterPos_WS, pUserVel_WS, TRUE, TRUE );
 
-	if( m_pOwnerWeapon->IsOwnedByPlayer() ) {
-		m_pSoundFireEmitter = FSNDFX_ALLOCNPLAY2D( m_hSoundFire, 1.0f, _SOUND_FREQ_MULTIPLIER, FAudio_EmitterDefaultPriorityLevel, 0.f, TRUE );
-	} else {
-		m_pSoundFireEmitter = FSNDFX_ALLOCNPLAY3D( m_hSoundFire, &m_pOwnerWeapon->MtxToWorld()->m_vPos, 100.0f, 1.0f, _SOUND_FREQ_MULTIPLIER, FAudio_EmitterDefaultPriorityLevel, TRUE );
-	}
+	m_pSoundFireEmitter = m_pOwnerWeapon->AllocAndPlaySound( m_pSoundGroupFire, 1.0f, _SOUND_FREQ_MULTIPLIER );
 
 	return TRUE;
 }

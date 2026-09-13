@@ -111,14 +111,16 @@ private:
 		FParticle_DefHandle_t hRetailParticle2;			// 'None' in retail data
 		FParticle_DefHandle_t hRetailParticle3;			// 'None' in retail data
 
-		// Sound Effects (retail order: TstFire/TstTail/TstBurn/TstMT/TstEject/TstClip/TstSlap)
-		FSndFx_FxHandle_t hFiringSound;		// The looping sound made when firing
-		FSndFx_FxHandle_t hFadeOutSound;	// The sound made when done firing
-		FSndFx_FxHandle_t hBurnSound;		// Retail-added burn loop
-		FSndFx_FxHandle_t hEmptyClickSound;	// The sound made when the trigger is pulled while there is no ammo
-		FSndFx_FxHandle_t hEjectSound;		// The sound made when the clip is ejected
-		FSndFx_FxHandle_t hAttachClipSound;	// The sound made when the clip is attached
-		FSndFx_FxHandle_t hSlapInSound;		// The sound made when the clip is slapped in
+		// Sound groups (retail order: TstFire/TstTail/TstBurn/TstMT/TstEject/TstClip/TstSlap).
+		// Retail flags are 0x81000 = STRING_TO_SOUND_GROUP|NONE_TO_NULL; this source
+		// drop used fsndfx handles, which never resolve against the retail names.
+		CFSoundGroup *pSoundGroupFire;		// The looping sound made when firing
+		CFSoundGroup *pSoundGroupFadeOut;	// The sound made when done firing
+		CFSoundGroup *pSoundGroupBurn;		// Retail-added burn loop (unused)
+		CFSoundGroup *pSoundGroupEmpty;		// The sound made when the trigger is pulled while there is no ammo
+		CFSoundGroup *pSoundGroupEjectClip;	// The sound made when the clip is ejected
+		CFSoundGroup *pSoundGroupAttachClip;// The sound made when the clip is attached
+		CFSoundGroup *pSoundGroupSlapInClip;// The sound made when the clip is slapped in
 
 		// No longer present in retail CSV; defaulted in InitSystem():
 		f32 fSoundRadius;					// Distance sound from this weapon travels
