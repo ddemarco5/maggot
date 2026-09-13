@@ -444,14 +444,26 @@ void fshadow_ShadowCallback(void *pUserData)
 void fshadow_CreateShadowBuffers()
 {
 	int i, n=0;
+
+	// PC port: the Xbox used 256x256 maps for its three high-priority shadows (the
+	// NUM_512 group) and 128x128 for the rest. Fang_ConfigDefs.nShadow_ResolutionScale
+	// (ma_win.ini [VIDEO] SHADOW RESOLUTION SCALE) multiplies both by 1, 2 or 4.
+	u32 nScale = Fang_ConfigDefs.nShadow_ResolutionScale;
+	if( nScale != 2 && nScale != 4 ) {
+		nScale = 1;
+	}
+	u32 nLargeSize = 256 * nScale;
+	u32 nSmallSize = 128 * nScale;
 	char szName[16];
 	FTexData_t *pTexDef;
 
-	ftex_CreateSharedDepthBuffer(16, 256, 256);
+	DEVPRINTF( "fshadow_CreateShadowBuffers(): shadow maps %ux%u and %ux%u (scale %u).\n", nLargeSize, nLargeSize, nSmallSize, nSmallSize, nScale );
+
+	ftex_CreateSharedDepthBuffer(16, nLargeSize, nLargeSize);
 	for (i=0; i<NUM_512; i++, n++)
 	{
 		sprintf(szName, "SBuf_%d", n);
-		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, 256, 256, FTEX_2D, FALSE);
+		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, nLargeSize, nLargeSize, FTEX_2D, FALSE);
          
 		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
 
@@ -467,11 +479,11 @@ void fshadow_CreateShadowBuffers()
 		}
 	}
 
-	ftex_CreateSharedDepthBuffer(16, 256, 256);
+	ftex_CreateSharedDepthBuffer(16, nLargeSize, nLargeSize);
 	for (i=0; i<NUM_256; i++, n++)
 	{
 		sprintf(szName, "SBuf_%d", n);
-		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, 256, 256, FTEX_2D, FALSE);
+		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, nLargeSize, nLargeSize, FTEX_2D, FALSE);
 
 		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
 
@@ -485,11 +497,11 @@ void fshadow_CreateShadowBuffers()
 		}
 	}
 	
-	ftex_CreateSharedDepthBuffer(16, 128, 128);
+	ftex_CreateSharedDepthBuffer(16, nSmallSize, nSmallSize);
 	for (i=0; i<NUM_128; i++, n++)
 	{
 		sprintf(szName, "SBuf_%d", n);
-		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, 128, 128, FTEX_2D, FALSE);
+		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, nSmallSize, nSmallSize, FTEX_2D, FALSE);
 
 		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
 

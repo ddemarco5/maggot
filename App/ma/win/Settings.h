@@ -65,6 +65,7 @@ public:
 	u32 GetModePixelsDown()		{ return m_nModePixelsDown; }
 	u32 GetSwapInterval()		{ return m_nSwapInterval; }
 	f32 GetUnitFSAA()			{ return m_fUnitFSAA; }
+	u32 GetShadowResolutionScale()	{ return m_nShadowResolutionScale; }	// PC port
 
 	// INPUT EMULATION
 	cchar *GetInputEmulationDevName()	{ return (cchar *)m_sInputEmulationDevName; }
@@ -120,6 +121,7 @@ private:
 	u32 m_nModePixelsDown;
 	u32 m_nSwapInterval;
 	f32 m_fUnitFSAA;
+	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4 times the Xbox shadow map sizes
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

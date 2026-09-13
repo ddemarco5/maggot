@@ -508,6 +508,8 @@ typedef struct {
 
 	u32 nPadio_MaxSamplesPerSec;			// The maximum number of samples polled from the input devices per second
 
+	u32 nShadow_ResolutionScale;			// PC port: shadow map size multiplier (1 = Xbox sizes, 2, or 4)
+
 	u32 nFile_MaxSimultaneousFilesOpen;		// The maximum number of files that can be open at once.
 
 	u32 nForce_MaxActiveEnvelopes;			// The maximum number of force feedback envelopes that can be active at a time

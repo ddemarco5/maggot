@@ -63,7 +63,9 @@ Look at `build\Release\ma_win.log` and play level 1:
     acceleration, cursor hidden and confined in gameplay, free in menus),
     Mouse1/2 fire, Space jump, E action, Q/G or wheel for weapons, Esc pause.
     Bindings and sensitivity in `build\Release\controls.ini` (created on first
-    run). Log: `[ FKBM ]`.
+. **Shadow resolution option** - `ma_win.ini` `[VIDEO] SHADOW RESOLUTION SCALE`
+    = 1 (Xbox: 256 and 128 px maps), 2 or 4. Log line
+    `fshadow_CreateShadowBuffers(): shadow maps ...`.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 

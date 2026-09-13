@@ -192,6 +192,7 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.nText_MaxCharsPerPrintf = 160;
 
 	Fang_ConfigDefs.nPadio_MaxSamplesPerSec = 125;
+	Fang_ConfigDefs.nShadow_ResolutionScale = 1;
 	
 	Fang_ConfigDefs.nFile_MaxSimultaneousFilesOpen = 32;
 
