@@ -82,6 +82,7 @@ static BOOL _SearchDirectories ( cchar *pszBasePath, BOOL bScanSubDirs,
 
 #if FANG_PLATFORM_WIN
 static BOOL _BltWinFrame( void );
+static void _ReleaseMovieTexture( void );
 #else
 static BOOL _BltXBoxFrame( void );
 #endif
@@ -334,12 +335,14 @@ void fmovie2_Play( cchar *pszFileName, f32 fVolume, cu32 uPlayFlags ) {
 	}
     pDX8BackBuffer->Release();
 
-	if( ( _hBink->Width > BackBufferSurfaceDesc.Width ) || 
+#if !FANG_PLATFORM_WIN
+	if( ( _hBink->Width > BackBufferSurfaceDesc.Width ) ||
 	    ( _hBink->Height > BackBufferSurfaceDesc.Height ) ) {
 		DEVPRINTF( "[ FMOVIE2 ] Error : Movie %s larger than fullscreen texture surface.  Unloading Movie!\n", szFullMoviePathName );
 		fmovie2_Unload();
 		return;
 	}
+#endif	// PC port: frames are scaled to fit (see _BltWinFrame), so any size works
 
 	//last thing to do is set the volume (clamp it to valid ranges first)...
 	FMATH_CLAMPMIN( fVolume, 0.0f );
@@ -379,6 +382,9 @@ void fmovie2_Unload( void ) {
 	FDS_StreamMgr.UnlockCache();
 #endif
 
+#if FANG_PLATFORM_WIN
+	_ReleaseMovieTexture();
+#endif
 	_hBink = 0;
 	_bMoviePaused = FALSE;
 	_bNextFrameReady = FALSE;
@@ -680,58 +686,123 @@ BOOL _SearchDirectories ( cchar *pszBasePath, BOOL bScanSubDirs,
 
 
 #if FANG_PLATFORM_WIN
-BOOL _BltWinFrame( void ) {
+// PC port: the Xbox build locked the back buffer and copied each Bink frame,
+// unscaled, into its centre. On a PC that shows a 640x480 cutscene as a small
+// window in a 1080p screen, and a lockable back buffer rules out multisampled
+// anti-aliasing. Frames are decoded into a texture instead and drawn as a
+// quad scaled to fit the screen with the movie's aspect ratio. All device
+// state is captured and restored around the draw, so the engine's render
+// state caches stay valid.
 
-	//This routine will lock the XBox Back Buffer and then copy
-	//the new frame to the XBox Back Buffer
+static IDirect3DTexture9 *_pMovieTexture;
+static u32 _uMovieTextureWidth, _uMovieTextureHeight;
+
+static void _ReleaseMovieTexture( void ) {
+	if( _pMovieTexture ) {
+		_pMovieTexture->Release();
+		_pMovieTexture = NULL;
+	}
+	_uMovieTextureWidth = _uMovieTextureHeight = 0;
+}
+
+BOOL _BltWinFrame( void ) {
 
 	//NOTE: THIS ROUTINE ASSUMES THE DATA MUTEX HAS ALREADY BEEN TAKEN!
 
-	IDirect3DSurface8 *pDX8BackBuffer;
+	if( !_pMovieTexture || _uMovieTextureWidth != _hBink->Width || _uMovieTextureHeight != _hBink->Height ) {
+		_ReleaseMovieTexture();
+		if( FAILED( FDX8_pDev->CreateTexture( _hBink->Width, _hBink->Height, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, &_pMovieTexture ) ) ) {
+			DEVPRINTF( "[ FMOVIE2 ] Error : Could not create a %ux%u movie texture!\n", _hBink->Width, _hBink->Height );
+			_pMovieTexture = NULL;
+			return FALSE;
+		}
+		_uMovieTextureWidth = _hBink->Width;
+		_uMovieTextureHeight = _hBink->Height;
+	}
+
 	D3DLOCKED_RECT LockedRect;
-	D3DSURFACE_DESC BackBufferSurfaceDesc;
-
-	//Get the backbuffer for determining attributes and flags
-	//as well as Blt'ing on to.
-	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pDX8BackBuffer ) ) ) {
-		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer!\n");
+	if( FAILED( _pMovieTexture->LockRect( 0, &LockedRect, NULL, 0 ) ) ) {
+		DEVPRINTF( "[ FMOVIE2 ] Error : Failed Lock of movie texture!\n" );
 		return FALSE;
 	}
-
-	// The BinkDX8SurfaceType() query that stood here walked the surface through
-	// the DX8 vtable, which no longer matches the DX9 surface this returns, so
-	// it called into a bad slot. Its result was never read - the copy below
-	// hardcodes BINKSURFACE32 - so the query is simply gone.
-	if( FAILED( pDX8BackBuffer->GetDesc( &BackBufferSurfaceDesc ) ) ) {
-		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer Description!\n");
-        pDX8BackBuffer->Release();
-		return FALSE;
-	}
-
-	//now, figure out the center position of the movie...
-	u32 uX = ( BackBufferSurfaceDesc.Width - _hBink->Width ) / 2;
-	u32 uY = ( BackBufferSurfaceDesc.Height - _hBink->Height ) / 2;
-
-	if( FAILED( pDX8BackBuffer->LockRect( &LockedRect, NULL, NULL ) ) ) {
-		DEVPRINTF( "[ FMOVIE2 ] Error : Failed Lock of Backbuffer!\n");
-        pDX8BackBuffer->Release();
-		return FALSE;
-	}
-
 	BinkCopyToBuffer( _hBink,
 					  LockedRect.pBits,
 					  LockedRect.Pitch,
 					  _hBink->Height,
-					  uX,uY,
+					  0, 0,
 					  BINKSURFACE32 | BINKCOPYALL );
+	_pMovieTexture->UnlockRect( 0 );
 
-	if( FAILED( pDX8BackBuffer->UnlockRect() ) ) {
-		DEVPRINTF( "[ FMOVIE2 ] Error : Failed Unlock of Backbuffer!\n");
-        pDX8BackBuffer->Release();
+	// Fit the movie to the back buffer, keeping its aspect ratio.
+	IDirect3DSurface8 *pDX8BackBuffer;
+	D3DSURFACE_DESC BackBufferSurfaceDesc;
+	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pDX8BackBuffer ) ) ) {
+		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer!\n");
+		return FALSE;
+	}
+	HRESULT hrDesc = pDX8BackBuffer->GetDesc( &BackBufferSurfaceDesc );
+	pDX8BackBuffer->Release();
+	if( FAILED( hrDesc ) ) {
+		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer Description!\n");
 		return FALSE;
 	}
 
-	pDX8BackBuffer->Release(); //decrement our reference count to the back buffer
+	f32 fScreenW = (f32)BackBufferSurfaceDesc.Width, fScreenH = (f32)BackBufferSurfaceDesc.Height;
+	f32 fScale = FMATH_MIN( fScreenW / (f32)_hBink->Width, fScreenH / (f32)_hBink->Height );
+	f32 fW = (f32)_hBink->Width * fScale, fH = (f32)_hBink->Height * fScale;
+	f32 fX0 = ( ( fScreenW - fW ) * 0.5f ) - 0.5f, fY0 = ( ( fScreenH - fH ) * 0.5f ) - 0.5f;	// -0.5: texel centres on pixel centres
+	f32 fX1 = fX0 + fW, fY1 = fY0 + fH;
+
+	struct _MovieVertex_t { f32 x, y, z, rhw, u, v; };
+	_MovieVertex_t aVerts[ 4 ] = {
+		{ fX0, fY0, 0.0f, 1.0f, 0.0f, 0.0f },
+		{ fX1, fY0, 0.0f, 1.0f, 1.0f, 0.0f },
+		{ fX0, fY1, 0.0f, 1.0f, 0.0f, 1.0f },
+		{ fX1, fY1, 0.0f, 1.0f, 1.0f, 1.0f },
+	};
+
+	IDirect3DStateBlock9 *pSavedState = NULL;
+	if( FAILED( FDX8_pDev->CreateStateBlock( D3DSBT_ALL, &pSavedState ) ) ) {
+		pSavedState = NULL;
+	}
+
+	FDX8_pDev->SetVertexShader( (IDirect3DVertexShader9 *)NULL );
+	FDX8_pDev->SetPixelShader( (IDirect3DPixelShader9 *)NULL );
+	FDX8_pDev->SetFVF( D3DFVF_XYZRHW | D3DFVF_TEX1 );
+	FDX8_pDev->SetRenderState( D3DRS_ZENABLE, D3DZB_FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_ZWRITEENABLE, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	FDX8_pDev->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_ALPHATESTENABLE, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_FOGENABLE, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_LIGHTING, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_STENCILENABLE, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_CLIPPLANEENABLE, 0 );
+	FDX8_pDev->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
+	FDX8_pDev->SetRenderState( D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA );
+	FDX8_pDev->SetTexture( 0, _pMovieTexture );
+	FDX8_pDev->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1 );
+	FDX8_pDev->SetTextureStageState( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
+	FDX8_pDev->SetTextureStageState( 0, D3DTSS_ALPHAOP, D3DTOP_DISABLE );
+	FDX8_pDev->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
+	FDX8_pDev->SetTextureStageState( 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE );
+	FDX8_pDev->SetTextureStageState( 1, D3DTSS_COLOROP, D3DTOP_DISABLE );
+	FDX8_pDev->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR );
+	FDX8_pDev->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR );
+	FDX8_pDev->SetSamplerState( 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE );
+	FDX8_pDev->SetSamplerState( 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP );
+	FDX8_pDev->SetSamplerState( 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP );
+
+	D3DVIEWPORT9 oViewport = { 0, 0, BackBufferSurfaceDesc.Width, BackBufferSurfaceDesc.Height, 0.0f, 1.0f };
+	FDX8_pDev->SetViewport( &oViewport );
+
+	FDX8_pDev->DrawPrimitiveUP( D3DPT_TRIANGLESTRIP, 2, aVerts, sizeof( aVerts[ 0 ] ) );
+
+	if( pSavedState ) {
+		pSavedState->Apply();
+		pSavedState->Release();
+	}
+
 	return TRUE;
 }
 #endif

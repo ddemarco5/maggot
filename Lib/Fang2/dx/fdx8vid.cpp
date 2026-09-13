@@ -874,6 +874,29 @@ BOOL fvid_ScreenGrab( void *pDestBuffer, u32 nBufferBytes )
 	D3DSURFACE_DESC BackBufferDesc;
 	pBackBuffer->GetDesc( &BackBufferDesc );
 
+	// PC port: a multisampled back buffer can't be read back directly; resolve
+	// it into a plain render target first.
+	if( BackBufferDesc.MultiSampleType != D3DMULTISAMPLE_NONE )
+	{
+		IDirect3DSurface8 *pResolved = NULL;
+
+		if( FAILED( FDX8_pDev->CreateRenderTarget( BackBufferDesc.Width, BackBufferDesc.Height, BackBufferDesc.Format, D3DMULTISAMPLE_NONE, FALSE, &pResolved ) ) ||
+			FAILED( FDX8_pDev->StretchRect( pBackBuffer, NULL, pResolved, NULL, D3DTEXF_NONE ) ) )
+		{
+			if( pResolved )
+			{
+				pResolved->Release();
+			}
+			pBackBuffer->Release();
+			DEVPRINTF( "fvid_ScreenGrab(): Could not resolve the multisampled back buffer.\n" );
+			return FALSE;
+		}
+
+		pBackBuffer->Release();
+		pBackBuffer = pResolved;
+		pBackBuffer->GetDesc( &BackBufferDesc );
+	}
+
 	if( FAILED( FDX8_pDev->CreateImageSurface( BackBufferDesc.Width, BackBufferDesc.Height, BackBufferDesc.Format, &pSurface ) ) )
 	{
 		pBackBuffer->Release();
@@ -2480,7 +2503,11 @@ static BOOL _CreateWindow( void )
 	_PresentationParms.EnableAutoDepthStencil = TRUE;
 	_PresentationParms.AutoDepthStencilFormat = _CurVidModeInfo.nDepthFormat;
 #if FANG_PLATFORM_WIN
-	_PresentationParms.Flags = D3DPRESENTFLAG_LOCKABLE_BACKBUFFER;
+	// PC port: D3D9 refuses a lockable back buffer together with multisampling.
+	// Nothing locks it any more (movies draw through a texture, screenshots
+	// read back through GetRenderTargetData), so only ask for it without AA.
+	_PresentationParms.Flags = ( FDX8Vid_nBackBufferMultisampleType == D3DMULTISAMPLE_NONE ) ? D3DPRESENTFLAG_LOCKABLE_BACKBUFFER : 0;
+	DEVPRINTF( "fvid: multisample type %d (unit FSAA %.3f).\n", (int)FDX8Vid_nBackBufferMultisampleType, FVid_Win.fUnitFSAA );
 #else
 	_PresentationParms.Flags = 0;
 #endif
