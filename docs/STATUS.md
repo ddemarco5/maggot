@@ -52,6 +52,9 @@ Look at `build\Release\ma_win.log` and play level 1:
    laser/flamer sounds.
 6. **Enemy data fixes** - scout, snarq, sentries, AA gun, predator spread.
 7. **DSR / windowed above desktop resolution** - scene should fill the window.
+8. **FPS readout** - should now show the real framerate (it read 14 at ~320
+   because `CFTimer` overflowed on a 4.49 GHz TSC). Level select / language /
+   level-complete screens now hold 60 fps as designed.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
@@ -64,17 +67,17 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   particle definitions by name - re-check now that .fpr files load.
 - `miner.sfb`/`miner.wvb` are absent from retail data.
 - Bink needs a lockable back buffer.
-- **Timer:** the FPS counter read 14 while running well over 60. Suspect the
-  QPC/GetTickCount reconciliation in `fdx8timer.cpp` `ftimer_Clock_GetTicks`
-  shifting the baseline at high framerates (it feeds the sim delta via
-  `fdx8loop.cpp`). Needs logging of the QPC delta, GTC delta and adjust branch
-  before changing anything.
+- **Framerate independence** is unaudited. The sim clock is QPC and gameplay
+  runs uncapped (the governor only runs in some menus). Things to look for at
+  300+ fps: per-frame constants not scaled by `FLoop_fPreviousLoopSecs`,
+  per-frame random chances, integrators that assume ~30/60 Hz, the Release
+  clamp of frames longer than 1/15 s.
 - Laser uses port defaults for fields tied to retail's charge/burst rework.
 
 ## Next work, roughly in order
 
 1. Owner test run of the list above; fix what it turns up.
-2. Timer/framerate independence investigation.
+2. Framerate independence audit (see known issues).
 3. Controls: XInput path, DirectInput pads, KB/M with raw input and a remap
    menu; settings menu with persistence (resolution, AA, shadow quality).
 4. Remaining data issues above.
