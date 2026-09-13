@@ -42,6 +42,11 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 	//}}AFX_DATA_INIT
 
 	m_bModeSelected = GetVidModeFromRegistry( &m_CurrentVidWin );
+	if( !m_bModeSelected ) {
+		m_CurrentVidWin.fUnitFSAA = 0.0f;
+		m_CurrentVidWin.nSwapInterval = 0;
+	}
+	m_nShadowResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -65,6 +70,88 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO_DEVICE, m_ComboDevice);
 	DDX_Check(pDX, IDC_CHECK_FULLSCREEN, m_bFullscreen);
 	//}}AFX_DATA_MAP
+	DDX_Control(pDX, IDC_COMBO_FSAA, m_ComboFSAA);
+	DDX_Control(pDX, IDC_COMBO_SHADOWS, m_ComboShadows);
+}
+
+// PC port: anti-aliasing, vertical sync and shadow detail.
+//
+// fvid takes anti-aliasing as a unit value that indexes its table of D3D
+// multisample types (NONE, 2, 3, ... 16 samples), falling back to the best
+// supported type below the one asked for. Each choice stores the middle of
+// its table slot so float round trips through ma_win.ini can't slip a slot.
+static const struct {
+	cchar *pszName;
+	u32 nSamples;
+} _aFSAAChoices[] = {
+	{ "Off", 0 },
+	{ "2x MSAA", 2 },
+	{ "4x MSAA", 4 },
+	{ "8x MSAA", 8 },
+};
+#define _FSAA_TABLE_ENTRIES		16
+
+static f32 _SamplesToUnitFSAA( u32 nSamples ) {
+	if( nSamples < 2 ) {
+		return 0.0f;
+	}
+	return ( (f32)( nSamples - 1 ) + 0.5f ) / (f32)_FSAA_TABLE_ENTRIES;
+}
+
+static u32 _UnitFSAAToSamples( f32 fUnitFSAA ) {
+	s32 nIndex = (s32)( fUnitFSAA * (f32)_FSAA_TABLE_ENTRIES );
+	return ( nIndex <= 0 ) ? 0 : (u32)( nIndex + 1 );
+}
+
+static const struct {
+	cchar *pszName;
+	u32 nScale;
+} _aShadowChoices[] = {
+	{ "Xbox (256)", 1 },
+	{ "High (512)", 2 },
+	{ "Very high (1024)", 4 },
+};
+
+void CVidMode::FillQualityCombos( void ) {
+	int nItem, nSelect;
+	u32 i, nSamples;
+
+	nSamples = _UnitFSAAToSamples( m_CurrentVidWin.fUnitFSAA );
+	m_ComboFSAA.ResetContent();
+	nSelect = 0;
+	for( i=0; i<sizeof(_aFSAAChoices)/sizeof(_aFSAAChoices[0]); i++ ) {
+		nItem = m_ComboFSAA.AddString( _aFSAAChoices[i].pszName );
+		m_ComboFSAA.SetItemData( nItem, _aFSAAChoices[i].nSamples );
+		if( _aFSAAChoices[i].nSamples <= nSamples ) {
+			nSelect = nItem;
+		}
+	}
+	m_ComboFSAA.SetCurSel( nSelect );
+
+	m_ComboShadows.ResetContent();
+	nSelect = 0;
+	for( i=0; i<sizeof(_aShadowChoices)/sizeof(_aShadowChoices[0]); i++ ) {
+		nItem = m_ComboShadows.AddString( _aShadowChoices[i].pszName );
+		m_ComboShadows.SetItemData( nItem, _aShadowChoices[i].nScale );
+		if( _aShadowChoices[i].nScale == m_nShadowResolutionScale ) {
+			nSelect = nItem;
+		}
+	}
+	m_ComboShadows.SetCurSel( nSelect );
+
+	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
+}
+
+void CVidMode::ReadQualityControls( void ) {
+	int nItem;
+
+	nItem = m_ComboFSAA.GetCurSel();
+	m_CurrentVidWin.fUnitFSAA = _SamplesToUnitFSAA( ( nItem == CB_ERR ) ? 0 : (u32)m_ComboFSAA.GetItemData( nItem ) );
+
+	nItem = m_ComboShadows.GetCurSel();
+	m_nShadowResolutionScale = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboShadows.GetItemData( nItem );
+
+	m_CurrentVidWin.nSwapInterval = ( IsDlgButtonChecked( IDC_CHECK_VSYNC ) == BST_CHECKED ) ? 1 : 0;
 }
 
 
@@ -90,8 +177,8 @@ BOOL CVidMode::GetVidMode( FVidWin_t *pDestVidWin ) {
 	pDestVidWin->VidDev = m_CurrentVidWin.VidDev;
 	pDestVidWin->VidMode = m_CurrentVidWin.VidMode;
 	pDestVidWin->bAllowPowerSuspend = TRUE;
-	pDestVidWin->fUnitFSAA = 0.0f;
-	pDestVidWin->nSwapInterval = 0;
+	pDestVidWin->fUnitFSAA = m_CurrentVidWin.fUnitFSAA;			// PC port: was forced to 0 (no AA)
+	pDestVidWin->nSwapInterval = m_CurrentVidWin.nSwapInterval;	// PC port: was forced to 0 (no vsync)
 
 	return TRUE;
 }
@@ -155,6 +242,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_nModePixelsDown = pVidWin->VidMode.nPixelsDown;
 	Settings.m_nSwapInterval = pVidWin->nSwapInterval;
 	Settings.m_fUnitFSAA = pVidWin->fUnitFSAA;
+	Settings.m_nShadowResolutionScale = m_nShadowResolutionScale;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 
@@ -197,6 +285,8 @@ BOOL CVidMode::OnInitDialog() {
 	((CButton *)GetDlgItem( IDC_CHECK_FULLSCREEN ))->SetCheck( m_bFullscreen );
 
 	UpdateData( _VARS_TO_CONTROLS );
+
+	FillQualityCombos();
 
 	Enumerate();
 
@@ -312,8 +402,7 @@ void CVidMode::OnOK() {
 	m_CurrentVidWin.VidDev = m_HighlightedVidDev;
 	m_CurrentVidWin.VidMode = m_HighlightedVidMode;
 	m_CurrentVidWin.bAllowPowerSuspend = TRUE;
-	m_CurrentVidWin.fUnitFSAA = 0.0f;
-	m_CurrentVidWin.nSwapInterval = 0;
+	ReadQualityControls();	// PC port: fUnitFSAA, nSwapInterval and the shadow scale
 
 	m_bModeSelected = TRUE;
 

@@ -154,6 +154,9 @@
 #define IDC_CAMERA_POV_VISIBILITY       1139
 #define IDC_CAMERA_POV_VISIBILITY2      1140
 #define IDC_LIGHT_SHOWRANGE             1140
+#define IDC_COMBO_FSAA                  1141
+#define IDC_COMBO_SHADOWS               1142
+#define IDC_CHECK_VSYNC                 1143
 
 // Next default values for new objects
 // 
@@ -161,7 +164,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        132
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1132
+#define _APS_NEXT_CONTROL_VALUE         1144
 #define _APS_NEXT_SYMED_VALUE           103
 #endif
 #endif

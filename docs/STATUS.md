@@ -65,9 +65,15 @@ Look at `build\Release\ma_win.log` and play level 1:
     Bindings and sensitivity in `build\Release\controls.ini` (created on first
     run). Log: `[ FKBM ]`. Also: mouse aims the Sentinel turret, AA gun and
     possessed sentries; A/D steer the Rat.
-12. **Shadow resolution option** - `ma_win.ini` `[VIDEO] SHADOW RESOLUTION SCALE`
-    = 1 (Xbox: 256 and 128 px maps), 2 or 4. Log line
-    `fshadow_CreateShadowBuffers(): shadow maps ...`.
+12. **Video dialog: anti-aliasing, vertical sync, shadow detail** - the shell's
+    Video button now has Anti-aliasing (Off/2x/4x/8x MSAA), Shadows (Xbox 256 px,
+    512, 1024; stored as `[VIDEO] SHADOW RESOLUTION SCALE` 1/2/4) and Vertical
+    sync. Log lines `fvid: multisample type N` (2, 4 or 8 when AA is on) and
+    `fshadow_CreateShadowBuffers(): shadow maps ...`. With AA on, check F12
+    screenshots still save and edges look smoothed.
+13. **Movies scaled to fit** - cutscenes and the attract movie used to sit
+    unscaled in the middle of the screen; they now fill the height with the
+    movie's aspect ratio, and must still play with AA on.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
@@ -80,7 +86,6 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   every one of those .fpr files exists in retail and was only rejected by the
   old version check. Confirm on the next run.
 - `miner.sfb`/`miner.wvb` are absent from retail data.
-- Bink needs a lockable back buffer.
 - **Framerate independence** (gameplay runs uncapped; the sim clock is QPC).
   Audited so far: AI control averaging and steering-force decay (fixed, 60 Hz
   reference), the shop item wobble, the third-person camera's zoom-back after wall

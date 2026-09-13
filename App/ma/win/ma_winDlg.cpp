@@ -718,8 +718,12 @@ void CMa_winDlg::OnVideoMode() {
 
 	VidMode.DoModal();
 
+	// PC port: shadow maps are created with the render window, so a new detail
+	// level takes effect on the next run.
+	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
+
 	UpdateData( VARS_TO_CONTROLS );
-	
+
 	if( VidMode.GetVidMode( &m_VidWin ) ) {
 		m_bValidVideoMode = TRUE;
 		((CButton *)GetDlgItem( IDC_BUTTON_RUN ))->EnableWindow( TRUE );

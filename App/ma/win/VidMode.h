@@ -43,6 +43,8 @@ public:
 	enum { IDD = IDD_VIDMODE };
 	CComboBox	m_ComboMode;
 	CComboBox	m_ComboDevice;
+	CComboBox	m_ComboFSAA;		// PC port
+	CComboBox	m_ComboShadows;	// PC port
 	BOOL	m_bFullscreen;
 	//}}AFX_DATA
 
@@ -64,6 +66,10 @@ protected:
 	BOOL m_bModeSelected;
 
 	BOOL m_bAutoSelectBestMode;
+	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4
+
+	void FillQualityCombos( void );	// PC port
+	void ReadQualityControls( void );	// PC port
 
 	void SelectDefaultsInCombos( void );
 	BOOL AreModesIdentical( const FVidMode_t *pMode1, const FVidMode_t *pMode2 );
