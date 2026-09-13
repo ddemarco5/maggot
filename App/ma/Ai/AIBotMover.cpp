@@ -2820,7 +2820,7 @@ void CAIHoverBotMover::EndFrame(void)
 	}
 	else if (FMATH_FABS(m_afDYForce[FORCETYPE_PREVIOUS]) > 0.1f)
 	{
-		m_afDYForce[FORCETYPE_PREVIOUS] -= 0.15f;
+		m_afDYForce[FORCETYPE_PREVIOUS] -= 9.0f * FLoop_fPreviousLoopSecs;	// PC port: was 0.15f per frame (60 Hz)
 		FMATH_CLAMPMIN(m_afDYForce[FORCETYPE_PREVIOUS], -1.0f);
 	}
 	else

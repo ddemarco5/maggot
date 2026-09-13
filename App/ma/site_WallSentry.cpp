@@ -1073,7 +1073,7 @@ void 	CWallSentry::_PowerUpWork(void)						// my other tick
 		}
 		else
 		{
-			m_pData->m_fPitchWS -= 0.01f;
+			m_pData->m_fPitchWS -= 0.6f * FLoop_fPreviousLoopSecs;	// PC port: was 0.01f per frame (60 Hz)
 		}
 		m_pData->m_MtxAimX_MS.SetRotationX(m_pData->m_fPitchWS);
 		m_pData->m_MtxAimY_MS.SetRotationY( (m_pData->m_fYawWS- m_pData->m_fYawAdjustWS2MS) );
@@ -1086,12 +1086,12 @@ void 	CWallSentry::_PowerDownWork(void)					// my other other tick
 {
 	if (m_pData->m_fPitchWS < 0.10f)
 	{
-		m_pData->m_fPitchWS += 0.01f;
+		m_pData->m_fPitchWS += 0.6f * FLoop_fPreviousLoopSecs;	// PC port: was 0.01f per frame (60 Hz)
 		FMATH_CLAMPMAX(m_pData->m_fPitchWS,0.10f);
 	}
 	else if (m_pData->m_fPitchWS > 0.10f)
 	{
-		m_pData->m_fPitchWS -= 0.01f;
+		m_pData->m_fPitchWS -= 0.6f * FLoop_fPreviousLoopSecs;	// PC port: was 0.01f per frame (60 Hz)
 		FMATH_CLAMPMIN(m_pData->m_fPitchWS,0.10f);
 	}
 

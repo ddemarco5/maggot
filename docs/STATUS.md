@@ -89,11 +89,11 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 - **Framerate independence** (gameplay runs uncapped; the sim clock is QPC).
   Audited so far: AI control averaging and steering-force decay (fixed, 60 Hz
   reference), the shop item wobble, the third-person camera's zoom-back after wall
-  collisions and the AI group attacker/suspicion expiry (fixed); physics already uses fixed steps
+  collisions and the AI group attacker/suspicion expiry, the AA gun flak rate while turning, the wall sentry power up/down pitch and the AI vertical force release (fixed); cameras (shake, stun, animated, cutscene, barter) already use dt; physics already uses fixed steps
   (Verlet work interval, fphysics subdividing at 1/60 s); landing velocity
   damping and most `fmath_RandomChance` calls are per event, not per frame.
   Known cosmetic leftovers: the chip-console monitor flicker (20% chance per
-  frame) and the tether tighten vibration (alternates sign every frame). Not yet checked: other camera modes, animation blend helpers, HUD timers. The Release build clamps frames longer than 1/15 s.
+  frame) and the tether tighten vibration (alternates sign every frame). HUD and menu code is mostly dt based. Minor leftovers: aim-assist velocity averaging uses a frame-count window, camera vibration picks a random offset per frame. The Release build clamps frames longer than 1/15 s.
 - **Reverb**: the Xbox driver has a per-emitter I3DL2 room send, but nothing in
   the game calls `SetReverb` and no listener environment is set, so every send
   stays at -10000 mB - the Xbox version effectively has no reverb. An OpenAL /
