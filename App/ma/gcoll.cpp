@@ -103,11 +103,14 @@ const FGameData_TableEntry_t CGColl::m_aMaterialVocab[] = {
 	F32_DATATABLE_1,
 
 	// bLooseDust:
+	// PC port: retail clamps this to 0..4 and its materials.csv uses it as a
+	// dust kind (none 0, metal/bot 1, rock 2, dirt 3, water/acid/goop 4). This
+	// source only tests it as a flag, which nonzero still sets.
 	FGAMEDATA_VAR_TYPE_FLOAT|
 	FGAMEDATA_FLAGS_CONVERT_TO_U32 | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
 	sizeof( BOOL ),
 	F32_DATATABLE_0,
-	F32_DATATABLE_1,
+	F32_DATATABLE_4,
 
 	// pszProjReact:
 	FGAMEDATA_VAR_TYPE_STRING|

@@ -236,6 +236,11 @@ sub source_table {
         return (undef, "vocab '$short' defined in several files: @hits") if @hits > 1;
         $fileText{$hits[0]} =~ $re; $body = $1;
     }
+    return parse_body($body);
+}
+
+sub parse_body {
+    my $body = shift;
     my @pp = ($body =~ /^\s*#\s*(\w+)/mg);
     $body =~ s/^\s*#[^\n]*$//mg;
     $body = expand($body);
@@ -256,6 +261,69 @@ sub source_table {
 #---------------------------------------------------------------------------
 # Compare
 #---------------------------------------------------------------------------
+if ($tables[0] eq '--unmapped') {
+    # Vocab tables not reached through any FGameDataMap_t (read with
+    # fgamedata_GetTableData*, e.g. debris groups, difficulty, decals). There is
+    # no name to anchor on, so the XBE is searched for the source table's leading
+    # flags/size bytes and the closest complete table is compared.
+    my %mapped;
+    for my $n (keys %tableIndex) { for my $s (@{$tableIndex{$n}}) { (my $id = $s->[1]) =~ s/.*:://; $mapped{"$s->[0]|$id"} = 1; $mapped{"*|$id"} = 1; } }
+    my @found;
+    for my $f (sort keys %fileText) {
+        # Bodies are captured in place: a file may define two tables with the same
+        # member name in different classes (fdebris.cpp, fexplosion.cpp).
+        while ($fileText{$f} =~ /FGameData_TableEntry_t\s+(?:\w+::)?(\w+)\s*\[\s*\]\s*=\s*\{(.*?)\};/gs) {
+            my ($id, $body) = ($1, $2);
+            next if $mapped{"$f|$id"} || $mapped{"*|$id"};
+            push @found, [$f, $id, $body];
+        }
+    }
+    my $summary = '';
+    for my $src (@found) {
+        (my $rel = $src->[0]) =~ s/^\Q$root\E[\/\\]?//;
+        my ($srows, $note) = parse_body($src->[2]);
+        unless ($srows && @$srows) { $summary .= sprintf "%-34s %-34s %s\n", $src->[1], $rel, $note // 'not parsed'; next; }
+        my $lead = @$srows < 4 ? scalar @$srows : 4;
+        my $re = join '', map { quotemeta(pack("Vv", $srows->[$_][0], $srows->[$_][1])) . '..' } 0 .. $lead-1;
+        my (@cand, %seen);
+        while ($d =~ /$re/gs) {
+            my $off = $-[0];
+            pos($d) = $off + 1;
+            next if $off % 4;
+            my @rows; my $ok = 0;
+            for my $i (0 .. 399) {
+                my ($flags,$size,$min,$max) = unpack("VvCC", substr($d, $off + $i*8, 8));
+                if (($flags & 0xFF) == 3) { $ok = 1; last; }
+                last if ($flags & 0xFF) > 3;
+                push @rows, [$flags,$size,$min,$max];
+            }
+            push @cand, [\@rows, $off] if $ok;
+        }
+        unless (@cand) { $summary .= sprintf "%-34s %-34s src=%-3d not located (leading %d entries)\n", $src->[1], $rel, scalar @$srows, $lead; next; }
+        @cand = sort { count_struct_diffs($srows, $a->[0]) <=> count_struct_diffs($srows, $b->[0]) } @cand;
+        my ($rrows, $off) = @{$cand[0]};
+        my $hard = count_struct_diffs($srows, $rrows);
+        my $soft = 0;
+        for my $i (0 .. $#$srows) { next unless $rrows->[$i]; $soft++ if $srows->[$i][0] == $rrows->[$i][0] && $srows->[$i][1] == $rrows->[$i][1] && ($srows->[$i][2] != $rrows->[$i][2] || $srows->[$i][3] != $rrows->[$i][3]); }
+        $summary .= sprintf "%-34s %-34s src=%-3d retail=%-3d %s @%d%s\n", $src->[1], $rel, scalar @$srows, scalar @$rrows,
+            ($hard ? "STRUCT MISMATCH x$hard" : $soft ? "match (range diffs x$soft)" : "MATCH"), $off,
+            (@cand > 1 ? sprintf("  [%d candidates]", scalar @cand) : '');
+        if ($hard || $soft) {
+            print "== $src->[1] ($rel) retail offset $off\n";
+            my $n = @$srows > @$rrows ? @$srows : @$rrows;
+            for my $i (0 .. $n-1) {
+                my ($s, $r) = ($srows->[$i], $rrows->[$i]);
+                my $fmt = sub { my $x = shift; $x ? sprintf("0x%08x sz=%-2d %3d..%-3d", @$x) : sprintf("%-30s", "-") };
+                my $mark = (!$s || !$r || $s->[0] != $r->[0] || $s->[1] != $r->[1]) ? '  <== STRUCT' : ($s->[2] != $r->[2] || $s->[3] != $r->[3]) ? '  <- range' : '';
+                printf "  [%2d] %s | %s%s\n", $i, $fmt->($s), $fmt->($r), $mark;
+            }
+            print "\n";
+        }
+    }
+    print "---- unmapped summary ----\n$summary";
+    exit 0;
+}
+
 if ($tables[0] eq '--all') {
     # One table name per distinct vocab. Prefer the longest name: short generic
     # names ("Info", "Weapon") are more likely to anchor on an unrelated string.
