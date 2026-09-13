@@ -26,6 +26,15 @@
 
 #define _USE_RDTSC_INSTEAD_OF_QPC		FALSE
 
+// PC port: CFTimer used to sample the low 32 bits of RDTSC on Windows and
+// convert with the TSC rate measured at startup, stored in a u32. Modern TSCs
+// run past 4.29 GHz (4491 MHz on the development machine), so the rate
+// wrapped to ~196 MHz and every CFTimer reading - the FPS readout, loading
+// screen callbacks, load timers - came out ~23x too long (a 320 fps game
+// displayed 14 fps). The low 32 bits also wrapped every second. QPC is what
+// the Xbox build uses; its LowPart at 10 MHz wraps only every 429 seconds.
+#define _CFTIMER_USE_QPC				TRUE
+
 
 #if !_USE_RDTSC_INSTEAD_OF_QPC
 	#if _FANGDEF_PLATFORM_XB
@@ -66,7 +75,9 @@ BOOL ftimer_ModuleStartup( void )
 {
 	FASSERT( !_bModuleInitialized );
 
-	if( !FCpu_IntelInfo.CPUID.CPUID1.bTimeStampCounter ) 
+#if _USE_RDTSC_INSTEAD_OF_QPC || !_CFTIMER_USE_QPC
+	// Only needed when a timer actually runs on RDTSC.
+	if( !FCpu_IntelInfo.CPUID.CPUID1.bTimeStampCounter )
 	{
 		// No RDTSC instruction...
 		DEVPRINTF( "ftimer_ModuleStartup(): RDTSC instruction is not supported by this CPU.\n" );
@@ -79,6 +90,7 @@ BOOL ftimer_ModuleStartup( void )
 		DEVPRINTF( "ftimer_ModuleStartup(): Invalid RDTSC frequency detected (%f).\n", FCpu_IntelInfo.fCyclesPerSecond_RDTSC );
 		return FALSE;
 	}
+#endif
 
 	#if _USE_RDTSC_INSTEAD_OF_QPC
 		// Store clock frequency & period...
@@ -116,7 +128,7 @@ BOOL ftimer_ModuleStartup( void )
 
 	_bModuleInitialized = TRUE;
 
-	#if FANG_PLATFORM_XB
+	#if _CFTIMER_USE_QPC
 		LARGE_INTEGER nTFrequency;
 		QueryPerformanceFrequency( &nTFrequency );
 		CFTimer::InitFrequencyAndPeriod( nTFrequency.LowPart );
@@ -253,7 +265,7 @@ void CFTimer::Reset( void )
 {
 	FASSERT( _bModuleInitialized );
 
-	#if FANG_PLATFORM_XB
+	#if _CFTIMER_USE_QPC
 		LARGE_INTEGER Ticks;
 		QueryPerformanceCounter( &Ticks );
 		m_nTimerTicks = Ticks.LowPart;
@@ -272,7 +284,7 @@ f32 CFTimer::SampleSeconds( BOOL bResetTimer )
 
 	FASSERT( _bModuleInitialized );
 
-	#if FANG_PLATFORM_XB
+	#if _CFTIMER_USE_QPC
 		LARGE_INTEGER Ticks;
 		QueryPerformanceCounter( &Ticks );
 		nSampleLow = Ticks.LowPart;
@@ -300,7 +312,7 @@ u32 CFTimer::SampleTicks( BOOL bResetTimer )
 
 	FASSERT( _bModuleInitialized );
 
-	#if FANG_PLATFORM_XB
+	#if _CFTIMER_USE_QPC
 		LARGE_INTEGER Ticks;
 		QueryPerformanceCounter( &Ticks );
 		nSampleLow = Ticks.LowPart;
