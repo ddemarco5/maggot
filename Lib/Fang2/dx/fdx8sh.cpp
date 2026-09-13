@@ -2509,6 +2509,13 @@ FSTATIC void _SetupPixelShaders()
 	u32 i;
 	for (i=0; i<_nNumPixelShaders; i++)
 	{
+		// PC port: _nNumPixelShaders (64) counts the table's NULL terminator,
+		// because one shader in the list is commented out; it is not a shader.
+		if (!_apPShaderFunc[i])
+		{
+			_anPShader_Handle[i] = 0;
+			continue;
+		}
 	#if FANG_PLATFORM_WIN
 		if (FAILED(fdx9_CreatePixelShader( FDX8_pDev,(const DWORD *)_apPShaderFunc[i], (DWORD *)&_anPShader_Handle[i])))
 		{

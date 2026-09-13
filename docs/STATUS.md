@@ -62,9 +62,10 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
 - `CDamage::FindDamageProfile` misses `Debris` and `SentinelCannon`: retail
   data quirks, not port bugs (see retail-data-audit.md).
-- One pixel shader (table entry 63) fails to create.
-- `CBotMiner`/`CBotSlosh`/`CBotGlitch`/`CFlamer`/`CEBotFire` report missing
-  particle definitions by name - re-check now that .fpr files load.
+- The named "could not find particle" messages (CBotMiner, CBotSlosh,
+  CBotGlitch, CFlamer, CEBotFire, CFXMagmaBomb, CCollectable) should be gone:
+  every one of those .fpr files exists in retail and was only rejected by the
+  old version check. Confirm on the next run.
 - `miner.sfb`/`miner.wvb` are absent from retail data.
 - Bink needs a lockable back buffer.
 - **Framerate independence** is unaudited. The sim clock is QPC and gameplay
