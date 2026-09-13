@@ -55,6 +55,15 @@ Look at `build\Release\ma_win.log` and play level 1:
 8. **FPS readout** - should now show the real framerate (it read 14 at ~320
    because `CFTimer` overflowed on a 4.49 GHz TSC). Level select / language /
    level-complete screens now hold 60 fps as designed.
+9. **Difficulty** - the retail table now loads, so difficulties should differ
+   in damage taken/dealt.
+10. **Controller via XInput** - both triggers usable at once; rumble on hits
+    and explosions; unplug/replug mid-game. Log: `[ FPADIO ] XInput controller`.
+11. **Keyboard and mouse** - play with no controller: WASD, mouse look (no
+    acceleration, cursor hidden and confined in gameplay, free in menus),
+    Mouse1/2 fire, Space jump, E action, Q/G or wheel for weapons, Esc pause.
+    Bindings and sensitivity in `build\Release\controls.ini` (created on first
+    run). Log: `[ FKBM ]`.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
@@ -79,8 +88,10 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
 1. Owner test run of the list above; fix what it turns up.
 2. Framerate independence audit (see known issues).
-3. Controls: XInput path, DirectInput pads, KB/M with raw input and a remap
-   menu; settings menu with persistence (resolution, AA, shadow quality).
+3. Controls follow-ups: mouse look for vehicles and turrets (they still read
+   the right stick), feet shuffle when turning in place with the mouse, mouse
+   in menus, an in-game remap screen; then a settings menu with persistence
+   (resolution, AA, shadow quality).
 4. Remaining data issues above.
 5. OpenAL Soft backend with EAX->EFX (the DirectSound path is the parity
    baseline to compare against).
