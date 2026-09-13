@@ -131,7 +131,7 @@ const FGameData_TableEntry_t CBotSnarq::m_aBotInfoVocab_Snarq[] = {
 	F32_DATATABLE_100,
 
 	FGAMEDATA_VOCAB_F32_UNIT,					// f32 fEngineResponseRate;				// how fast the particles/sounds respond to changes in accel
-	FGAMEDATA_VOCAB_ARMOR,						//	CDamageProfile *pGunDamageProfile;
+	FGAMEDATA_VOCAB_DAMAGE,						//	CDamageProfile *pGunDamageProfile; (PC port: was VOCAB_ARMOR, which looked 'SnarqLaser' up as an armor profile; retail uses DAMAGE)
 	FGAMEDATA_VOCAB_SOUND_GROUP,				// CFSoundGroup *pHoverSound;
 	FGAMEDATA_VOCAB_SOUND_GROUP,				// CFSoundGroup *pGunSound;
 	FGAMEDATA_VOCAB_PARTICLE,					// FParticle_DefHandle_t hExhaustParticle;

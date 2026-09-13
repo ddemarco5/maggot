@@ -216,7 +216,9 @@ for my $f (@cppFiles) {
     while ($t =~ /FGameDataMap_t\s+[\w:]+\s*\[\s*\]\s*=\s*\{(.*?)\};/gs) {
         my $mb = $1;
         while ($mb =~ /"([^"]+)"\s*,\s*([\w:]+)\s*,/g) {
-            $tableIndex{$1} //= [$f, $2];
+            my ($n, $id) = ($1, $2);
+            push @{$tableIndex{$n}}, [$f, $id]
+                unless grep { $_->[0] eq $f && $_->[1] eq $id } @{$tableIndex{$n} // []};
         }
     }
 }
@@ -259,17 +261,22 @@ if ($tables[0] eq '--all') {
     # names ("Info", "Weapon") are more likely to anchor on an unrelated string.
     my %byVocab;
     for my $n (keys %tableIndex) {
-        my $key = join '|', @{$tableIndex{$n}};
-        my $cur = $byVocab{$key};
-        $byVocab{$key} = $n if !defined $cur || length($n) > length($cur) || (length($n) == length($cur) && $n lt $cur);
+        for my $src (@{$tableIndex{$n}}) {
+            my $key = join '|', @$src;
+            my $cur = $byVocab{$key};
+            $byVocab{$key} = [$n, $src]
+                if !defined $cur || length($n) > length($cur->[0]) || (length($n) == length($cur->[0]) && $n lt $cur->[0]);
+        }
     }
-    @tables = sort values %byVocab;
+    @tables = sort { $a->[0] cmp $b->[0] || $a->[1][0] cmp $b->[1][0] } values %byVocab;
+} else {
+    @tables = map { my $n = $_; $tableIndex{$n} ? (map { [$n, $_] } @{$tableIndex{$n}}) : ([$n, undef]) } @tables;
 }
 
 my @type = ('STR','FLT','WST','END');
 my $summary = '';
-for my $name (@tables) {
-    my $src = $tableIndex{$name};
+for my $entry (@tables) {
+    my ($name, $src) = @$entry;
     unless ($src) { $summary .= sprintf "%-28s  not found in source\n", $name; next; }
     (my $rel = $src->[0]) =~ s/^\Q$root\E[\/\\]?//;
     my ($srows, $note) = source_table(@$src);

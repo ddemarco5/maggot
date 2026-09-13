@@ -268,6 +268,8 @@ public:
 		CDamageProfile *pRammingDamageProfile;			// Damage profile used when vehicle rams with bumpers
 		CDamageProfile *pPrimaryWeaponDamageProfile;	// Damage profile for vehicle's primary weapon
 		CDamageProfile *pSecondaryWeaponDamageProfile;	// Damage profile for vehicle's secondary weapon
+		CDamageProfile *pRetailDamageProfile1;			// PC port: retail addition (unused)
+		CDamageProfile *pRetailDamageProfile2;			// PC port: retail addition (unused)
 	} BotInfo_Vehicle_t;
 
 	typedef struct

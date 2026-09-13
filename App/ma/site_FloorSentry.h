@@ -46,6 +46,12 @@ public:
 		f32 fExplosionDamage;
 		f32 fFlameDamage;
 
+		// PC port: retail data adds the Spew gun's heat/smoke block (not yet used):
+		FParticle_DefHandle_t hParticleSmoke;	// Smoke particle
+		f32 fHeatUpSpeed;					// 1 / heat-up secs
+		f32 fCoolDownSpeed;					// 1 / cool-down secs
+		f32 fMaxSmokeUnitIntensity;			// Max smoke unit intensity
+		
 		cchar *pszDamageProfile;			// Damage profile string (references a damage profile in damage.csv)
 
 		f32 fSoundRadius;					// Distance sound from this weapon travels

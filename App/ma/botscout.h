@@ -175,7 +175,9 @@ private:
 		CFSoundGroup *pSoundGroupTreads;
 		CFSoundGroup *pSoundGroupAlarmZap;
 		CFSoundGroup *pSoundGroupTick;					//ticking sound for when scout is in blow up state
+		CFSoundGroup *pSoundGroupSiren;					// PC port: retail data inserts this ('ScoutSiren'); not yet played
 		CDamageProfile* pScoutDetDamageProfile;
+		CFDebrisGroup *pDebrisGroupGuts;				// PC port: retail data appends this ('ScoutGuts'); not yet spawned
 	} BotInfo_Scout_t;
 
 

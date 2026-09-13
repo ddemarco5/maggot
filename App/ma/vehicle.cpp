@@ -2363,6 +2363,8 @@ const FGameData_TableEntry_t CVehicle::m_aBotInfoVocab_Vehicle[] = {
 	FGAMEDATA_VOCAB_DAMAGE,	// pPrimaryWeaponDamageProfile
 	FGAMEDATA_VOCAB_DAMAGE,	// pSecondaryWeaponDamageProfile
 
+	FGAMEDATA_VOCAB_DAMAGE,	// pRetailDamageProfile1 (retail addition, e.g. 'SentinelMGunPC')
+	FGAMEDATA_VOCAB_DAMAGE,	// pRetailDamageProfile2 (retail addition, e.g. 'SentinelMGunNPC')
 	// End of table:
 	FGAMEDATA_VAR_TYPE_COUNT| 0, 0, F32_DATATABLE_0, F32_DATATABLE_0
 };

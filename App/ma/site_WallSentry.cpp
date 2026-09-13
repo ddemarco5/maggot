@@ -193,6 +193,31 @@ const FGameData_TableEntry_t CWallSentry::m_aSpewPropVocab[] =
 	F32_DATATABLE_0,
 	F32_DATATABLE_1,
 
+	// PC port: retail inserts the Spew gun's heat/smoke block here (same
+	// flags and ranges as CWeaponSpew's hParticleSmoke..fMaxSmokeUnitIntensity).
+	FGAMEDATA_VOCAB_PARTICLE,		// hParticleSmoke ('SpewSmoke')
+	
+	// fHeatUpSpeed (stored as 1/secs):
+	FGAMEDATA_VAR_TYPE_FLOAT|
+	FGAMEDATA_FLAGS_FLOAT_OO_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
+	sizeof( f32 ),
+	F32_DATATABLE_Pt001,
+	F32_DATATABLE_100000,
+	
+	// fCoolDownSpeed (stored as 1/secs):
+	FGAMEDATA_VAR_TYPE_FLOAT|
+	FGAMEDATA_FLAGS_FLOAT_OO_X | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
+	sizeof( f32 ),
+	F32_DATATABLE_Pt001,
+	F32_DATATABLE_100000,
+	
+	// fMaxSmokeUnitIntensity:
+	FGAMEDATA_VAR_TYPE_FLOAT|
+	FGAMEDATA_FLAGS_FLOAT_PERCENT_TO_UNIT_FLOAT | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
+	sizeof( f32 ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_100,
+	
 	// pszDamageProfile:
 	FGAMEDATA_VAR_TYPE_STRING|
 	FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL,
