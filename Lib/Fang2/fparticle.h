@@ -32,7 +32,7 @@ typedef void * FParticle_DefHandle_t;
 typedef void * FParticle_EmitterHandle_t;
 #define FPARTICLE_INVALID_HANDLE			( NULL )
 
-#define FPARTICLE_FILE_VERSION				0x00000007		// update this anytime the fpr file format changes
+#define FPARTICLE_FILE_VERSION				0x00000008		// update this anytime the fpr file format changes (PC port: 8 = retail layout)
 
 
 struct FTexDef_t;
@@ -65,7 +65,11 @@ typedef struct {
 
 		// sound vars
 	f32 fSndUnitVolume;			// how loud should we play any attached sound
-	f32 fSndPitchMultiplier;	// how should we pitch the sound, 1.0f is none
+	f32 fSndPitchMultiplier;	// how should we pitch the sound, 1.0f is none (retail v8: minimum of a random range)
+	// PC port: retail file version 8 inserts these two (data: 1.1 / 35 on laser04,
+	// 1 / 100 by default - 100 was the radius the v7 code hard-coded):
+	f32 fSndPitchMultiplierMax;	// top of the random pitch range
+	f32 fSndRadius;				// 3D sound radius
 
 	/////////////////////////////////////////////////////////////////////////////////////////
 	// BURST PARTICLE VARIABLES - THOSE AFFECTING ALL OF THE PARTICLE OF AN INDIVIDUAL BURST
@@ -159,6 +163,8 @@ typedef struct {
 		fMaxLightRadius = fang_ConvertEndian( fMaxLightRadius );
 		fSndUnitVolume = fang_ConvertEndian( fSndUnitVolume );
 		fSndPitchMultiplier = fang_ConvertEndian( fSndPitchMultiplier );
+		fSndPitchMultiplierMax = fang_ConvertEndian( fSndPitchMultiplierMax );
+		fSndRadius = fang_ConvertEndian( fSndRadius );
 		NumPerBurst.ChangeEndian();
 		SecsBetweenBursts.ChangeEndian();
 		fSecsToEmit = fang_ConvertEndian( fSecsToEmit );

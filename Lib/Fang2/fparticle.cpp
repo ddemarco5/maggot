@@ -1285,7 +1285,8 @@ BOOL CPEmitter::Work( f32 fSecsSinceLastWork ) {
 				if( m_nFlags & _EMITTER_FLAGS_ENABLE_BURST_SOUND ) {
 					if( m_pDef->hSound != FSNDFX_INVALID_FX_HANDLE ) {
 						EmitterPos_WS.Set( *m_pPos );
-						fsndfx_Play3D( m_pDef->hSound, &EmitterPos_WS, 100.0f, -1.0f, _pFrame->fSndUnitVolume, _pFrame->fSndPitchMultiplier );
+						fsndfx_Play3D( m_pDef->hSound, &EmitterPos_WS, _pFrame->fSndRadius, -1.0f, _pFrame->fSndUnitVolume,
+									   fmath_RandomFloatRange( _pFrame->fSndPitchMultiplier, _pFrame->fSndPitchMultiplierMax ) );
 					}
 				}
 
@@ -2656,7 +2657,16 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 	}
 
 	if( pDef->nVersion != FPARTICLE_FILE_VERSION ) {
-		DEVPRINTF( "fparticle::_ResLoadCreate(): The file '%s' is not the correct version, you must update the file before trying to use it.\n", pszResName ); 
+		DEVPRINTF( "fparticle::_ResLoadCreate(): The file '%s' is not the correct version, you must update the file before trying to use it.\n", pszResName );
+		return FALSE;
+	}
+
+	// PC port: the file is cast straight onto FParticleDef_t, so a layout that
+	// has drifted from the data must not be accepted just because the version
+	// matches (retail v8 files are 1164 bytes).
+	if( nLoadedBytes < sizeof( FParticleDef_t ) ) {
+		DEVPRINTF( "fparticle::_ResLoadCreate(): The file '%s' is %u bytes but FParticleDef_t is %u; layout mismatch.\n",
+				   pszResName, nLoadedBytes, (u32)sizeof( FParticleDef_t ) );
 		return FALSE;
 	}
 
@@ -3162,6 +3172,8 @@ void fparticle_CalculateKeyFrame( FParticleKeyFrame_t *pKeyFrame, const FParticl
 
 	pKeyFrame->fSndUnitVolume = FMATH_FPOT( fUnitIntensity,		pMin->fSndUnitVolume,		pMax->fSndUnitVolume );
 	pKeyFrame->fSndPitchMultiplier = FMATH_FPOT( fUnitIntensity, pMin->fSndPitchMultiplier, pMax->fSndPitchMultiplier );
+	pKeyFrame->fSndPitchMultiplierMax = FMATH_FPOT( fUnitIntensity, pMin->fSndPitchMultiplierMax, pMax->fSndPitchMultiplierMax );
+	pKeyFrame->fSndRadius = FMATH_FPOT( fUnitIntensity,		pMin->fSndRadius,			pMax->fSndRadius );
 
 	pKeyFrame->NumPerBurst.ReceiveLerpOf( fUnitIntensity,		pMin->NumPerBurst,			pMax->NumPerBurst );
 	pKeyFrame->SecsBetweenBursts.ReceiveLerpOf( fUnitIntensity,	pMin->SecsBetweenBursts,	pMax->SecsBetweenBursts );
