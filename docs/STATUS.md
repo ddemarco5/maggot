@@ -97,7 +97,8 @@ Look at `build\Release\ma_win.log` and play level 1:
     vsynced (D3D9 reads the old DX8 interval 0 as "wait for vsync"); it now
     follows the Vertical sync box, so FPS in a window should go above the
     refresh rate with it off. "Borderless if windowed" (untick Fullscreen)
-    covers the monitor with a frameless window at desktop resolution; log line
+    covers the monitor with a frameless window; the selected mode is scaled to
+    fit it (pick the monitor's own resolution for 1:1); log line
 . **Alt-tab from exclusive fullscreen** - the engine used to swallow
     WM_ACTIVATEAPP(FALSE) (a multimonitor debugging trick), so D3D never
     minimized and alt-tab trapped you in the game; now only under a debugger.
