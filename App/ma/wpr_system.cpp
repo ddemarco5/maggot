@@ -168,6 +168,21 @@ static const u16 _anWprRetailCommonPhraseIndex[ WPR_DATATYPES_PHRASES_NON_PLATFO
 	_WPR_LITERAL_PHRASE( 0 ), 92, _WPR_LITERAL_PHRASE( 1 ), 93, 94, 95, 96, 97,	// 96
 	98,	// 104
 };
+
+// PC port: retail screen_table_names lists 37 screens, six names each; this
+// source has 35 screens. Retail dropped 'rename space' (never navigated to
+// here, drawn generically - shown with retail's closest 'error_create_ns'
+// no-space tables) and added three error screens after 'confirm format'.
+#define _WPR_RETAIL_SCREEN_COUNT		37
+
+static const u8 _anWprRetailScreenIndex[ WPR_DATATYPES_SCREEN_COUNT ] = {
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9,			// NONE .. NO_SAVE_WARNING
+	10, 11, 12, 13, 14, 15, 16, 17, 18, 19,	// ALREADY_EXISTS .. MULTI_EDIT_TYPES
+	20, 21, 22, 23, 24, 25, 26, 27, 28, 29,	// MULTI_NEW_TYPE .. WARNING_FORMATCARD
+	30, 31,									// ERROR_CREATE, ERROR_RENAME
+	35,										// ERROR_RENAME_SPACE -> error_create_ns
+	32, 33,									// DIFFICULTY_LEVEL, CONFIRM_FORMAT
+};
 static cchar *_pszControllerConfigs = "Controller_Configs";
 static cchar *_pszMusicTableName = "music";
 static cchar *_pszSoundTableName = "sound_fx_bank";
@@ -1993,10 +2008,11 @@ static BOOL _Init( void ) {
 	}
 	// get the number of fields in the table
 	i = fgamedata_GetNumFields( hTableNames );
-	if( i != (WPR_DATATYPES_SCREEN_COUNT*5) ) {
-		DEVPRINTF( "wpr_system::_Init() : The screen table names table contains %d entries, but %d are expected.\n", i, WPR_DATATYPES_SCREEN_COUNT );
+	BOOL bRetailScreenLayout = ( i == (_WPR_RETAIL_SCREEN_COUNT*6) );
+	if( !bRetailScreenLayout && i != (WPR_DATATYPES_SCREEN_COUNT*5) ) {
+		DEVPRINTF( "wpr_system::_Init() : The screen table names table contains %d entries, but %d (or retail's %d) are expected.\n", i, WPR_DATATYPES_SCREEN_COUNT*5, _WPR_RETAIL_SCREEN_COUNT*6 );
 		goto _EXIT_WITH_ERROR;
-	}	
+	}
 
 	//////////////////////////////////////
 	// load the table data for each screen
@@ -2010,10 +2026,25 @@ static BOOL _Init( void ) {
 		// grab a ptr to the screen data
 		pScreen = &Wpr_DataTypes_paScreenData[i];
 
+		// PC port: source-era tables give each screen five names (text xb/gc,
+		// one mesh table, buttons xb/gc); retail gives six (meshes also per
+		// platform) and has 37 screens - see _anWprRetailScreenIndex.
+		u32 nTextField, nMeshField, nButtonField;
+		if( bRetailScreenLayout ) {
+			u32 nBase = (u32)_anWprRetailScreenIndex[i] * 6;
+			nTextField = nBase + nPlatformOffset;
+			nMeshField = nBase + 2 + nPlatformOffset;
+			nButtonField = nBase + 4 + nPlatformOffset;
+		} else {
+			nTextField = nNameTableIndex + nPlatformOffset;
+			nMeshField = nNameTableIndex + 2;
+			nButtonField = nNameTableIndex + 3 + nPlatformOffset;
+			nNameTableIndex += 5;
+		}
+
 		///////////////////////////
 		// grab the text table name
-		pszTableName = (cchar *)fgamedata_GetPtrToFieldData( hTableNames, nNameTableIndex + nPlatformOffset, nDataType );
-		nNameTableIndex += 2;
+		pszTableName = (cchar *)fgamedata_GetPtrToFieldData( hTableNames, nTextField, nDataType );
 		if( fclib_stricmp( pszTableName, _pszNoTableUsed ) != 0 ) {
 			// init the text layout array
 			if( !wpr_datatypes_InitScreenTextLayoutArray( hFile, pszTableName, *pScreen, *_pStringTable ) ) { 
@@ -2027,8 +2058,7 @@ static BOOL _Init( void ) {
 
 		///////////////////////////
 		// grab the mesh table name
-		pszTableName = (cchar *)fgamedata_GetPtrToFieldData( hTableNames, nNameTableIndex, nDataType );
-		nNameTableIndex++;
+		pszTableName = (cchar *)fgamedata_GetPtrToFieldData( hTableNames, nMeshField, nDataType );
 		if( fclib_stricmp( pszTableName, _pszNoTableUsed ) != 0 ) {
 			// init the mesh layout array
 			if( !wpr_datatypes_InitScreenMeshLayoutArray( hFile, pszTableName, *pScreen, _nNumMeshes, _paMeshInsts ) ) {
@@ -2042,8 +2072,7 @@ static BOOL _Init( void ) {
 
 		/////////////////////////////
 		// grab the button table name
-		pszTableName = (cchar *)fgamedata_GetPtrToFieldData( hTableNames, nNameTableIndex + nPlatformOffset, nDataType );
-		nNameTableIndex += 2;
+		pszTableName = (cchar *)fgamedata_GetPtrToFieldData( hTableNames, nButtonField, nDataType );
 		if( fclib_stricmp( pszTableName, _pszNoTableUsed ) != 0 ) {
 			// init the button layout array
 			if( bWrappers ) {
