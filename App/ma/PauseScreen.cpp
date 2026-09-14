@@ -1343,6 +1343,15 @@ void CPauseScreen::Draw(CInventory *pInventory)
 		// This assumes a 4:3, x:y, window ratio, if otherwise, each axis must be scaled differently.
 		xfmTemp.BuildScale(pviewPrevious->HalfRes.x);
 		xfmWindow.ReceiveProductOf(xfmWindow, xfmTemp);
+		// PC port: on screens other than 4:3 the uniform scale ran y past the top and
+		// bottom (the frame was cropped) while the item text, placed by fractions of
+		// the screen height, stayed inside - so the cursor box drifted off the items.
+		// Scale y so +-0.75 spans the height, as the comment above prescribes.
+		{
+			f32 fYScale = ( pviewPrevious->HalfRes.y / 0.75f ) / pviewPrevious->HalfRes.x;
+			xfmWindow.m_MtxF.m_vUp.Mul( fYScale );
+			xfmWindow.m_MtxR.m_vUp.Mul( 1.0f / fYScale );
+		}
 		xfmWindow.PushModel();
 		//
 		////
