@@ -174,6 +174,7 @@
 #define IDC_BUTTON_CONTROLS             1156
 #define IDC_COMBO_ANISO                 1157
 #define IDC_COMBO_BRIGHTNESS            1158
+#define IDC_COMBO_TIMING                1159
 
 // Next default values for new objects
 // 
@@ -181,7 +182,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        134
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1159
+#define _APS_NEXT_CONTROL_VALUE         1160
 #define _APS_NEXT_SYMED_VALUE           103
 #endif
 #endif

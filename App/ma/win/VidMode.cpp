@@ -53,6 +53,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 	m_nFrameRateCap = CSettings::GetCurrent().GetFrameRateCap();
 	m_nAnisotropy = CSettings::GetCurrent().GetAnisotropy();
 	m_nBrightness = CSettings::GetCurrent().GetBrightness();
+	m_nGameTiming = CSettings::GetCurrent().GetGameTiming();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -82,6 +83,7 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO_FRAMECAP, m_ComboFrameCap);
 	DDX_Control(pDX, IDC_COMBO_ANISO, m_ComboAniso);
 	DDX_Control(pDX, IDC_COMBO_BRIGHTNESS, m_ComboBrightness);
+	DDX_Control(pDX, IDC_COMBO_TIMING, m_ComboTiming);
 }
 
 // PC port: anti-aliasing, vertical sync and shadow detail.
@@ -214,6 +216,18 @@ void CVidMode::FillQualityCombos( void ) {
 	}
 	m_ComboBrightness.SetCurSel( nSelect );
 
+	// Game timing: the game always simulates in 1/60 s steps like the Xbox;
+	// "Smooth" also draws frames in between, "60 Hz" draws once per step.
+	// The old variable step per frame is kept only for comparison.
+	m_ComboTiming.ResetContent();
+	nItem = m_ComboTiming.AddString( "Smooth (60 Hz game, any fps)" );
+	m_ComboTiming.SetItemData( nItem, 0 );
+	nItem = m_ComboTiming.AddString( "60 Hz (as simulated)" );
+	m_ComboTiming.SetItemData( nItem, 1 );
+	nItem = m_ComboTiming.AddString( "Variable step (old, unsafe)" );
+	m_ComboTiming.SetItemData( nItem, 2 );
+	m_ComboTiming.SetCurSel( ( m_nGameTiming <= 2 ) ? (int)m_nGameTiming : 0 );
+
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_BORDERLESS, m_bBorderlessWindow ? BST_CHECKED : BST_UNCHECKED );
@@ -243,6 +257,9 @@ void CVidMode::ReadQualityControls( void ) {
 
 	nItem = m_ComboBrightness.GetCurSel();
 	m_nBrightness = ( nItem == CB_ERR ) ? 0 : (s32)m_ComboBrightness.GetItemData( nItem ) - 3;
+
+	nItem = m_ComboTiming.GetCurSel();
+	m_nGameTiming = ( nItem == CB_ERR ) ? 0 : (u32)m_ComboTiming.GetItemData( nItem );
 }
 
 
@@ -340,6 +357,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_nFrameRateCap = m_nFrameRateCap;	// PC port
 	Settings.m_nAnisotropy = m_nAnisotropy;	// PC port
 	Settings.m_nBrightness = m_nBrightness;	// PC port
+	Settings.m_nGameTiming = m_nGameTiming;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 

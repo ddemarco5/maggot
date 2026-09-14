@@ -72,6 +72,7 @@ public:
 	u32 GetFrameRateCap()			{ return m_nFrameRateCap; }				// PC port
 	u32 GetAnisotropy()				{ return m_nAnisotropy; }				// PC port
 	s32 GetBrightness()				{ return m_nBrightness; }				// PC port
+	u32 GetGameTiming()				{ return m_nGameTiming; }				// PC port: see m_nGameTiming
 	f32 GetUnitGamma()				{ return 0.5f + 0.08f * (f32)m_nBrightness; }	// PC port: fvid_SetGamma value
 
 	// INPUT EMULATION
@@ -135,6 +136,7 @@ private:
 	u32 m_nFrameRateCap;			// PC port: frames per second, 0 = unlimited
 	u32 m_nAnisotropy;				// PC port: 1 = trilinear, 2-16 = anisotropic
 	s32 m_nBrightness;				// PC port: -3..+3, 0 = normal
+	u32 m_nGameTiming;				// PC port: 0 = 60 Hz ticks drawn smoothly between, 1 = 60 Hz ticks drawn as simulated, 2 = one variable step per frame (old)
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

@@ -430,6 +430,8 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.fLoop_FrameRateCap = (f32)CSettings::GetCurrent().GetFrameRateCap();	// PC port: [VIDEO] FRAME RATE CAP
 	Fang_ConfigDefs.nTex_MaxAnisotropy = CSettings::GetCurrent().GetAnisotropy();	// PC port: [VIDEO] ANISOTROPY
 	Fang_ConfigDefs.fVid_UnitGamma = CSettings::GetCurrent().GetUnitGamma();	// PC port: [VIDEO] BRIGHTNESS
+	Fang_ConfigDefs.fLoop_FixedTickHz = ( CSettings::GetCurrent().GetGameTiming() == 2 ) ? 0.0f : 60.0f;	// PC port: [VIDEO] GAME TIMING
+	Fang_ConfigDefs.bLoop_InterpolateTicks = ( CSettings::GetCurrent().GetGameTiming() == 0 );
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;
 	Fang_ConfigDefs.bCheckPoint_StartupSystem = TRUE;
 	Fang_ConfigDefs.nText_MaxCharsPerFrame = 550;
@@ -735,6 +737,8 @@ void CMa_winDlg::OnVideoMode() {
 	Fang_ConfigDefs.fLoop_FrameRateCap = (f32)CSettings::GetCurrent().GetFrameRateCap();
 	Fang_ConfigDefs.nTex_MaxAnisotropy = CSettings::GetCurrent().GetAnisotropy();
 	Fang_ConfigDefs.fVid_UnitGamma = CSettings::GetCurrent().GetUnitGamma();
+	Fang_ConfigDefs.fLoop_FixedTickHz = ( CSettings::GetCurrent().GetGameTiming() == 2 ) ? 0.0f : 60.0f;
+	Fang_ConfigDefs.bLoop_InterpolateTicks = ( CSettings::GetCurrent().GetGameTiming() == 0 );
 
 	UpdateData( VARS_TO_CONTROLS );
 

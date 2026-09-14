@@ -33,6 +33,7 @@ CSettings::CSettings() {
 	m_nFrameRateCap = 0;
 	m_nAnisotropy = 1;
 	m_nBrightness = 0;
+	m_nGameTiming = 0;
 	_nRefCount++;
 	ASSERT( _nRefCount == 1 );
 	//_sSettingsFilename = "";
@@ -145,6 +146,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomFloat(	"VIDEO", "UNIT FSAA",			m_fUnitFSAA );	
 	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2 or 4 times the Xbox shadow maps
 	WriteCustomInt(		"VIDEO", "BRIGHTNESS",			m_nBrightness );	// PC port: -3..+3 gamma steps, exclusive fullscreen only
+	WriteCustomInt(		"VIDEO", "GAME TIMING",			m_nGameTiming );	// PC port: 0 smooth, 1 60 Hz, 2 variable step
 	WriteCustomInt(		"VIDEO", "ANISOTROPY",			m_nAnisotropy );	// PC port: 1 = trilinear (Xbox), 2/4/8/16 = anisotropic filtering
 	WriteCustomInt(		"VIDEO", "FRAME RATE CAP",		m_nFrameRateCap );	// PC port: frames per second, 0 = unlimited
 	WriteCustomInt(		"VIDEO", "RENDER SCALE",		m_nRenderScale );	// PC port: 1, or 2 = render at twice the resolution and scale down
@@ -212,6 +214,8 @@ void CSettings::GetCommonDataFromFile() {
 		m_nBrightness = ReadCustomInt( "VIDEO", "BRIGHTNESS", 0 );
 		if( m_nBrightness < -3 ) m_nBrightness = -3;
 		if( m_nBrightness > 3 ) m_nBrightness = 3;
+		m_nGameTiming = ReadCustomInt( "VIDEO", "GAME TIMING", 0 );
+		if( m_nGameTiming > 2 ) m_nGameTiming = 0;
 
 		// read our VIDEO settings
 		ReadCustomString( "INPUT EMULATION", "DEV NAME", "", szTempString, _MAX_PATH );
