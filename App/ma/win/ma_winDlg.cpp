@@ -8,6 +8,7 @@
 #include "fang.h"
 #include "pickdir.h"
 #include "VidMode.h"
+#include "ControlsDlg.h"
 #include "floop.h"
 #include "fversion.h"
 #include "pickasset.h"
@@ -149,6 +150,7 @@ BEGIN_MESSAGE_MAP(CMa_winDlg, CDialog)
 	ON_BN_CLICKED(IDC_60FPS, On60fps)
 	ON_BN_CLICKED(IDC_REALTIME_FPS, OnRealtimeFps)
 	ON_BN_CLICKED(IDC_BUTTON_INPUT_EMULATION, OnInputMapper)
+	ON_BN_CLICKED(IDC_BUTTON_CONTROLS, OnControls)
 	ON_BN_CLICKED(IDC_JPEG, OnJpegClick)
 	ON_BN_CLICKED(IDC_TGA, OnTgaClick)
 	ON_BN_CLICKED(IDC_XBOX, OnXbox)
@@ -1005,6 +1007,12 @@ void CMa_winDlg::OnRealtimeFps() {
 		gameloop_SetAnimPlaybackRate( GAMELOOP_ANIM_PLAYBACK_REALTIME );
 	}
 	UpdateData( VARS_TO_CONTROLS );
+}
+
+// PC port: keyboard and mouse bindings (controls.ini).
+void CMa_winDlg::OnControls() {
+	CControlsDlg oControlsDlg;
+	oControlsDlg.DoModal();
 }
 
 void CMa_winDlg::OnInputMapper() {

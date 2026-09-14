@@ -72,7 +72,10 @@ Look at `build\Release\ma_win.log` and play level 1:
     acceleration, cursor hidden and confined in gameplay, free in menus),
     Mouse1/2 fire, Space jump, E action, Q/G or wheel for weapons, Esc pause.
     Bindings and sensitivity in `build\Release\controls.ini` (created on first
-    run). Log: `[ FKBM ]`. Also: mouse aims the Sentinel turret, AA gun and
+    run), editable from the shell's new "Keyboard & Mouse..." button (list of
+    gameplay and menu actions; Set/Add capture a key, mouse button or wheel;
+    Clear; Reset all; sensitivity and invert Y) - applies on the next Run.
+    Log: `[ FKBM ]`. Also: mouse aims the Sentinel turret, AA gun and
     possessed sentries; A/D steer the Rat.
     In menus (front end, pause screen, message boxes, level complete) the keys
     switch to `[MenuBindings]`: arrows/WASD/wheel move, Enter/Space accept,
@@ -171,7 +174,7 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 2. Framerate independence: leftovers in known issues; revisit whatever the
    test run shows.
 3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
-   are done), an in-game remap screen (bindings are in controls.ini). The
+   are done), an in-game remap screen (the shell has a Keyboard & Mouse dialog for controls.ini). The
    Loader already gets mouse look through the bot yaw/pitch handlers and the
    Rat gun is a site weapon (covered); the Rat camera heights still read
    the stick.

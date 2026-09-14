@@ -10,6 +10,8 @@
 #define IDD_VIDMODE                     129
 #define IDD_ASSET_PICKER                130
 #define IDD_INPUT_EMULATION             131
+#define IDD_CONTROLS                    132
+#define IDD_KEYCAPTURE                  133
 #define IDC_30FPS                       1000
 #define IDC_3D_COLOR                    1001
 #define IDC_60FPS                       1002
@@ -161,14 +163,23 @@
 #define IDC_CHECK_BORDERLESS            1145
 #define IDC_COMBO_RENDERSCALE           1146
 #define IDC_COMBO_FRAMECAP              1147
+#define IDC_LIST_BINDINGS               1148
+#define IDC_BUTTON_SETKEY               1149
+#define IDC_BUTTON_ADDKEY               1150
+#define IDC_BUTTON_CLEARKEYS            1151
+#define IDC_BUTTON_DEFAULTS             1152
+#define IDC_EDIT_SENSITIVITY            1153
+#define IDC_CHECK_INVERTY               1154
+#define IDC_STATIC_CAPTURE              1155
+#define IDC_BUTTON_CONTROLS             1156
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        132
+#define _APS_NEXT_RESOURCE_VALUE        134
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1148
+#define _APS_NEXT_CONTROL_VALUE         1157
 #define _APS_NEXT_SYMED_VALUE           103
 #endif
 #endif

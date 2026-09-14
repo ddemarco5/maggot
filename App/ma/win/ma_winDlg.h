@@ -80,6 +80,7 @@ protected:
 	afx_msg void On60fps();
 	afx_msg void OnRealtimeFps();
 	afx_msg void OnInputMapper();
+	afx_msg void OnControls();	// PC port
 	afx_msg void OnJpegClick();
 	afx_msg void OnTgaClick();
 	afx_msg void OnXbox();

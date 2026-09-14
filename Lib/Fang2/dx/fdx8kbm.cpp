@@ -13,17 +13,17 @@
 #include "fdx8vid.h"
 #include "fvid.h"
 
-#define _INI_FILENAME			"controls.ini"
-#define _INI_SECTION_BINDINGS	"Bindings"
-#define _INI_SECTION_MENU_BINDINGS	"MenuBindings"
-#define _INI_SECTION_MOUSE		"Mouse"
+#define _INI_FILENAME			FKBM_INI_FILENAME
+#define _INI_SECTION_BINDINGS	FKBM_INI_SECTION_BINDINGS
+#define _INI_SECTION_MENU_BINDINGS	FKBM_INI_SECTION_MENU
+#define _INI_SECTION_MOUSE		FKBM_INI_SECTION_MOUSE
 
-#define _CODE_MOUSE_BUTTON_1	0x100	// Mouse1..Mouse5 = 0x100..0x104
-#define _CODE_WHEEL_UP			0x110
-#define _CODE_WHEEL_DOWN		0x111
-#define _CODE_COUNT				0x120
+#define _CODE_MOUSE_BUTTON_1	FKBM_CODE_MOUSE1
+#define _CODE_WHEEL_UP			FKBM_CODE_WHEEL_UP
+#define _CODE_WHEEL_DOWN		FKBM_CODE_WHEEL_DOWN
+#define _CODE_COUNT				FKBM_CODE_COUNT
 
-#define _MAX_BINDINGS_PER_ACTION	4
+#define _MAX_BINDINGS_PER_ACTION	FKBM_MAX_BINDINGS_PER_ACTION
 #define _WHEEL_PULSE_SAMPLES		3		// a wheel notch reads as a press for this many pad samples
 
 #define _BASE_DEGREES_PER_COUNT	0.022f	// the common "m_yaw" scale, so sensitivities carry over from other games
@@ -227,17 +227,9 @@ static u64 _CodeOutputs( u32 nSet, u32 nCode ) {
 static void _LoadSettings( void ) {
 	char szPath[ MAX_PATH ], szValue[ 256 ];
 
-	GetModuleFileNameA( NULL, szPath, sizeof( szPath ) );
-	char *pszSlash = strrchr( szPath, '\\' );
-	if( pszSlash ) {
-		pszSlash[ 1 ] = 0;
-	} else {
-		szPath[ 0 ] = 0;
-	}
-	if( fclib_strlen( szPath ) + sizeof( _INI_FILENAME ) >= sizeof( szPath ) ) {
+	if( !fkbm_GetIniPath( szPath, sizeof( szPath ) ) ) {
 		return;
 	}
-	fclib_strcat( szPath, _INI_FILENAME );
 
 	for( u32 nSet = 0; nSet < 2; ++nSet ) {
 		const _ActionSet_t *pSet = &_aSets[ nSet ];
@@ -530,4 +522,68 @@ void fkbm_RequestMouseCapture( void ) {
 void fkbm_UseMenuBindings( void ) {
 	_uMenuNoteFrame = FVid_nFrameCounter;
 	_bMenuNoted = TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------------------------
+// Binding table queries (see fkbm.h)
+
+u32 fkbm_GetActionCount( BOOL bMenuSet ) {
+	return _aSets[ bMenuSet ? _SET_MENU : _SET_GAMEPLAY ].nActionCount;
+}
+
+cchar *fkbm_GetActionName( BOOL bMenuSet, u32 nAction ) {
+	const _ActionSet_t *pSet = &_aSets[ bMenuSet ? _SET_MENU : _SET_GAMEPLAY ];
+	return ( nAction < pSet->nActionCount ) ? pSet->paActions[ nAction ].pszName : NULL;
+}
+
+cchar *fkbm_GetActionDefault( BOOL bMenuSet, u32 nAction ) {
+	const _ActionSet_t *pSet = &_aSets[ bMenuSet ? _SET_MENU : _SET_GAMEPLAY ];
+	return ( nAction < pSet->nActionCount ) ? pSet->paActions[ nAction ].pszDefault : NULL;
+}
+
+cchar *fkbm_GetCodeName( u32 nCode ) {
+	// Letters and digits are their own names; F1-F12 are built.
+	static const char *const _apszSingle[ 36 ] = {
+		"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+		"0","1","2","3","4","5","6","7","8","9",
+	};
+	static const char *const _apszF[ 12 ] = { "F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12" };
+
+	if( nCode >= 'A' && nCode <= 'Z' ) {
+		return _apszSingle[ nCode - 'A' ];
+	}
+	if( nCode >= '0' && nCode <= '9' ) {
+		return _apszSingle[ 26 + ( nCode - '0' ) ];
+	}
+	if( nCode >= VK_F1 && nCode <= VK_F12 ) {
+		return _apszF[ nCode - VK_F1 ];
+	}
+	for( u32 i = 0; i < sizeof( _aKeyNames ) / sizeof( _aKeyNames[ 0 ] ); ++i ) {
+		if( _aKeyNames[ i ].nCode == nCode ) {
+			return _aKeyNames[ i ].pszName;
+		}
+	}
+	return NULL;
+}
+
+u32 fkbm_ParseCodeName( cchar *pszName ) {
+	return ( pszName && pszName[ 0 ] ) ? _ParseKeyName( pszName ) : 0;
+}
+
+BOOL fkbm_GetIniPath( char *pszPath, u32 nPathSize ) {
+	char szPath[ MAX_PATH ];
+
+	GetModuleFileNameA( NULL, szPath, sizeof( szPath ) );
+	char *pszSlash = strrchr( szPath, '\\' );
+	if( pszSlash ) {
+		pszSlash[ 1 ] = 0;
+	} else {
+		szPath[ 0 ] = 0;
+	}
+	if( fclib_strlen( szPath ) + sizeof( _INI_FILENAME ) > nPathSize ) {
+		return FALSE;
+	}
+	fclib_strcpy( pszPath, szPath );
+	fclib_strcat( pszPath, _INI_FILENAME );
+	return TRUE;
 }

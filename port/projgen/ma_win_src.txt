@@ -251,6 +251,7 @@
 ../App/ma/weapon_tether.cpp
 ../App/ma/weapon_wrench.cpp
 ../App/ma/win/fangpch.cpp
+../App/ma/win/ControlsDlg.cpp
 ../App/ma/win/FileInfo.cpp
 ../App/ma/win/InputEmulation.cpp
 ../App/ma/win/ma_win.cpp

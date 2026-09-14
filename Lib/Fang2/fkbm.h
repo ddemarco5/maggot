@@ -46,6 +46,27 @@ extern void fkbm_RequestMouseCapture( void );
 // gameplay [Bindings], until a frame passes without a call.
 extern void fkbm_UseMenuBindings( void );
 
+// Binding table queries, for a remapping UI (the ma_win shell's Keyboard &
+// Mouse dialog). Work without fkbm_Install(). Codes are Windows virtual keys
+// below 0x100, then the mouse codes below.
+#define FKBM_CODE_MOUSE1		0x100	// Mouse1..Mouse5 = 0x100..0x104
+#define FKBM_CODE_WHEEL_UP		0x110
+#define FKBM_CODE_WHEEL_DOWN	0x111
+#define FKBM_CODE_COUNT			0x120
+
+#define FKBM_INI_FILENAME			"controls.ini"
+#define FKBM_INI_SECTION_BINDINGS	"Bindings"
+#define FKBM_INI_SECTION_MENU		"MenuBindings"
+#define FKBM_INI_SECTION_MOUSE		"Mouse"
+#define FKBM_MAX_BINDINGS_PER_ACTION	4
+
+extern u32 fkbm_GetActionCount( BOOL bMenuSet );
+extern cchar *fkbm_GetActionName( BOOL bMenuSet, u32 nAction );		// the controls.ini key
+extern cchar *fkbm_GetActionDefault( BOOL bMenuSet, u32 nAction );	// comma separated key names
+extern cchar *fkbm_GetCodeName( u32 nCode );		// controls.ini spelling, or NULL if the code can't be bound
+extern u32 fkbm_ParseCodeName( cchar *pszName );	// 0 if unknown
+extern BOOL fkbm_GetIniPath( char *pszPath, u32 nPathSize );		// controls.ini beside the executable
+
 #endif	// FANG_PLATFORM_WIN
 
 #endif	// _FKBM_H_
