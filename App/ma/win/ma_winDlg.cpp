@@ -423,6 +423,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 256 * 1024));	// PC port: was 36MB, sized for the Xbox 64MB budget
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();	// PC port: [VIDEO] SHADOW RESOLUTION SCALE
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();	// PC port: [VIDEO] WIDESCREEN HOR PLUS
+	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();	// PC port: [VIDEO] BORDERLESS WINDOW
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;
 	Fang_ConfigDefs.bCheckPoint_StartupSystem = TRUE;
 	Fang_ConfigDefs.nText_MaxCharsPerFrame = 550;
@@ -723,6 +724,7 @@ void CMa_winDlg::OnVideoMode() {
 	// level takes effect on the next run.
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
+	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
 
 	UpdateData( VARS_TO_CONTROLS );
 

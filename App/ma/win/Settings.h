@@ -67,6 +67,7 @@ public:
 	f32 GetUnitFSAA()			{ return m_fUnitFSAA; }
 	u32 GetShadowResolutionScale()	{ return m_nShadowResolutionScale; }	// PC port
 	BOOL GetWidescreenHorPlus()		{ return m_bWidescreenHorPlus; }		// PC port
+	BOOL GetBorderlessWindow()		{ return m_bBorderlessWindow; }			// PC port
 
 	// INPUT EMULATION
 	cchar *GetInputEmulationDevName()	{ return (cchar *)m_sInputEmulationDevName; }
@@ -124,6 +125,7 @@ private:
 	f32 m_fUnitFSAA;
 	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4 times the Xbox shadow map sizes
 	BOOL m_bWidescreenHorPlus;		// PC port: widen the horizontal FOV on displays wider than 4:3
+	BOOL m_bBorderlessWindow;		// PC port: windowed modes cover the monitor without a frame
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

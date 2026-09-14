@@ -84,7 +84,12 @@ Look at `build\Release\ma_win.log` and play level 1:
     screen). Full screen views wider than 4:3 now keep the 4:3 vertical view
     and widen horizontally (Hor+). Video dialog check box "Widescreen: wider
     view (Hor+)", ini `[VIDEO] WIDESCREEN HOR PLUS`. Check aiming, the sniper
-    scope zoom and split screen (unchanged). The 2D HUD still stretches.
+. **Windowed vsync and borderless window** - windowed mode was always
+    vsynced (D3D9 reads the old DX8 interval 0 as "wait for vsync"); it now
+    follows the Vertical sync box, so FPS in a window should go above the
+    refresh rate with it off. "Borderless if windowed" (untick Fullscreen)
+    covers the monitor with a frameless window at desktop resolution; log line
+    `fvid: borderless window WxH`. Check alt-tab in and out.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 

@@ -2376,25 +2376,45 @@ static BOOL _CreateWindow( void )
 
 		_RegisterWindowsClass();
 
-		if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
+		int nWindowX = CW_USEDEFAULT, nWindowY = CW_USEDEFAULT;
+
+		if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED )
 		{
 			nWindowStyle = WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_MINIMIZEBOX | WS_SYSMENU;
-		} 
-		else 
+		}
+		else
 		{
 			nWindowStyle = WS_POPUP | WS_VISIBLE;
 		}
 
 		SetRect( &Rect, 0, 0, FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
-		AdjustWindowRect( &Rect, nWindowStyle, FALSE );
+
+		// PC port: a borderless window covering the adapter's monitor ("borderless
+		// fullscreen"). Alt-tab is instant and never loses the device; the back
+		// buffer follows the client area, so it renders at the desktop resolution.
+		MONITORINFO MonitorInfo;
+		MonitorInfo.cbSize = sizeof( MonitorInfo );
+		if( ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) && Fang_ConfigDefs.bVid_BorderlessWindow &&
+			GetMonitorInfo( FDX8_pD3D->GetAdapterMonitor( _CurAdapterInfo.nD3DAdapterIndex ), &MonitorInfo ) )
+		{
+			nWindowStyle = WS_POPUP | WS_VISIBLE;
+			Rect = MonitorInfo.rcMonitor;
+			nWindowX = Rect.left;
+			nWindowY = Rect.top;
+			DEVPRINTF( "fvid: borderless window %dx%d at %d,%d.\n", Rect.right - Rect.left, Rect.bottom - Rect.top, nWindowX, nWindowY );
+		}
+		else
+		{
+			AdjustWindowRect( &Rect, nWindowStyle, FALSE );
+		}
 
 #ifdef _UNICODE
 		static TCHAR wszTitle[MAX_PATH];
 		MultiByteToWideChar( CP_THREAD_ACP, MB_PRECOMPOSED, FVid_Win.szWindowTitle, strlen( FVid_Win.szWindowTitle ), wszTitle, sizeof( wszTitle ) );
-		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, wszTitle, nWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
+		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, wszTitle, nWindowStyle, nWindowX, nWindowY,
 							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
 #else
-		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, FVid_Win.szWindowTitle, nWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
+		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, FVid_Win.szWindowTitle, nWindowStyle, nWindowX, nWindowY,
 							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
 #endif
 	} 
@@ -2441,14 +2461,10 @@ static BOOL _CreateWindow( void )
 		_nRefreshRate = D3DPRESENT_RATE_DEFAULT;
 	}
 
-	if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
-	{
-		_nPresentationInterval = 0;
-	} 
-	else 
-	{
-		_nPresentationInterval = _ComputePresentationInterval( &FVid_Win.nSwapInterval, &_DeviceCaps );
-	}
+	// PC port: windowed mode used 0 here, which DX8 required but D3D9 reads as
+	// D3DPRESENT_INTERVAL_DEFAULT - wait for vsync - so a window was always
+	// capped to the refresh rate. D3D9 honours the interval in a window too.
+	_nPresentationInterval = _ComputePresentationInterval( &FVid_Win.nSwapInterval, &_DeviceCaps );
 
 #if FANG_PLATFORM_WIN
 	if( _DeviceCaps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT ) 
