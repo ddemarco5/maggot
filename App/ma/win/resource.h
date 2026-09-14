@@ -157,6 +157,7 @@
 #define IDC_COMBO_FSAA                  1141
 #define IDC_COMBO_SHADOWS               1142
 #define IDC_CHECK_VSYNC                 1143
+#define IDC_CHECK_HORPLUS               1144
 
 // Next default values for new objects
 // 
@@ -164,7 +165,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        132
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1144
+#define _APS_NEXT_CONTROL_VALUE         1145
 #define _APS_NEXT_SYMED_VALUE           103
 #endif
 #endif

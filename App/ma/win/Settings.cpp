@@ -27,6 +27,7 @@ static CString _sAppName;
 CSettings::CSettings() {
 	m_bReadCommonDataFromFile = TRUE;
 	m_nShadowResolutionScale = 1;
+	m_bWidescreenHorPlus = TRUE;
 	_nRefCount++;
 	ASSERT( _nRefCount == 1 );
 	//_sSettingsFilename = "";
@@ -138,6 +139,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "MODE SWAP INTERVAL",	m_nSwapInterval );
 	WriteCustomFloat(	"VIDEO", "UNIT FSAA",			m_fUnitFSAA );	
 	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2 or 4 times the Xbox shadow maps
+	WriteCustomInt(		"VIDEO", "WIDESCREEN HOR PLUS",	m_bWidescreenHorPlus );	// PC port: 1 = wider view on widescreen, 0 = Xbox (crops top and bottom)
 
 	// save our INPUT EMULATION settings
 	WriteCustomString(	"INPUT EMULATION", "DEV NAME",	(cchar *)m_sInputEmulationDevName );
@@ -192,6 +194,7 @@ void CSettings::GetCommonDataFromFile() {
 		m_nSwapInterval = ReadCustomInt( "VIDEO", "MODE SWAP INTERVAL", 0 );
 		m_fUnitFSAA = ReadCustomFloat( "VIDEO", "UNIT FSAA", 0 );
 		m_nShadowResolutionScale = ReadCustomInt( "VIDEO", "SHADOW RESOLUTION SCALE", 1 );
+		m_bWidescreenHorPlus = ReadCustomInt( "VIDEO", "WIDESCREEN HOR PLUS", 1 ) != 0;
 
 		// read our VIDEO settings
 		ReadCustomString( "INPUT EMULATION", "DEV NAME", "", szTempString, _MAX_PATH );

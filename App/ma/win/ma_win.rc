@@ -231,6 +231,8 @@ BEGIN
                     WS_VSCROLL | WS_TABSTOP
     CONTROL         "Vertical sync",IDC_CHECK_VSYNC,"Button",
                     BS_AUTOCHECKBOX | WS_TABSTOP,340,56,60,10
+    CONTROL         "Widescreen: wider view (Hor+)",IDC_CHECK_HORPLUS,"Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP,117,76,120,10
 END
 
 IDD_INPUT_EMULATION DIALOGEX 0, 0, 343, 442

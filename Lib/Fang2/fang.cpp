@@ -193,6 +193,7 @@ void fang_Init( void ) {
 
 	Fang_ConfigDefs.nPadio_MaxSamplesPerSec = 125;
 	Fang_ConfigDefs.nShadow_ResolutionScale = 1;
+	Fang_ConfigDefs.bViewport_WidescreenHorPlus = TRUE;
 	
 	Fang_ConfigDefs.nFile_MaxSimultaneousFilesOpen = 32;
 

@@ -67,6 +67,7 @@ protected:
 
 	BOOL m_bAutoSelectBestMode;
 	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4
+	BOOL m_bWidescreenHorPlus;		// PC port
 
 	void FillQualityCombos( void );	// PC port
 	void ReadQualityControls( void );	// PC port

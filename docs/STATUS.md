@@ -79,7 +79,12 @@ Look at `build\Release\ma_win.log` and play level 1:
     screenshots still save and edges look smoothed.
 13. **Movies scaled to fit** - cutscenes and the attract movie used to sit
     unscaled in the middle of the screen; they now fill the height with the
-    movie's aspect ratio, and must still play with AA on.
+. **Widescreen field of view** - at 16:9 the game used to keep the 4:3
+    horizontal FOV and crop the top and bottom (Xbox behaviour on a wide
+    screen). Full screen views wider than 4:3 now keep the 4:3 vertical view
+    and widen horizontally (Hor+). Video dialog check box "Widescreen: wider
+    view (Hor+)", ini `[VIDEO] WIDESCREEN HOR PLUS`. Check aiming, the sniper
+    scope zoom and split screen (unchanged). The 2D HUD still stretches.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 

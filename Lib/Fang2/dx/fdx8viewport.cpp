@@ -569,6 +569,22 @@ static void _InitViewport( FViewport_t *pViewport, FViewportType_e nType, f32 fH
 	//FASSERT( (nScreenTopY + nHeight) <= (pTexDef ? pTexDef->TexInfo.nTexelsDown : FVid_Mode.nPixelsDown) );
 	FASSERT( pTexDef==NULL || (pTexDef->TexInfo.nFlags & FTEX_FLAG_RENDERTARGET) );
 
+	// PC port: the game gives cameras a horizontal FOV and lets the vertical one
+	// follow the aspect ratio, which suited a 4:3 TV but crops the top and bottom
+	// of a widescreen display. For a full screen view wider than 4:3, treat the
+	// FOV as the 4:3 one and widen the horizontal FOV instead (Hor+), keeping the
+	// vertical view the Xbox showed. Split screen halves, render targets and HUD
+	// mesh boxes are left alone.
+	if( Fang_ConfigDefs.bViewport_WidescreenHorPlus && nType == FVIEWPORT_TYPE_PERSPECTIVE && fHalfFOVY == 0.0f && pTexDef == NULL &&
+		nScreenLeftX == 0 && nScreenTopY == 0 && nWidth == FVid_Mode.nPixelsAcross && nHeight == FVid_Mode.nPixelsDown &&
+		( nWidth * 3 ) > ( nHeight * 4 ) ) {
+
+		f32 fSin, fCos;
+		fmath_SinCos( fHalfFOVX, &fSin, &fCos );
+		f32 fTanHalfFOVY = ( fSin / fCos ) * 0.75f;
+		fHalfFOVX = fmath_Atan( fTanHalfFOVY * (f32)nWidth / (f32)nHeight, 1.0f );
+	}
+
 	pViewport->nType = nType;
 	pViewport->pTexDef = pTexDef;
 

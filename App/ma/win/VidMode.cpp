@@ -47,6 +47,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 		m_CurrentVidWin.nSwapInterval = 0;
 	}
 	m_nShadowResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
+	m_bWidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -140,6 +141,7 @@ void CVidMode::FillQualityCombos( void ) {
 	m_ComboShadows.SetCurSel( nSelect );
 
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
+	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
 }
 
 void CVidMode::ReadQualityControls( void ) {
@@ -152,6 +154,7 @@ void CVidMode::ReadQualityControls( void ) {
 	m_nShadowResolutionScale = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboShadows.GetItemData( nItem );
 
 	m_CurrentVidWin.nSwapInterval = ( IsDlgButtonChecked( IDC_CHECK_VSYNC ) == BST_CHECKED ) ? 1 : 0;
+	m_bWidescreenHorPlus = ( IsDlgButtonChecked( IDC_CHECK_HORPLUS ) == BST_CHECKED );
 }
 
 
@@ -243,6 +246,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_nSwapInterval = pVidWin->nSwapInterval;
 	Settings.m_fUnitFSAA = pVidWin->fUnitFSAA;
 	Settings.m_nShadowResolutionScale = m_nShadowResolutionScale;	// PC port
+	Settings.m_bWidescreenHorPlus = m_bWidescreenHorPlus;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 

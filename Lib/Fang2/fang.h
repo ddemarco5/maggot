@@ -509,6 +509,7 @@ typedef struct {
 	u32 nPadio_MaxSamplesPerSec;			// The maximum number of samples polled from the input devices per second
 
 	u32 nShadow_ResolutionScale;			// PC port: shadow map size multiplier (1 = Xbox sizes, 2, or 4)
+	BOOL bViewport_WidescreenHorPlus;		// PC port: TRUE = full screen views wider than 4:3 widen the horizontal FOV (see fdx8viewport.cpp)
 
 	u32 nFile_MaxSimultaneousFilesOpen;		// The maximum number of files that can be open at once.
 
