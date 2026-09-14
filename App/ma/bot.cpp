@@ -3981,7 +3981,13 @@ void CBot::HandleCollision( void ) {
 
 	f32 fSnapToSurfaceDist;
 	if ( bIsOnGround ) {
-		fSnapToSurfaceDist = __GROUND_STICKY_HACKY * FLoop_fPreviousLoopSecs; 
+		fSnapToSurfaceDist = __GROUND_STICKY_HACKY * FLoop_fPreviousLoopSecs;
+		// PC port: a foot impact leaves the sphere a fixed 0.025 ft (+0.001) above
+		// the floor, so above ~385 fps this downward probe no longer reaches it:
+		// the bot flickered between ground and air, bounced, and dropped its
+		// sticky parent - a lift then treated the rider as an obstruction and
+		// reversed. Never probe less than a 60 Hz frame would.
+		FMATH_CLAMPMIN( fSnapToSurfaceDist, __GROUND_STICKY_HACKY / 60.0f );
 	} else {
 		fSnapToSurfaceDist = 0.f; 
 	}
