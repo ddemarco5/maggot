@@ -331,6 +331,7 @@
     <ClCompile Include="..\App\ma\weapon_wrench.cpp" />
     <ClCompile Include="..\App\ma\win\fangpch.cpp" />
     <ClCompile Include="..\App\ma\win\ControlsDlg.cpp" />
+    <ClCompile Include="..\App\ma\win\LauncherDlg.cpp" />
     <ClCompile Include="..\App\ma\win\FileInfo.cpp" />
     <ClCompile Include="..\App\ma\win\InputEmulation.cpp" />
     <ClCompile Include="..\App\ma\win\ma_win.cpp" />

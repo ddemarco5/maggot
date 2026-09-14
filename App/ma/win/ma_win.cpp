@@ -15,6 +15,7 @@ static char THIS_FILE[] = __FILE__;
 cchar *Mawin_pszExeName;
 BOOL Mawin_bAutoRun;
 BOOL Mawin_bAutoPlay;
+BOOL Mawin_bPlayerMode;
 char Mawin_pszFullAppPath[256];
 
 /////////////////////////////////////////////////////////////////////////////
@@ -64,7 +65,10 @@ BOOL CMa_winApp::InitInstance()
 
 	// PC port: "play" (or -play, /play) runs the game like autorun but boots
 	// into the retail front end rather than Development Mode.
+	// Without "dev" (or "autorun", which boots Development Mode) players get the
+	// launcher and never see the development shell.
 	Mawin_bAutoPlay = FALSE;
+	Mawin_bPlayerMode = !Mawin_bAutoRun;
 	{
 		int nPos = 0;
 		CString sToken;
@@ -73,6 +77,9 @@ BOOL CMa_winApp::InitInstance()
 			if( sToken == "play" ) {
 				Mawin_bAutoRun = TRUE;
 				Mawin_bAutoPlay = TRUE;
+				Mawin_bPlayerMode = TRUE;
+			} else if( sToken == "dev" ) {
+				Mawin_bPlayerMode = FALSE;
 			}
 		}
 	}

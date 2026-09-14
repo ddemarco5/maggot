@@ -27,6 +27,8 @@
 static char THIS_FILE[] = __FILE__;
 #endif
 
+BOOL CVidMode::m_bPlayerMode = FALSE;	// PC port
+
 #define _VARS_TO_CONTROLS	FALSE
 #define _CONTROLS_TO_VARS	TRUE
 
@@ -83,7 +85,6 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO_FRAMECAP, m_ComboFrameCap);
 	DDX_Control(pDX, IDC_COMBO_ANISO, m_ComboAniso);
 	DDX_Control(pDX, IDC_COMBO_BRIGHTNESS, m_ComboBrightness);
-	DDX_Control(pDX, IDC_COMBO_TIMING, m_ComboTiming);
 }
 
 // PC port: anti-aliasing, vertical sync and shadow detail.
@@ -216,17 +217,6 @@ void CVidMode::FillQualityCombos( void ) {
 	}
 	m_ComboBrightness.SetCurSel( nSelect );
 
-	// Game timing: the game always simulates in 1/60 s steps like the Xbox;
-	// "Smooth" also draws frames in between, "60 Hz" draws once per step.
-	// The old variable step per frame is kept only for comparison.
-	m_ComboTiming.ResetContent();
-	nItem = m_ComboTiming.AddString( "Smooth (60 Hz game, any fps)" );
-	m_ComboTiming.SetItemData( nItem, 0 );
-	nItem = m_ComboTiming.AddString( "60 Hz (as simulated)" );
-	m_ComboTiming.SetItemData( nItem, 1 );
-	nItem = m_ComboTiming.AddString( "Variable step (old, unsafe)" );
-	m_ComboTiming.SetItemData( nItem, 2 );
-	m_ComboTiming.SetCurSel( ( m_nGameTiming <= 2 ) ? (int)m_nGameTiming : 0 );
 
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
@@ -258,8 +248,6 @@ void CVidMode::ReadQualityControls( void ) {
 	nItem = m_ComboBrightness.GetCurSel();
 	m_nBrightness = ( nItem == CB_ERR ) ? 0 : (s32)m_ComboBrightness.GetItemData( nItem ) - 3;
 
-	nItem = m_ComboTiming.GetCurSel();
-	m_nGameTiming = ( nItem == CB_ERR ) ? 0 : (u32)m_ComboTiming.GetItemData( nItem );
 }
 
 
@@ -399,6 +387,15 @@ BOOL CVidMode::OnInitDialog() {
 
 	((CButton *)GetDlgItem( IDC_CHECK_FULLSCREEN ))->SetCheck( m_bFullscreen );
 
+	// PC port: players always get the hardware renderer; the software and
+	// reference rasterizer choices are for development.
+	if( m_bPlayerMode ) {
+		m_nDeviceType = FVID_RENDERER_HARDWARE;
+		GetDlgItem( IDC_RADIO_HARDWARE )->ShowWindow( SW_HIDE );
+		GetDlgItem( IDC_RADIO_SOFTWARE )->ShowWindow( SW_HIDE );
+		GetDlgItem( IDC_RADIO_REFRAST )->ShowWindow( SW_HIDE );
+	}
+
 	UpdateData( _VARS_TO_CONTROLS );
 
 	FillQualityCombos();
@@ -470,7 +467,7 @@ void CVidMode::Enumerate() {
 		for( nDevIndex=0; nDevIndex<nDevCount; nDevIndex++ ) {
 			pDev = fvid_GetDeviceInfo( nDevIndex );
 
-			sDevice.Format( "%s%s", pDev->szName, (pDev->nFlags & FVID_DEVFLAG_HW_TNL) ? " (HWTnL)" : "" );
+			sDevice.Format( "%s%s", pDev->szName, ( !m_bPlayerMode && (pDev->nFlags & FVID_DEVFLAG_HW_TNL) ) ? " (HWTnL)" : "" );
 
 			nComboIndex = m_ComboDevice.AddString( (cchar *)sDevice );
 			m_ComboDevice.SetItemData( nComboIndex, nDevIndex );
@@ -587,7 +584,11 @@ void CVidMode::FillComboModeList() {
 					continue;
 				}
 #endif
-				sMode.Format( "%ub %ux%u (depth=%ub, stencil=%ub)", pMode->nColorBits, pMode->nPixelsAcross, pMode->nPixelsDown, pMode->nDepthBits, pMode->nStencilBits );
+				if( m_bPlayerMode ) {
+					sMode.Format( "%u x %u", pMode->nPixelsAcross, pMode->nPixelsDown );	// PC port
+				} else {
+					sMode.Format( "%ub %ux%u (depth=%ub, stencil=%ub)", pMode->nColorBits, pMode->nPixelsAcross, pMode->nPixelsDown, pMode->nDepthBits, pMode->nStencilBits );
+				}
 
 				nComboModeIndex = m_ComboMode.AddString( (cchar *)sMode );
 				m_ComboMode.SetItemData( nComboModeIndex, nModeIndex );

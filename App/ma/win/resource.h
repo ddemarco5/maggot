@@ -12,6 +12,7 @@
 #define IDD_INPUT_EMULATION             131
 #define IDD_CONTROLS                    132
 #define IDD_KEYCAPTURE                  133
+#define IDD_LAUNCHER                    134
 #define IDC_30FPS                       1000
 #define IDC_3D_COLOR                    1001
 #define IDC_60FPS                       1002
@@ -174,15 +175,18 @@
 #define IDC_BUTTON_CONTROLS             1156
 #define IDC_COMBO_ANISO                 1157
 #define IDC_COMBO_BRIGHTNESS            1158
-#define IDC_COMBO_TIMING                1159
+#define IDC_LAUNCHER_VIDEO              1160
+#define IDC_LAUNCHER_CONTROLS           1161
+#define IDC_LAUNCHER_TITLE              1162
+#define IDC_LAUNCHER_SUBTITLE           1163
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        134
+#define _APS_NEXT_RESOURCE_VALUE        135
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1160
+#define _APS_NEXT_CONTROL_VALUE         1164
 #define _APS_NEXT_SYMED_VALUE           103
 #endif
 #endif

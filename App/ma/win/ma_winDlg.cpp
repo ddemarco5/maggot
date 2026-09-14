@@ -8,6 +8,7 @@
 #include "fang.h"
 #include "pickdir.h"
 #include "VidMode.h"
+#include "LauncherDlg.h"	// PC port
 #include "ControlsDlg.h"
 #include "floop.h"
 #include "fversion.h"
@@ -36,6 +37,7 @@ static char THIS_FILE[] = __FILE__;
 #define _COLORREF_TO_COLORRGB( pColorRGB, nColorRef ) (pColorRGB)->Set( (f32)((nColorRef) & 0xff) * (1.0f/255.0f), (f32)(((nColorRef)>>8) & 0xff) * (1.0f/255.0f), (f32)(((nColorRef)>>16) & 0xff) * (1.0f/255.0f) )
 
 #define _GAMELOOP_EXIT		(WM_USER + 300)
+#define _SHOW_LAUNCHER		(WM_USER + 301)	// PC port
 
 /////////////////////////////////////////////////////////////////////////////
 // CAboutDlg dialog used for App About
@@ -174,6 +176,8 @@ BEGIN_MESSAGE_MAP(CMa_winDlg, CDialog)
 	ON_BN_CLICKED(IDC_DONT_DRAW_HUD, OnBnClickedDontDrawHud)
 	ON_BN_CLICKED(IDC_DONT_DRAW_DEBUG, OnBnClickedDontDrawDebug)
 	ON_BN_CLICKED(IDC_LIGHT_SHOWRANGE, OnBnClickedLightShowrange)
+	ON_WM_WINDOWPOSCHANGING()
+	ON_MESSAGE(_SHOW_LAUNCHER, OnShowLauncher)
 END_MESSAGE_MAP()
 
 /////////////////////////////////////////////////////////////////////////////
@@ -363,18 +367,37 @@ BOOL CMa_winDlg::OnInitDialog()
 
 	UpdateData( VARS_TO_CONTROLS );
 
+	CVidMode::m_bPlayerMode = Mawin_bPlayerMode;	// PC port
+	if( Mawin_bPlayerMode ) {
+		// PC port: players run the Xbox data with the shipped game's behaviour;
+		// the shell's development options don't apply.
+		((CButton *)GetDlgItem( IDC_XBOX ))->SetCheck( TRUE );
+		((CButton *)GetDlgItem( IDC_GAMECUBE ))->SetCheck( FALSE );
+		((CButton *)GetDlgItem( IDC_INSTALL_AUDIO ))->SetCheck( TRUE );
+		((CButton *)GetDlgItem( IDC_DISPLAY_FPS ))->SetCheck( FALSE );
+		((CButton *)GetDlgItem( IDC_VIEW_BOUNDS ))->SetCheck( FALSE );
+		((CButton *)GetDlgItem( IDC_DISPLAY_SAFE_SCREEN_BOX ))->SetCheck( FALSE );
+		gameloop_ShowFPS( FALSE );
+		LocateMasterFile();
+	}
+
 	// make sure that a master file is selected, if not, give the user a chance to select one now
 	if( m_sMasterFile.IsEmpty() ) {
-		MessageBox( _T("You must select a master file before MAwin\ncan be used.  Click OK and then select\na master file."), 
-					_T("MAwin Error: No Master File"),
-					MB_ICONEXCLAMATION|MB_OK|MB_DEFBUTTON1);
+		if( Mawin_bPlayerMode ) {
+			MessageBox( _T("The game data (mettlearms_xb.mst) was not found.\nClick OK and then locate it."),
+						_T("Metal Arms: Glitch in the System"), MB_ICONEXCLAMATION|MB_OK );
+		} else {
+			MessageBox( _T("You must select a master file before MAwin\ncan be used.  Click OK and then select\na master file."),
+						_T("MAwin Error: No Master File"),
+						MB_ICONEXCLAMATION|MB_OK|MB_DEFBUTTON1);
+		}
 		CFileDialog dlg( TRUE,
 						 ".mst",
 						 m_sMasterFile,
 						 OFN_FILEMUSTEXIST | OFN_HIDEREADONLY,
 						 "Master Files (*.mst)|*.mst||",
 						 this );
-		dlg.m_ofn.lpstrTitle = "Select Master File";
+		dlg.m_ofn.lpstrTitle = Mawin_bPlayerMode ? "Locate mettlearms_xb.mst" : "Select Master File";
 		if( dlg.DoModal() == IDOK ) {
 			m_sMasterFile = dlg.GetPathName();
 			m_sMasterFile.MakeLower();
@@ -457,7 +480,8 @@ BOOL CMa_winDlg::OnInitDialog()
 		VidModeDlg.DoModal();
 		if( !VidModeDlg.GetVidMode( &m_VidWin ) ) {
 			// Video mode not selected...
-			MessageBox( "You need to set the video mode before mawin may be used.\nClick Ok and then click the Video button.", "Mawin Error: Set Video Mode" );
+			if( !Mawin_bPlayerMode )	// PC port: the launcher asks for one on Play
+				MessageBox( "You need to set the video mode before mawin may be used.\nClick Ok and then click the Video button.", "Mawin Error: Set Video Mode" );
 			m_bValidVideoMode = FALSE;
 			((CButton *)GetDlgItem( IDC_BUTTON_RUN ))->EnableWindow( FALSE );
 		} else {
@@ -487,7 +511,10 @@ BOOL CMa_winDlg::OnInitDialog()
 		ffile_LogSetFilename( sPath );
 	}
 
-	if( Mawin_bAutoRun && m_bValidVideoMode ) {
+	if( Mawin_bPlayerMode && !Mawin_bAutoPlay ) {
+		// PC port: the launcher decides whether to run
+		PostMessage( _SHOW_LAUNCHER );
+	} else if( Mawin_bAutoRun && m_bValidVideoMode ) {
 		// post a run message
 		((CButton *)GetDlgItem( IDC_BUTTON_RUN ))->PostMessage( BM_CLICK );
 		// minimize the main window
@@ -760,7 +787,7 @@ void CMa_winDlg::OnButtonRun() {
 
 	if( !m_bRunning ) {
 		// Start up...
-		if( m_sInputFilename.IsEmpty() ) {
+		if( m_sInputFilename.IsEmpty() && !Mawin_bAutoPlay ) {	// PC port: the retail front end needs no world file
 			// no file selected, bring the window forward and then warn
 			WINDOWPLACEMENT WinPlacement;
 			GetWindowPlacement( &WinPlacement );
@@ -1022,6 +1049,64 @@ void CMa_winDlg::OnRealtimeFps() {
 void CMa_winDlg::OnControls() {
 	CControlsDlg oControlsDlg;
 	oControlsDlg.DoModal();
+}
+
+// PC port: players never see the development shell (see Mawin_bPlayerMode).
+void CMa_winDlg::OnWindowPosChanging( WINDOWPOS *pWndPos ) {
+	if( Mawin_bPlayerMode ) {
+		pWndPos->flags &= ~SWP_SHOWWINDOW;
+	}
+	CDialog::OnWindowPosChanging( pWndPos );
+}
+
+LRESULT CMa_winDlg::OnShowLauncher( WPARAM wParam, LPARAM lParam ) {
+	for( ;; ) {
+		CLauncherDlg Launcher( this );
+		if( Launcher.DoModal() != IDOK ) {
+			PostMessage( WM_COMMAND, IDCANCEL, 0 );
+			return 0;
+		}
+		if( !m_bValidVideoMode ) {
+			OnVideoMode();
+			if( !m_bValidVideoMode ) {
+				continue;
+			}
+		}
+		break;
+	}
+
+	// Play: the game's own front end; the app closes when the game does
+	Mawin_bAutoRun = TRUE;
+	Mawin_bAutoPlay = TRUE;
+	OnButtonRun();
+	return 0;
+}
+
+// PC port: find mettlearms_xb.mst without asking - beside the executable, in
+// an assets folder there, or in the repository layout's assets folder.
+BOOL CMa_winDlg::LocateMasterFile( void ) {
+	if( !m_sMasterFile.IsEmpty() && GetFileAttributes( m_sMasterFile ) != INVALID_FILE_ATTRIBUTES ) {
+		return TRUE;
+	}
+	static cchar *apszCandidates[] = { "mettlearms_xb.mst", "assets\\mettlearms_xb.mst", "data\\mettlearms_xb.mst", "..\\..\\assets\\mettlearms_xb.mst" };
+	char szExeDir[MAX_PATH], szPath[MAX_PATH], szFull[MAX_PATH];
+	GetModuleFileName( NULL, szExeDir, MAX_PATH );
+	char *pszSlash = strrchr( szExeDir, '\\' );
+	if( pszSlash ) {
+		pszSlash[1] = 0;
+	}
+	for( u32 i = 0; i < sizeof( apszCandidates ) / sizeof( apszCandidates[0] ); ++i ) {
+		_snprintf( szPath, MAX_PATH, "%s%s", szExeDir, apszCandidates[i] );
+		szPath[MAX_PATH-1] = 0;
+		if( GetFileAttributes( szPath ) != INVALID_FILE_ATTRIBUTES && GetFullPathName( szPath, MAX_PATH, szFull, NULL ) ) {
+			m_sMasterFile = szFull;
+			m_sMasterFile.MakeLower();
+			UpdateData( VARS_TO_CONTROLS );
+			return TRUE;
+		}
+	}
+	m_sMasterFile.Empty();
+	return FALSE;
 }
 
 void CMa_winDlg::OnInputMapper() {

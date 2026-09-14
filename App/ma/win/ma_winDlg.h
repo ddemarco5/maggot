@@ -100,7 +100,16 @@ protected:
 	afx_msg void OnArmServoL3();
 	afx_msg void OnCheckShowEntityInfo();
 	//}}AFX_MSG
+	afx_msg void OnWindowPosChanging( WINDOWPOS *pWndPos );	// PC port
+	afx_msg LRESULT OnShowLauncher( WPARAM wParam, LPARAM lParam );	// PC port
 	DECLARE_MESSAGE_MAP()
+
+public:
+	// PC port: for the player launcher (LauncherDlg)
+	void ShowVideoSettings( void ) { OnVideoMode(); }
+	void ShowControlsSettings( void ) { OnControls(); }
+protected:
+	BOOL LocateMasterFile( void );	// PC port
 
 private:
 	BOOL m_bFangOK;

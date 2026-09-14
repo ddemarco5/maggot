@@ -49,7 +49,6 @@ public:
 	CComboBox	m_ComboFrameCap;	// PC port
 	CComboBox	m_ComboAniso;		// PC port
 	CComboBox	m_ComboBrightness;	// PC port
-	CComboBox	m_ComboTiming;		// PC port
 	BOOL	m_bFullscreen;
 	//}}AFX_DATA
 
@@ -78,7 +77,12 @@ protected:
 	u32 m_nFrameRateCap;			// PC port: 0 = unlimited
 	u32 m_nAnisotropy;				// PC port: 1 = trilinear
 	s32 m_nBrightness;				// PC port: -3..+3
-	u32 m_nGameTiming;				// PC port: see CSettings::m_nGameTiming
+	u32 m_nGameTiming;				// PC port: see CSettings::m_nGameTiming (ini only)
+
+public:
+	// PC port: TRUE hides development choices (renderer type, mode bit depths)
+	static BOOL m_bPlayerMode;
+private:
 
 	void FillQualityCombos( void );	// PC port
 	void ReadQualityControls( void );	// PC port
