@@ -208,7 +208,16 @@ void fmovie2_Uninstall( void ) {
 	//this routine is responsible for cleaning up the system
 	//at uninstall time...
 
-	if( ! _bModuleInstalled ) 
+	// PC port: the filename table lives in the resource memory of the run that
+	// installed us, which the game releases right after this. Forget it, even
+	// if the install itself failed, or the next Run in the same shell session
+	// refuses to rebuild it ("Already previously initialized") and looks
+	// movies up through freed memory - a crash on the first level with an
+	// intro movie.
+	_apMovieTable = NULL;
+	_uNumMovieTableEntries = 0;
+
+	if( ! _bModuleInstalled )
 		return;
 
 	fmovie2_Unload();
