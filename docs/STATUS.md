@@ -191,6 +191,12 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   stays at -10000 mB - the Xbox version effectively has no reverb. An OpenAL /
   EFX backend is a quality option, not a parity requirement.
 - Laser uses port defaults for fields tied to retail's charge/burst rework.
+  Its tracer texture is NULL: retail w_laser.csv has no tracer texture slot
+  (slots 47-52 are particle defs - L1 "Laser05b", "LsrSmoke5"; L2/L3 add
+  "Laser04/07/05a/06a"), and retail's executable no longer carries the
+  source's "TFDMLaser02/04" muzzle textures (absent from the data too). If
+  laser bolts look like plain untextured quads, candidates that do exist are
+  "TFDMshot003" (quad laser tracer) and "TF_1shot_01" (laser slot 2).
 
 ## Next work, roughly in order
 
