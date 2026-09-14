@@ -187,6 +187,8 @@ struct _VirtualEmitter_t
 			fFrequencyFactor, fDopplerFactor, fReverb,
 			fSecondsPlayed, fSecondsToPlay;
 
+	f32		fRolloffGain;	// PC port: distance gain last applied, see _RolloffCurveGain().
+
 	u32		uStateChanges;	// See _EmitterStateChange_e.
 
 	u8 uPriority;
@@ -260,6 +262,33 @@ static f32 _fEmittersListenersWorkDelay, _fOOEmittersListenersWorkDelay; // (use
 static BOOL _bSkipEmittersListenersWorkDelay;
 static u32 _uTimeStamp;
 static s32 _anVolumes[ _UNIQUE_VOLUME_LEVELS ]; // Optimization.
+
+// PC port: 3D distance attenuation. The Xbox build gives every 3D buffer this
+// rolloff curve (IDirectSoundBuffer::SetRolloffCurve, fxbaudio.cpp), spread
+// from FAUDIO_MIN_RADIUS to the emitter's outer radius: nearly full volume
+// close up, silent at the radius. Desktop DirectSound only has inverse-distance
+// rolloff from a 1 ft minimum distance (-26 dB at 20 ft, still audible past the
+// radius), which left effects far quieter than the 2D music and ambience. So
+// the listener's rolloff factor is zero and the curve is applied as volume.
+static const f32 _afRolloffCurve[] = { 1.0f, 0.9f, 0.8f, 0.7f, 0.5f, 0.35f, 0.3f, 0.25f, 0.075f, 0.05f, 0.0f };
+#define _ROLLOFF_CURVE_POINTS		( sizeof( _afRolloffCurve ) / sizeof( _afRolloffCurve[ 0 ] ) )
+
+static f32 _RolloffCurveGain( f32 fDistance, f32 fRadiusOuter ) {
+	f32 fRange = fRadiusOuter - FAUDIO_MIN_RADIUS;
+	if( fRange <= 0.0f ) {
+		return ( fDistance <= FAUDIO_MIN_RADIUS ) ? 1.0f : 0.0f;
+	}
+	f32 fPos = ( fDistance - FAUDIO_MIN_RADIUS ) / fRange * (f32)( _ROLLOFF_CURVE_POINTS - 1 );
+	if( fPos <= 0.0f ) {
+		return _afRolloffCurve[ 0 ];
+	}
+	if( fPos >= (f32)( _ROLLOFF_CURVE_POINTS - 1 ) ) {
+		return _afRolloffCurve[ _ROLLOFF_CURVE_POINTS - 1 ];
+	}
+	u32 uIndex = (u32)fPos;
+	f32 fFrac = fPos - (f32)uIndex;
+	return _afRolloffCurve[ uIndex ] + ( ( _afRolloffCurve[ uIndex + 1 ] - _afRolloffCurve[ uIndex ] ) * fFrac );
+}
 
 // Codec.
 //
@@ -512,6 +541,7 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 
 	FDX8_SAFE_RELEASE( poDSBufferPrimary );
 	_poDSRealListener->SetDistanceFactor( FMATH_FEET2METERS( 1.0f ), DS3D_IMMEDIATE );
+	_poDSRealListener->SetRolloffFactor( DS3D_MINROLLOFFFACTOR, DS3D_IMMEDIATE );	// PC port: see _RolloffCurveGain()
 	//
 	////
 
@@ -758,6 +788,7 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 	poVirtualEmitter->fRadiusInner				= DS3D_DEFAULTMINDISTANCE;
 	poVirtualEmitter->fVolume					= 1.0f;
 	poVirtualEmitter->fVolumeDucked				= 1.0f;
+	poVirtualEmitter->fRolloffGain = 1.0f;
 	poVirtualEmitter->fPanLeftRight				= 0.0f;
 	poVirtualEmitter->fFrequencyFactor			= 1.0f;
 	poVirtualEmitter->fDopplerFactor			= 0.0f;
@@ -798,6 +829,7 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 		poVirtualEmitter->fRadiusInner				= DS3D_DEFAULTMINDISTANCE;
 		poVirtualEmitter->fVolume					= 1.0f;
 		poVirtualEmitter->fVolumeDucked				= 1.0f;
+		poVirtualEmitter->fRolloffGain = 1.0f;
 		poVirtualEmitter->fPanLeftRight				= 0.0f;
 		poVirtualEmitter->fFrequencyFactor			= 1.0f;
 		poVirtualEmitter->fDopplerFactor			= 0.0f;
@@ -2466,6 +2498,7 @@ CFAudioEmitter *CFAudioEmitter::Create2D( FAudio_WaveHandle_t oWaveHandle, u8 uP
 		poVirtualEmitter->uPriority                    = uPriority;
 		poVirtualEmitter->fVolume                      = 1.0f;
 		poVirtualEmitter->fVolumeDucked                = 1.0f;
+		poVirtualEmitter->fRolloffGain = 1.0f;
 		poVirtualEmitter->fPanLeftRight                = 0.0f;
 		poVirtualEmitter->fFrequencyFactor             = 1.0f;
 		poVirtualEmitter->fDopplerFactor               = 0.0f;
@@ -2541,6 +2574,7 @@ CFAudioEmitter *CFAudioEmitter::Create3D( FAudio_WaveHandle_t oWaveHandle, u8 uP
 		poVirtualEmitter->uProperties				  |= _EMITTER_PROPERTIES_3D;
 		poVirtualEmitter->fVolume                      = 1.0f;
 		poVirtualEmitter->fVolumeDucked                = 1.0f;
+		poVirtualEmitter->fRolloffGain = 1.0f;
 		poVirtualEmitter->fPanLeftRight                = 0.0f;
 		poVirtualEmitter->fFrequencyFactor             = 1.0f;
 		poVirtualEmitter->fDopplerFactor               = 0.0f;
@@ -2857,10 +2891,9 @@ void CFAudioEmitter::SetVolume( f32 fVolume )
 	FASSERT(flinklist_IsLinkInList(poVirtualEmitter->paoVirtualEmittersListActive, flinklist_GetLinkPointer(poVirtualEmitter->paoVirtualEmittersListActive, poVirtualEmitter)));
 #endif
 
-	if( ! ( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_3D ) )
-	{
-		fVolume *= 0.1f; // Hack to attenuate 2D sounds, which are much louder than 3D.
-	}
+	// PC port: removed the PC build's "attenuate 2D sounds, which are much louder
+	// than 3D" x0.1 hack; 3D sounds now follow the Xbox rolloff curve instead
+	// (see _RolloffCurveGain()), and the Xbox never scaled 2D sounds.
 	//
 	////
 
@@ -3816,11 +3849,29 @@ void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 					}
 				}
 
+				// PC port: distance attenuation, see _RolloffCurveGain().
+				BOOL bRolloffChanged = FALSE;
+				if( ( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_3D ) && poVirtualEmitter->poVirtualListenerCurrent ) {
+					poVirtualEmitter->poVirtualListenerCurrent->poXfmCurrentOrientation_WS->TransformPointR( _oTempVec3A.v3, poVirtualEmitter->poVecCurrentPosition_WS->v3 );
+					f32 fGain = _RolloffCurveGain( _oTempVec3A.Mag(), poVirtualEmitter->fRadiusOuter );
+					if( FMATH_FABS( fGain - poVirtualEmitter->fRolloffGain ) > 0.005f ) {
+						poVirtualEmitter->fRolloffGain = fGain;
+						bRolloffChanged = TRUE;
+					}
+				}
+
 				// Volume.
-				if( FAudio_bMasterSfxVolChanged ||
+				if( FAudio_bMasterSfxVolChanged || bRolloffChanged ||
 					poVirtualEmitter->uStateChanges & _EMITTER_STATE_CHANGE_VOLUME ) {
 					fVolume = FAudio_fMasterSfxUnitVol * poVirtualEmitter->fVolumeDucked;
-					pDSBuffer->SetVolume( _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * fVolume ) ] );					
+					s32 nVolume = _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * fVolume ) ];
+					if( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_3D ) {
+						// The Xbox scaled amplitude by the curve: 20 dB per decade.
+						f32 fGain = poVirtualEmitter->fRolloffGain;
+						nVolume = ( fGain <= 0.00001f ) ? DSBVOLUME_MIN : nVolume + (s32)( 2000.0f * log10( fGain ) );
+						FMATH_CLAMP( nVolume, DSBVOLUME_MIN, DSBVOLUME_MAX );
+					}
+					pDSBuffer->SetVolume( nVolume );
 				}
 				
 				// Frequency.

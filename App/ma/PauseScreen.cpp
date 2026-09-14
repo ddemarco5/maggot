@@ -1140,7 +1140,6 @@ void CPauseScreen::SetWSEnable(BOOL bWSEnabled)
 
 void CPauseScreen::Work(CInventory *pInventory)
 {
-	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 	s32 i;
 
 	if( m_bQuitNextFrame ) {
@@ -1153,6 +1152,10 @@ void CPauseScreen::Work(CInventory *pInventory)
 	if( m_eState == PSSTATE_INACTIVE ) {
 		return;
 	}
+
+	// PC port: keyboard uses the menu bindings while paused (see fkbm.h). This
+	// runs every gameplay frame, so it must stay below the inactive check.
+	gamepad_UseMenuKeyBindings();
 
 	FTextArea_t *pTextArea = ftext_GetAttributes( m_hMissionTitle );
 	if( pTextArea ) {
