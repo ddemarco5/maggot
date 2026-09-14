@@ -79,7 +79,9 @@ Look at `build\Release\ma_win.log` and play level 1:
     Escape/Backspace back (Escape also leaves the pause screen), Q/E change
     pages, X/Y for the X and Y buttons. Check Escape opens and closes the
     pause screen without flicking straight back, and that Escape on a
-    "quit?" box cancels.
+    "quit?" box cancels. (Escape used to drop straight back to the shell and
+    Backspace minimized - dev shortcuts, now off with keyboard play; Alt+F4
+    closes the game window.)
 12. **Video dialog: anti-aliasing, vertical sync, shadow detail** - the shell's
     Video button now has Anti-aliasing (Off/2x/4x/8x MSAA), Shadows (Xbox 256 px,
     512, 1024; stored as `[VIDEO] SHADOW RESOLUTION SCALE` 1/2/4) and Vertical
@@ -126,13 +128,19 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   old version check. Confirm on the next run.
 - `miner.sfb`/`miner.wvb` are absent from retail data.
 - **Framerate independence** (gameplay runs uncapped; the sim clock is QPC).
-  Audited so far: AI control averaging and steering-force decay (fixed, 60 Hz
-  reference), the shop item wobble, the third-person camera's zoom-back after wall
-  collisions and the AI group attacker/suspicion expiry, the AA gun flak rate while turning, the wall sentry power up/down pitch and the AI vertical force release (fixed); cameras (shake, stun, animated, cutscene, barter) already use dt; physics already uses fixed steps
+  Fixed with a 60 Hz reference: AI control averaging and steering-force
+  decay, the shop item wobble, the third-person camera's zoom-back after
+  wall collisions, the AI group attacker/suspicion expiry, the AA gun flak
+  rate while turning, the wall sentry power up/down pitch and the AI
+  vertical force release. Already dt based: cameras (shake, stun, animated,
+  cutscene, barter), most HUD and menu code. Physics uses fixed steps
   (Verlet work interval, fphysics subdividing at 1/60 s); landing velocity
   damping and most `fmath_RandomChance` calls are per event, not per frame.
-  Known cosmetic leftovers: the chip-console monitor flicker (20% chance per
-  frame) and the tether tighten vibration (alternates sign every frame). HUD and menu code is mostly dt based. Minor leftovers: aim-assist velocity averaging uses a frame-count window, camera vibration picks a random offset per frame. The Release build clamps frames longer than 1/15 s.
+  Cosmetic leftovers: the chip-console monitor flicker (20% chance per
+  frame), the tether tighten vibration (alternates sign every frame),
+  aim-assist velocity averaging over a frame-count window, camera vibration
+  picking a random offset per frame. The Release build clamps frames longer
+  than 1/15 s.
 - **Reverb**: the Xbox driver has a per-emitter I3DL2 room send, but nothing in
   the game calls `SetReverb` and no listener environment is set, so every send
   stays at -10000 mB - the Xbox version effectively has no reverb. An OpenAL /
