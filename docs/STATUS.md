@@ -79,6 +79,29 @@ retail front end still ended on the "problem with the disc" screen.
   retail. Controller config, level name, DeathMatch, music, GUI bank and
   sound tables were checked and fit. Not checkable offline: anything after
   `_Init` (profiles, startup screen).
+- **Third report (2026-09-14)**: retail mode played level 1 to the end, then
+  the load failure screen again. `wpr_levelcomplete` loads font `TFHarials$`,
+  which retail doesn't ship (retail's XBE never names it - retail reworked
+  the screen with a "LevelCompletePhrases" table); it now prints with font
+  '1' (tfharialw$). Its phrases (Enemies Destroyed etc.) map correctly. The
+  two "Invalid file handle" lines on that screen are CamBot near/far plane
+  lookups after the level file is gone - harmless. Next: saving at the
+  level-complete screen and loading level 2 are untested.
+- **Elevators reversing mid-descent, bouncing on lifts**: `CBot::HandleCollision`
+  probed down `10 ft/s * dt` to keep grounded bots on the floor, but a foot
+  impact leaves the sphere 0.026 ft above it, so above ~385 fps the probe
+  missed. Bots flickered ground/air (bounce) and dropped their sticky parent,
+  and `CDoorEntity::LiftPathBlockedCallback` treats a non-sticky bot below the
+  lift centre as an obstruction -> `ForceGotoPos` back. Probe floored at the
+  60 Hz distance. If lifts still misbehave, get the FPS readout and try
+  `FRAME RATE CAP=60` to tell frame rate from anything else.
+- **Custom resolution reset to 800x600**: `CVidMode::SelectDefaultsInCombos`
+  selected the saved mode with SetCurSel (no change notification), so the
+  highlighted mode stayed the combo default - the largest mode up to 800
+  wide - and OK saved it. Fixed; the default is now the desktop resolution.
+- Non-production builds keep dev cheats: in gameplay the White button (C on
+  the keyboard) cycles Glitch's weapon upgrade level (botglitch.cpp "Temp
+  stuff"). Decide whether the PC port should strip these.
 - Retail's level table also gives work/draw functions to levels the source
   leaves empty (RAT race, Wasteland Chase, Ruins 1, Invasion, Race to the
   Rocket) and none to Space Dock (source: CSpaceDock) - retail-only
