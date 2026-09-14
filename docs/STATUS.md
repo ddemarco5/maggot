@@ -135,12 +135,21 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 ## Next work, roughly in order
 
 1. Owner test run of the list above; fix what it turns up.
-2. Framerate independence audit (see known issues).
-3. Controls follow-ups: mouse look for the Rat gunner camera and the Loader,
-   mouse in menus, an in-game remap screen; then a settings menu with persistence
-   (resolution, AA, shadow quality).
-4. Remaining data issues above.
-5. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
+2. Framerate independence: leftovers in known issues; revisit whatever the
+   test run shows.
+3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
+   are done), an in-game remap screen (bindings are in controls.ini). The
+   Loader already gets mouse look through the bot yaw/pitch handlers and the
+   Rat gun is a site weapon (covered); the Rat camera heights still read
+   the stick.
+4. Video settings live in the shell's Video dialog (AA, supersampling,
+   vsync, shadows, Hor+, borderless) - an in-game options screen would be
+   the 2003-style next step. The 2D HUD scales with screen width, so check
+   it at 16:9 before deciding on a 4:3-safe layout.
+5. Pause when the window loses focus (the game keeps running when
+   alt-tabbed).
+6. Remaining data issues above.
+7. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
    known issues; needs the owner's OK to fetch the library).
 
 ## Where things are
