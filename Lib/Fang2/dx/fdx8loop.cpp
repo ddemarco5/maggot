@@ -82,6 +82,20 @@ u64 FLoop_nRealTotalLoopTicks;		// The number of ticks since the game loop has b
 // when the game is paused!
 BOOL FLoop_bGamePaused;
 
+// PC port: fixed simulation tick, see floop.h.
+u32 FLoop_nPendingTicks = 1;
+f32 FLoop_fTickAlpha = 0.0f;
+
+static BOOL _bFixedTickFrame;			// the current frame is being simulated in fixed ticks
+static u32 _nFixedTickHz;				// ticks per second for the current frame
+static u64 _nTickAccum;					// clock ticks * _nFixedTickHz not yet simulated
+static u64 _nFrameRealPreviousLoopTicks;	// this frame's real step, restored by floop_EndTicks()
+static u64 _nFramePreviousLoopTicks;
+static f32 _fFrameRealPreviousLoopSecs;
+static f32 _fFramePreviousLoopSecs;
+
+#define _MAX_TICKS_PER_FRAME		8	// catching up after a hitch drops time past this
+
 
 #define _MAX_ALLOWED_DELTA_SECS_FOR_DEBUG_BUILDS		(1.0f / 5.0f)
 
@@ -362,8 +376,57 @@ BOOL floop_IsGovernorEnabled( void ) {
 	return _bGovernFrameRate;
 }
 
+BOOL floop_IsFixedTickEnabled( void ) {
+	return ( Fang_ConfigDefs.fLoop_FixedTickHz > 0.0f );
+}
+
+// PC port: sets the FLoop_* step values to one tick and advances the totals by it.
+void floop_BeginTick( void ) {
+	if( !_bFixedTickFrame ) {
+		return;
+	}
+
+	u64 nTickTicks = FTimer_nClockFrequency / _nFixedTickHz;
+	f32 fTickSecs = 1.0f / (f32)_nFixedTickHz;
+
+	FLoop_nRealPreviousLoopTicks = nTickTicks;
+	FLoop_fRealPreviousLoopSecs = fTickSecs;
+	FLoop_fRealPreviousLoopOOSecs = (f32)_nFixedTickHz;
+	FLoop_nRealTotalLoopTicks += nTickTicks;
+
+	if( FLoop_bGamePaused ) {
+		FLoop_nPreviousLoopTicks = 0;
+		FLoop_fPreviousLoopSecs = 0.0f;
+	} else if( _fTimeScale == 1.0f ) {
+		FLoop_nPreviousLoopTicks = nTickTicks;
+		FLoop_fPreviousLoopSecs = fTickSecs;
+	} else {
+		FLoop_nPreviousLoopTicks = (u64)( (f32)nTickTicks * _fTimeScale );
+		FLoop_fPreviousLoopSecs = fTickSecs * _fTimeScale;
+	}
+	FLoop_fPreviousLoopOOSecs = 1.0f / FLoop_fPreviousLoopSecs;	// as before: not finite while paused
+	FLoop_nTotalLoopTicks += FLoop_nPreviousLoopTicks;
+	FLoop_nTotalLoopSecs = (u32)( FLoop_nTotalLoopTicks * FLoop_fSecsPerTick );
+}
+
+// PC port: puts back the real time since the previous frame, for drawing and per-frame systems.
+void floop_EndTicks( void ) {
+	if( !_bFixedTickFrame ) {
+		return;
+	}
+
+	FLoop_nRealPreviousLoopTicks = _nFrameRealPreviousLoopTicks;
+	FLoop_fRealPreviousLoopSecs = _fFrameRealPreviousLoopSecs;
+	FLoop_fRealPreviousLoopOOSecs = 1.0f / _fFrameRealPreviousLoopSecs;
+	FLoop_nPreviousLoopTicks = _nFramePreviousLoopTicks;
+	FLoop_fPreviousLoopSecs = FLoop_bGamePaused ? 0.0f : _fFramePreviousLoopSecs;
+	FLoop_fPreviousLoopOOSecs = 1.0f / FLoop_fPreviousLoopSecs;
+}
+
 void floop_Reset( void ) {
 	FASSERT( _bModuleInitialized );
+
+	_nTickAccum = 0;	// PC port: the next frame simulates exactly one tick
 
 	FLoop_nRealPreviousLoopTicks = 0;
 	FLoop_fRealPreviousLoopOOSecs = _fTargetFramesPerSec;
@@ -632,7 +695,25 @@ BOOL CGameThread::_ExecOneLoop( void ) {
 			// Sample clock...
 			nCurrentClockTicks = ftimer_Clock_GetTicks();
 
-			if( _bResetMode || _bFixedLoopTimeMode || _bGameThreadStep ) {
+			BOOL bExactStep = ( _bResetMode || _bFixedLoopTimeMode || _bGameThreadStep );
+			u32 nFixedTickHz = floop_IsFixedTickEnabled() ? (u32)( Fang_ConfigDefs.fLoop_FixedTickHz + 0.5f ) : 0;
+
+			// PC port: drawing once per tick, so until the next tick is due there is
+			// nothing new to simulate or draw. Leave the clock sample alone so the
+			// next pass measures the whole interval, and give the time slice back.
+			if( nFixedTickHz && !bExactStep && !Fang_ConfigDefs.bLoop_InterpolateTicks ) {
+				u64 nPendingDelta = nCurrentClockTicks - _nLoopSecsTimerStartTicks;
+				if( ( _nTickAccum + ( nPendingDelta * nFixedTickHz ) ) < FTimer_nClockFrequency ) {
+					u64 nNeeded = ( FTimer_nClockFrequency - _nTickAccum + nFixedTickHz - 1 ) / nFixedTickHz;
+					u64 nTicksToGo = ( nNeeded > nPendingDelta ) ? ( nNeeded - nPendingDelta ) : 0;
+					if( (f32)nTicksToGo * FTimer_fClockPeriod > 0.002f ) {
+						Sleep( 1 );
+					}
+					return TRUE;
+				}
+			}
+
+			if( bExactStep ) {
 				// We're either in fixed loop time mode, or we're single-stepping...
 				nDeltaClockTicks = _nTargetTicksPerFrame;
 				_bResetMode = FALSE;
@@ -713,10 +794,48 @@ BOOL CGameThread::_ExecOneLoop( void ) {
 				fboxfilter_Get_f32(m_fltFrameTime, NULL, &FLoop_fRealPreviousLoopSecs, NULL, NULL);
 				FLoop_fRealPreviousLoopOOSecs = 1.0f / FLoop_fRealPreviousLoopSecs;
 			#endif
+
+			// PC port: split the frame's (clamped) real time into whole ticks.
+			_bFixedTickFrame = ( nFixedTickHz != 0 );
+			if( _bFixedTickFrame ) {
+				_nFixedTickHz = nFixedTickHz;
+				_nFrameRealPreviousLoopTicks = FLoop_nRealPreviousLoopTicks;
+				_nFramePreviousLoopTicks = FLoop_nPreviousLoopTicks;
+				_fFrameRealPreviousLoopSecs = FLoop_fRealPreviousLoopSecs;
+				_fFramePreviousLoopSecs = FLoop_fPreviousLoopSecs;
+
+				// floop_BeginTick() adds the time back one tick at a time
+				FLoop_nRealTotalLoopTicks -= FLoop_nRealPreviousLoopTicks;
+				FLoop_nTotalLoopTicks -= FLoop_nPreviousLoopTicks;
+
+				if( bExactStep ) {
+					FLoop_nPendingTicks = 1;
+					_nTickAccum = 0;
+				} else {
+					_nTickAccum += FLoop_nRealPreviousLoopTicks * nFixedTickHz;
+					u64 nTicks = _nTickAccum / FTimer_nClockFrequency;
+					_nTickAccum -= nTicks * FTimer_nClockFrequency;
+					if( nTicks > _MAX_TICKS_PER_FRAME ) {
+						nTicks = _MAX_TICKS_PER_FRAME;
+						_nTickAccum = 0;
+					}
+					FLoop_nPendingTicks = (u32)nTicks;
+				}
+				FLoop_fTickAlpha = (f32)_nTickAccum / (f32)FTimer_nClockFrequency;
+			} else {
+				FLoop_nPendingTicks = 1;
+				FLoop_fTickAlpha = 0.0f;
+			}
 		} else {
 			// Sample clock...
 			_nLoopSecsTimerStartTicks = ftimer_Clock_GetTicks();
 			_bLoopSecsTimerRunning = TRUE;
+
+			// PC port: the first frame simulates one step of the installed length
+			_bFixedTickFrame = FALSE;
+			FLoop_nPendingTicks = 1;
+			FLoop_fTickAlpha = 0.0f;
+			_nTickAccum = 0;
 		}
 
 		fperf_Reset();
@@ -724,6 +843,8 @@ BOOL CGameThread::_ExecOneLoop( void ) {
 		bLatchedKillRequest = _bGameThreadKillRequest;		
 		if( _pFcnGameThreadMain( bLatchedKillRequest, _pGameThreadParameter ) ) {
 			// Gameloop function wishes to continue being called...
+
+			floop_EndTicks();	// PC port: per-frame systems below measure real frame time
 
 			ffile_Work();
 			faudio_Work();

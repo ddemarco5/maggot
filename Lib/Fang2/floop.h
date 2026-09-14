@@ -73,6 +73,23 @@ extern u64 FLoop_nRealTotalLoopTicks;		// The number of ticks since the game loo
 // when the game is paused!
 extern BOOL FLoop_bGamePaused;
 
+// PC port: fixed simulation tick (Fang_ConfigDefs.fLoop_FixedTickHz, 60 by default).
+// The Xbox game ran governed at 60 fps, and game logic was tuned to that step;
+// uncapped PC frame rates fed it small, variable steps and exposed per-frame
+// assumptions (chances, factors, fixed epsilons compared with dt-scaled moves).
+// With a tick rate set, each main loop call covers FLoop_nPendingTicks whole
+// ticks: the game calls floop_BeginTick() before simulating each one, which
+// sets the FLoop_* step values above to exactly one tick, and floop_EndTicks()
+// before drawing, which puts back the real time since the previous frame.
+// FLoop_fTickAlpha is how far real time has run past the last tick, in ticks
+// (0..1), for interpolating what is drawn. With no tick rate, FLoop_nPendingTicks
+// is always 1 and floop_BeginTick/EndTicks do nothing.
+extern u32 FLoop_nPendingTicks;
+extern f32 FLoop_fTickAlpha;
+extern void floop_BeginTick( void );
+extern void floop_EndTicks( void );
+extern BOOL floop_IsFixedTickEnabled( void );
+
 
 
 

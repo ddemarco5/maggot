@@ -196,6 +196,7 @@ BOOL Gameloop_bOverrideFrameTime = TRUE;
 BOOL Gameloop_bDrawHUD = TRUE;
 BOOL Gameloop_bDrawDebugInfo = TRUE;
 BOOL Gameloop_bInstallAudio = TRUE;
+BOOL Gameloop_bRetailMode = FALSE;	// PC port: see gameloop.h
 
 //BOOL Gameloop_bDrawDebugInfo = FALSE;
 Gameloop_ExitDestination_e Gameloop_ExitDestination = GAMELOOP_EXIT_DESTINATION_NONE;
@@ -465,11 +466,24 @@ void gameloop_SetViewBounds( BOOL bEnable ) {
 
 // Returns the current bounding sphere drawing mode.
 BOOL gameloop_GetViewBounds( void ) {
-	return _bDrawBoundingSphere;
+	return _bDrawBoundingSphere && !Gameloop_bRetailMode;
+}
+
+// PC port: retail mode, see gameloop.h.
+void gameloop_EnterRetailMode( BOOL bRetail ) {
+	Gameloop_bRetailMode = bRetail;
+	Fang_bDevOverlays = !bRetail;
+	if( bRetail ) {
+		gameloop_EnableOverlayDrawElements( Gameloop_bDrawHUD, FALSE );
+		FPerf_nDisplayPerfType = FPERF_TYPE_NONE;
+		_nAnimPlaybackMode = GAMELOOP_ANIM_PLAYBACK_REALTIME;
+		Game_bCameraPOVVisibility = FALSE;
+	}
+	DEVPRINTF( "gameloop_EnterRetailMode(): %s mode - developer cheats and overlays %s.\n", bRetail ? "retail" : "development", bRetail ? "off" : "on" );
 }
 
 BOOL gameloop_GetPlayerDeath( void ) {
-	return _InitParms.bPlayerDeath;
+	return _InitParms.bPlayerDeath || Gameloop_bRetailMode;
 }
 
 void gameloop_SetPlayerDeath( BOOL bEnable ) {
@@ -477,7 +491,7 @@ void gameloop_SetPlayerDeath( BOOL bEnable ) {
 }
 
 BOOL gameloop_GetDebugAI( void ) {
-	return _InitParms.bDebugAI;
+	return _InitParms.bDebugAI && !Gameloop_bRetailMode;
 }
 
 void gameloop_SetDebugAI( BOOL bEnable ) {
@@ -485,7 +499,7 @@ void gameloop_SetDebugAI( BOOL bEnable ) {
 }
 
 BOOL gameloop_GetShowEntityInfo( void ) {
-	return _InitParms.bShowEntityInfo;
+	return _InitParms.bShowEntityInfo && !Gameloop_bRetailMode;
 }
 
 void gameloop_SetShowEntityInfo( BOOL bEnable ) {
@@ -493,11 +507,11 @@ void gameloop_SetShowEntityInfo( BOOL bEnable ) {
 }
 
 u32 gameloop_GetLegServoLevel( void ) {
-	return _InitParms.nLegServoLevel;
+	return Gameloop_bRetailMode ? 0 : _InitParms.nLegServoLevel;
 }
 
 u32 gameloop_GetArmServoLevel( void ) {
-	return _InitParms.nArmServoLevel;
+	return Gameloop_bRetailMode ? 0 : _InitParms.nArmServoLevel;
 }
 
 void gameloop_SetLegServoLevel( u32 nUpgradeLevel ) {
@@ -1019,7 +1033,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 		}
 
 		// Enable/Disable the bounding sphere...
-		frenderer_DrawBound_Enable( _bDrawBoundingSphere );
+		frenderer_DrawBound_Enable( gameloop_GetViewBounds() );
 
 		#if FANG_PLATFORM_WIN
 			// See if we should take a screen shot...
@@ -1036,32 +1050,45 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 
 	PROTRACK_WORK();
 
-	// JUSTIN: Add push of view matrix here.
-	gamecam_GetActiveCamera()->GetFinalXfm()->InitStackWithView();
+	// PC port: game work runs once per fixed tick (floop.h), so it always steps
+	// 1/60 s as on the Xbox however fast frames are drawn; drawing follows once.
+	u32 nTick;
+	for( nTick = 0; nTick < FLoop_nPendingTicks; ++nTick ) {
+		floop_BeginTick();
 
-	// Do game work...
-	PROTRACK_BEGINBLOCK("Work");
-	if( _pFcnWork ) {
-		if( !_pFcnWork() ) {
-			PROTRACK_ENDBLOCK();	//"Work
-			return FALSE;
+		// JUSTIN: Add push of view matrix here.
+		gamecam_GetActiveCamera()->GetFinalXfm()->InitStackWithView();
+
+		// Do game work...
+		PROTRACK_BEGINBLOCK("Work");
+		if( _pFcnWork ) {
+			if( !_pFcnWork() ) {
+				PROTRACK_ENDBLOCK();	//"Work
+				return FALSE;
+			}
 		}
-	}
-	PROTRACK_ENDBLOCK();	//"Work
+		PROTRACK_ENDBLOCK();	//"Work
 
-	// see if we need to switch control functions...
-	if( _bSwitchFunctions ) {
+		// see if we need to switch control functions...
+		if( _bSwitchFunctions ) {
+			return TRUE;
+		}
+
+		#if( SAS_ACTIVE_USER == SAS_USER_STEVE )
+			user_steve_Work();
+		#elif( SAS_ACTIVE_USER == SAS_USER_JOHN )
+			user_john_Main();
+		#endif
+
+		// JUSTIN: Add pop of view matrix here.
+		CFXfm::InitStack();
+	}
+	floop_EndTicks();
+
+	if( nTick == 0 ) {
+		// PC port: no tick was due (only when drawing between ticks is off)
 		return TRUE;
 	}
-
-	#if( SAS_ACTIVE_USER == SAS_USER_STEVE )
-		user_steve_Work();
-	#elif( SAS_ACTIVE_USER == SAS_USER_JOHN )
-		user_john_Main();
-	#endif
-
-	// JUSTIN: Add pop of view matrix here.
-	CFXfm::InitStack();
 
 	fperf_TimerReport( FPERF_SIM, FPERF_TIMER_END );
 	fperf_TimerReport( FPERF_SWAP, FPERF_TIMER_START );
@@ -1095,7 +1122,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	PROTRACK_DRAW();
 
 	#if !FANG_PRODUCTION_BUILD
-		if( _bDisplayScreenSafeArea ) {
+		if( _bDisplayScreenSafeArea && !Gameloop_bRetailMode ) {
 			_DrawScreenSafeArea();	
 		}
 	#endif
