@@ -88,18 +88,24 @@ Look at `build\Release\ma_win.log` and play level 1:
     screenshots still save and edges look smoothed.
 13. **Movies scaled to fit** - cutscenes and the attract movie used to sit
     unscaled in the middle of the screen; they now fill the height with the
-. **Widescreen field of view** - at 16:9 the game used to keep the 4:3
+    movie's aspect ratio, and must still play with AA on.
+14. **Widescreen field of view** - at 16:9 the game used to keep the 4:3
     horizontal FOV and crop the top and bottom (Xbox behaviour on a wide
     screen). Full screen views wider than 4:3 now keep the 4:3 vertical view
     and widen horizontally (Hor+). Video dialog check box "Widescreen: wider
     view (Hor+)", ini `[VIDEO] WIDESCREEN HOR PLUS`. Check aiming, the sniper
-. **Windowed vsync and borderless window** - windowed mode was always
+    scope zoom and split screen (unchanged).
+    2D at 16:9 is untouched: text is stretched sideways (ftext lays out in a
+    4:3 unit space) while HUD graphics keep their shape but are sized from
+    the screen width, so they grow ~33% relative to 4:3.
+15. **Windowed vsync and borderless window** - windowed mode was always
     vsynced (D3D9 reads the old DX8 interval 0 as "wait for vsync"); it now
     follows the Vertical sync box, so FPS in a window should go above the
     refresh rate with it off. "Borderless if windowed" (untick Fullscreen)
     covers the monitor with a frameless window; the selected mode is scaled to
     fit it (pick the monitor's own resolution for 1:1); log line
-. **Alt-tab from exclusive fullscreen** - the engine used to swallow
+    `fvid: borderless window WxH`. Check alt-tab in and out.
+16. **Alt-tab from exclusive fullscreen** - the engine used to swallow
     WM_ACTIVATEAPP(FALSE) (a multimonitor debugging trick), so D3D never
     minimized and alt-tab trapped you in the game; now only under a debugger.
     Alt-tab (and UAC or Ctrl+Alt+Del) loses the device and runs the reset
@@ -145,8 +151,9 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
    the stick.
 4. Video settings live in the shell's Video dialog (AA, supersampling,
    vsync, shadows, Hor+, borderless) - an in-game options screen would be
-   the 2003-style next step. The 2D HUD scales with screen width, so check
-   it at 16:9 before deciding on a 4:3-safe layout.
+   the 2003-style next step. Widescreen 2D (see item 14) needs ftext letter
+   widths corrected for aspect and HUD scales taken from height (Hud2.cpp
+   draw code, the `fScale = pVP->HalfRes.x` sites) - check screenshots first.
 5. Remaining data issues above.
 6. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
    known issues; needs the owner's OK to fetch the library).
