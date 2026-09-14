@@ -46,6 +46,16 @@ extern void fkbm_RequestMouseCapture( void );
 // gameplay [Bindings], until a frame passes without a call.
 extern void fkbm_UseMenuBindings( void );
 
+// Call each frame a text field has focus (the profile name screen). Letter,
+// digit, punctuation, space, Backspace and Enter keys then stop acting as pad
+// buttons and are delivered as characters by fkbm_ReadTypedChar() ('\b' for
+// Backspace, '\r' for Enter); arrows, Escape and the mouse keep their bindings.
+extern void fkbm_UseTextEntry( void );
+extern wchar fkbm_ReadTypedChar( void );	// 0 when nothing is waiting
+
+// Called by the game window's WM_CHAR handler (fdx8vid).
+extern void fkbm_OnWindowChar( u32 nChar );
+
 // Binding table queries, for a remapping UI (the ma_win shell's Keyboard &
 // Mouse dialog). Work without fkbm_Install(). Codes are Windows virtual keys
 // below 0x100, then the mouse codes below.

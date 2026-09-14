@@ -34,6 +34,7 @@
 #include "fres.h"
 #include "fperf.h"
 #include "fsysinfo.h"
+#include "fkbm.h"	// PC port: WM_CHAR for text entry
 
 #include "sas_user.h"
 
@@ -2988,6 +2989,10 @@ static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lP
 				FDX8_pDev->Present( NULL, NULL, NULL, NULL );
 			}
 		}
+		break;
+
+	case WM_CHAR:
+		fkbm_OnWindowChar( (u32)wParam );	// PC port: typed text (fkbm_UseTextEntry)
 		break;
 
 	case WM_SETFOCUS:

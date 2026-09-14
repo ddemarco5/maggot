@@ -144,6 +144,28 @@ static volatile u32 _uMenuNoteFrame;		// FVid_nFrameCounter at the last fkbm_Use
 // Escape that opened the pause screen doesn't also close it.
 static BOOL8 _abSuppressed[ _CODE_COUNT ];
 static u32 _nSampledSet = _SET_GAMEPLAY;
+static BOOL _bSampledTextEntry = FALSE;
+
+// Text entry (fkbm_UseTextEntry): requested by the main thread, read by the pad
+// sampling thread; typed characters arrive on the game window's thread, which
+// is also the main thread.
+static volatile BOOL8 _bTextNoted;
+static volatile u32 _uTextNoteFrame;
+#define _MAX_TYPED_CHARS	32
+static wchar _awcTyped[ _MAX_TYPED_CHARS ];
+static u32 _nTypedRead, _nTypedWrite;
+
+static BOOL _IsTextEntryActive( void ) {
+	return _bTextNoted && ( FVid_nFrameCounter - _uTextNoteFrame ) <= 1;
+}
+
+// Keys that type something while a text field has focus.
+static BOOL _IsTypingCode( u32 nCode ) {
+	return ( nCode >= '0' && nCode <= '9' ) || ( nCode >= 'A' && nCode <= 'Z' ) ||
+		   ( nCode >= VK_NUMPAD0 && nCode <= VK_DIVIDE ) ||
+		   ( nCode >= VK_OEM_1 && nCode <= VK_OEM_3 ) || ( nCode >= VK_OEM_4 && nCode <= VK_OEM_8 ) || nCode == VK_OEM_102 ||
+		   nCode == VK_SPACE || nCode == VK_BACK || nCode == VK_RETURN;
+}
 
 //-------------------------------------------------------------------------------------------------------------------
 
@@ -430,6 +452,18 @@ BOOL fkbm_SamplePad( f32 *pafInputValues ) {
 	}
 	_nSampledSet = nSet;
 
+	// Keys held when a text field gains or loses focus are ignored until
+	// released, so the Enter that confirms a name doesn't also accept the next screen.
+	BOOL bTextEntry = _IsTextEntryActive();
+	if( bTextEntry != _bSampledTextEntry ) {
+		for( i = 1; i < _CODE_COUNT; ++i ) {
+			if( _abCodeDown[ i ] && _IsTypingCode( i ) ) {
+				_abSuppressed[ i ] = TRUE;
+			}
+		}
+		_bSampledTextEntry = bTextEntry;
+	}
+
 	const _ActionSet_t *pSet = &_aSets[ nSet ];
 	for( i = 0; i < pSet->nActionCount; ++i ) {
 		const _ActionDef_t *pAction = &pSet->paActions[ i ];
@@ -441,7 +475,7 @@ BOOL fkbm_SamplePad( f32 *pafInputValues ) {
 			} else if( nCode == _CODE_WHEEL_DOWN ) {
 				bDown = bWheelDown;
 			} else if( nCode && nCode < _CODE_COUNT ) {
-				bDown = _abCodeDown[ nCode ] && !_abSuppressed[ nCode ];
+				bDown = _abCodeDown[ nCode ] && !_abSuppressed[ nCode ] && !( bTextEntry && _IsTypingCode( nCode ) );
 			}
 		}
 		if( bDown ) {
@@ -522,6 +556,37 @@ void fkbm_RequestMouseCapture( void ) {
 void fkbm_UseMenuBindings( void ) {
 	_uMenuNoteFrame = FVid_nFrameCounter;
 	_bMenuNoted = TRUE;
+}
+
+void fkbm_UseTextEntry( void ) {
+	if( !_IsTextEntryActive() ) {
+		_nTypedRead = _nTypedWrite = 0;	// nothing typed before the field had focus
+	}
+	_uTextNoteFrame = FVid_nFrameCounter;
+	_bTextNoted = TRUE;
+}
+
+void fkbm_OnWindowChar( u32 nChar ) {
+	if( !_bInstalled || !_IsTextEntryActive() ) {
+		return;
+	}
+	if( nChar < 0x20 && nChar != '\b' && nChar != '\r' ) {
+		return;
+	}
+	u32 nNext = ( _nTypedWrite + 1 ) % _MAX_TYPED_CHARS;
+	if( nNext != _nTypedRead ) {
+		_awcTyped[ _nTypedWrite ] = (wchar)nChar;
+		_nTypedWrite = nNext;
+	}
+}
+
+wchar fkbm_ReadTypedChar( void ) {
+	if( _nTypedRead == _nTypedWrite ) {
+		return 0;
+	}
+	wchar wc = _awcTyped[ _nTypedRead ];
+	_nTypedRead = ( _nTypedRead + 1 ) % _MAX_TYPED_CHARS;
+	return wc;
 }
 
 //-------------------------------------------------------------------------------------------------------------------

@@ -4703,8 +4703,60 @@ static void _ProfileSettings_SP_ExitDecisions( Wpr_DataTypes_NavCode_e nNavCode 
 // 'profile name' functions
 ////////////////////////////
 
+// PC port: TRUE if wc is one of the on-screen keyboard's characters (either
+// case) or a space - the only characters a controller could enter.
+static BOOL _ProfileName_IsKeyboardChar( const Wpr_DataTypes_ScreenData_t *pScreen, wchar wc ) {
+	if( wc == L' ' ) {
+		return TRUE;
+	}
+	wchar wcUpper = ( wc >= L'a' && wc <= L'z' ) ? (wchar)( wc - L'a' + L'A' ) : wc;
+	for( u32 i = _MENU_ITEMS_PN_START_OFFSET; i < pScreen->nNumTextElements; i++ ) {
+		cwchar *pwszKey = pScreen->pText[i].pwszText;
+		if( !pwszKey || !pwszKey[0] || pwszKey[1] ) {
+			continue;
+		}
+		wchar wcKey = ( pwszKey[0] >= L'a' && pwszKey[0] <= L'z' ) ? (wchar)( pwszKey[0] - L'a' + L'A' ) : pwszKey[0];
+		if( wcKey == wcUpper ) {
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 static Wpr_DataTypes_NavCode_e _ProfileName_Work( void ) {
 	Wpr_DataTypes_ScreenData_t *pScreen = &Wpr_DataTypes_paScreenData[WPR_DATATYPES_SCREENS_EDIT_PROFILE_NAME];
+
+#if FANG_PLATFORM_WIN
+	// PC port: with a keyboard the name is simply typed - Enter confirms,
+	// Backspace deletes, Escape goes back. The on-screen keyboard still works
+	// with a pad (or the arrow keys).
+	if( fkbm_IsInstalled() ) {
+		fkbm_UseTextEntry();
+		wchar wcTyped;
+		while( ( wcTyped = fkbm_ReadTypedChar() ) != 0 ) {
+			s32 nLen = fclib_wcslen( _MenuState.wszPNCurProfileName );
+			if( wcTyped == L'\r' ) {
+				if( _ProfileName_IsNameValid( _MenuState.wszPNCurProfileName ) ) {
+					fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_SUCCESS] );
+					return WPR_DATATYPES_NAV_CODE_FORWARD;
+				}
+				fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_NO_CAN_DO] );
+			} else if( wcTyped == L'\b' ) {
+				if( nLen ) {
+					_MenuState.wszPNCurProfileName[nLen-1] = 0;
+					fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_CHANGE_LETTERS] );
+				}
+			} else if( nLen >= PROFILE_NAME_MAX_LENGTH || ( nLen == 0 && wcTyped == L' ' ) ||
+					   !_ProfileName_IsKeyboardChar( pScreen, wcTyped ) ) {
+				fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_NO_CAN_DO] );
+			} else {
+				_MenuState.wszPNCurProfileName[nLen] = wcTyped;
+				_MenuState.wszPNCurProfileName[nLen+1] = 0;
+				fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_CHANGE_LETTERS] );
+			}
+		}
+	}
+#endif
 
 	// check for the B button
 	if( _CheckBackButtons( _MenuState.nControllerIndex ) ) {
