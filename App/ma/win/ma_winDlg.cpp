@@ -471,7 +471,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	m_VidWin.hWnd = 0;
 	m_VidWin.nIconIDI = IDR_MAINFRAME;
 	m_VidWin.pFcnSuspend = NULL;
-	strcpy( m_VidWin.szWindowTitle, "Mettle Arms Render Window" );
+	strcpy( m_VidWin.szWindowTitle, "Metal Arms: Glitch in the System" );	// PC port: was "Mettle Arms Render Window"
 
 	{
 		CString sPath = Mawin_pszFullAppPath;
