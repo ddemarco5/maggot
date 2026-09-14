@@ -1321,6 +1321,9 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 				if( !_abXInputConnected[ uIndex ] ) {
 					DEVPRINTF( "[ FPADIO ] XInput controller %u connected (port %u).\n", uIndex + 1, uSlot + 1 );
 					_abXInputConnected[ uIndex ] = TRUE;
+					if( fkbm_IsInstalled() ) {
+						fkbm_NoteGamepadInput();	// PC port: prompts show pad buttons for a controller that was just plugged in
+					}
 				}
 
 				poTempSample = (FPadio_Sample_t *)&( _papaoCurrentSamples[ uSlot ][ _uValidSamples ] );

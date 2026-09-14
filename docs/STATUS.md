@@ -198,8 +198,9 @@ keyboard key ("if A is jump and it's Space on keyboard, say Space").
   - Windows' cursor shows only over a windowed game with no capture and no
     pointer.
 - **Key prompts** (`App/ma/buttonprompts`): while the keyboard/mouse was used
-  more recently than a controller (`fkbm_IsKeyboardLastUsed`; keyboard until a
-  pad input crosses halfway) prompts name keys:
+  more recently than a controller (`fkbm_IsKeyboardLastUsed`; a pad input
+  crossing halfway or an XInput pad connecting selects the controller) prompts
+  name keys:
   - Phrase tables are watched after loading and every "Press A / the Y Button
     / START ..." phrase is pointed at a rewritten copy each frame ("Press E to
     use switch", "Press Space to continue", "Press Enter to join"); English
