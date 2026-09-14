@@ -3483,6 +3483,18 @@ static void _ReleaseAllRenderTargets( void )
 
 			FASSERT( pTexData->pD3DTexture );
 
+			// PC port: render targets made while a shared depth buffer was set
+			// (ftex_CreateSharedDepthBuffer - the shadow maps) all point at one
+			// surface without holding a reference each. Release it once and
+			// clear the other holders, or Reset() would crash on a freed surface.
+			if( pTexData->pD3DDepthStencil ) {
+				for( FTexData_t *pOther=(FTexData_t *)flinklist_GetTail(&_RootList); pOther; pOther=(FTexData_t *)flinklist_GetPrev( &_RootList, pOther ) ) {
+					if( pOther != pTexData && pOther->pD3DDepthStencil == pTexData->pD3DDepthStencil ) {
+						pOther->pD3DDepthStencil = NULL;
+					}
+				}
+			}
+
 			FDX8_SAFE_RELEASE( pTexData->pD3DTexture );
 			FDX8_SAFE_RELEASE( pTexData->pD3DDepthStencil );
 		}

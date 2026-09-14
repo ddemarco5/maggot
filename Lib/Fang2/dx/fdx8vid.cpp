@@ -2826,7 +2826,9 @@ static BOOL _CallWindowCallbackFunctions( FDX8VidEvent_e nEvent )
 static LRESULT CALLBACK _UnSubclassD3DsWndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam ) {
 	switch (nMsg) {
 	case WM_ACTIVATEAPP:
-		if (wParam == 0) {	// by snooping and denying ActivateApp(FALSE), I allow fullscreen debugging with multimon 
+		// PC port: only while debugging. Denying deactivation also stopped D3D
+		// from minimizing exclusive fullscreen on alt-tab, trapping the player.
+		if (wParam == 0 && IsDebuggerPresent()) {	// by snooping and denying ActivateApp(FALSE), I allow fullscreen debugging with multimon
 			return 0;		// reference: http://discuss.microsoft.com/SCRIPTS/WA-MSD.EXE?A2=ind0305c&L=directxdev&D=1&P=10583
 		}
 	default:

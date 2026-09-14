@@ -186,6 +186,7 @@ D3DPIXELSHADERDEF *fdx8shadow_apPShaderFunc[] =
 
 void fshadow_ShadowCallback(void *pUserData);
 f32 _CheckRangeFromCurCamera(CFMeshInst *pMesh);
+static void _RelinkShadowBuffersAfterReset( void );
 
 BOOL fdx8shadow_ModuleStartup( void ) 
 {
@@ -1401,8 +1402,49 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 		break;
 
 	case FDX8VID_EVENT_POST_RESET:
+		_RelinkShadowBuffersAfterReset();
 		break;
 	}
 
 	return TRUE;
+}
+
+// PC port: ftex has just re-created every render target (see
+// _RebuildAllRenderTargets in fdx8tex.cpp), each with a depth surface of its
+// own. Put the shadow maps back the way fshadow_CreateShadowBuffers() made
+// them - one depth surface shared per size group - and refresh the D3D
+// pointers kept for fshadow_DeleteShadowBuffers(), which were freed by Reset().
+static void _RelinkShadowBuffersAfterReset( void )
+{
+	static const s32 anGroupFirst[3] = { 0, NUM_512, NUM_512 + NUM_256 };
+	static const s32 anGroupCount[3] = { NUM_512, NUM_256, NUM_128 };
+	s32 nGroup, i;
+
+	for( nGroup=0; nGroup<3; nGroup++ )
+	{
+		_pDXSurfResource[nGroup] = NULL;
+
+		for( i=0; i<anGroupCount[nGroup]; i++ )
+		{
+			s32 n = anGroupFirst[nGroup] + i;
+			if( !_pShadowBuffers[n] )
+			{
+				_pDXTexResource[n] = NULL;
+				continue;
+			}
+
+			FTexData_t *pTexData = _pShadowBuffers[n]->GetTexDef()->pTexData;
+			_pDXTexResource[n] = pTexData->pD3DTexture;
+
+			if( !_pDXSurfResource[nGroup] )
+			{
+				_pDXSurfResource[nGroup] = pTexData->pD3DDepthStencil;
+			}
+			else if( pTexData->pD3DDepthStencil != _pDXSurfResource[nGroup] )
+			{
+				FDX8_SAFE_RELEASE( pTexData->pD3DDepthStencil );
+				pTexData->pD3DDepthStencil = _pDXSurfResource[nGroup];
+			}
+		}
+	}
 }

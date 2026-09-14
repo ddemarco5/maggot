@@ -89,7 +89,13 @@ Look at `build\Release\ma_win.log` and play level 1:
     follows the Vertical sync box, so FPS in a window should go above the
     refresh rate with it off. "Borderless if windowed" (untick Fullscreen)
     covers the monitor with a frameless window at desktop resolution; log line
-    `fvid: borderless window WxH`. Check alt-tab in and out.
+. **Alt-tab from exclusive fullscreen** - the engine used to swallow
+    WM_ACTIVATEAPP(FALSE) (a multimonitor debugging trick), so D3D never
+    minimized and alt-tab trapped you in the game; now only under a debugger.
+    Alt-tab (and UAC or Ctrl+Alt+Del) loses the device and runs the reset
+    path, which would have crashed on the shared shadow depth surface - fixed
+    but never exercised. Alt-tab out and back in a level: shadows must still
+    work. If it fails, the log has the Reset error; borderless is the fallback.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
