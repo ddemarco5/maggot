@@ -121,6 +121,13 @@ Look at `build\Release\ma_win.log` and play level 1:
     but never exercised. Alt-tab out and back in a level: shadows must still
     work. If it fails, the log has the Reset error; borderless is the fallback.
     Losing focus during normal single-player play now opens the pause screen.
+18. **Saving profiles** - never exercised on PC so far (no profile files
+    exist yet). Profiles now go to `build\Release\saves\profile-<name>`
+    (they used to land in whatever the current directory was; any found
+    there are moved over on start). Creating one used to fill the file from
+    a 260-byte stack buffer; now zeros. Names with characters Windows
+    rejects are escaped as %XXXX. Log: `[ FSTORAGE ] Profiles are saved in`.
+    Create a profile, save, quit, reload it.
 17. **Frame rate cap** - the shell never set `bGovernFrameRate`, so whether
     gameplay was held to 60 fps depended on stack garbage; it is now off,
     and Video dialog "Frame rate cap" ([VIDEO] FRAME RATE CAP: 0 = unlimited,

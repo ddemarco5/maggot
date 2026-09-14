@@ -47,6 +47,109 @@ static FStorage_DeviceInfo_t _oDeviceInfo;
 static u32 _uInserted;
 static u64 _uDevicePollDelay, _uDevicePollTimeStamp;
 
+// PC port: profiles are "profile-<name>" files. They used to be created in
+// whatever the current directory happened to be; they now live in a "saves"
+// folder beside the executable, and characters Windows won't accept in a file
+// name are written as %XXXX (hex UTF-16).
+#define _PROFILE_PREFIX			L"profile-"
+#define _PROFILE_PREFIX_LEN		8
+
+static wchar_t _wszSavesDir[ MAX_PATH ];	// with trailing backslash
+
+static void _InitSavesDir( void ) {
+	wchar_t wszExe[ MAX_PATH ];
+	if( !GetModuleFileNameW( NULL, wszExe, MAX_PATH ) ) {
+		_wszSavesDir[ 0 ] = 0;
+		return;
+	}
+	wchar_t *pwszSlash = wcsrchr( wszExe, L'\\' );
+	if( pwszSlash ) {
+		pwszSlash[ 1 ] = 0;
+	} else {
+		wszExe[ 0 ] = 0;
+	}
+	if( wcslen( wszExe ) + 7 >= MAX_PATH ) {
+		_wszSavesDir[ 0 ] = 0;
+		return;
+	}
+	wsprintfW( _wszSavesDir, L"%ssaves\\", wszExe );
+	CreateDirectoryW( _wszSavesDir, NULL );
+}
+
+static BOOL _IsEscapedChar( wchar_t wc, BOOL bLast ) {
+	return ( wc < 0x20 ) || wcschr( L"<>:\"/\\|?*%", wc ) || ( bLast && ( wc == L' ' || wc == L'.' ) );
+}
+
+// Full path of the file for profile pwszName.
+static void _ProfilePath( const u16 *pwszName, wchar_t *pwszPath ) {
+	wchar_t wszFile[ FSTORAGE_MAX_NAME_LEN * 5 + _PROFILE_PREFIX_LEN + 1 ];
+	u32 uOut = 0;
+
+	wcscpy( wszFile, _PROFILE_PREFIX );
+	uOut = _PROFILE_PREFIX_LEN;
+	for( u32 i = 0; pwszName[ i ] && i < FSTORAGE_MAX_NAME_LEN; i++ ) {
+		wchar_t wc = (wchar_t)pwszName[ i ];
+		if( _IsEscapedChar( wc, !pwszName[ i + 1 ] ) ) {
+			wsprintfW( &wszFile[ uOut ], L"%%%04X", (u32)wc );
+			uOut += 5;
+		} else {
+			wszFile[ uOut++ ] = wc;
+		}
+	}
+	wszFile[ uOut ] = 0;
+
+	wsprintfW( pwszPath, L"%s%s", _wszSavesDir, wszFile );
+}
+
+// Profile name from a file name found by _wfindfirst (undoes the escaping).
+static void _NameFromFileName( const wchar_t *pwszFile, u16 *pwszName ) {
+	const wchar_t *pwszIn = pwszFile + _PROFILE_PREFIX_LEN;
+	u32 uOut = 0;
+
+	while( *pwszIn && uOut < FSTORAGE_MAX_NAME_LEN - 1 ) {
+		if( pwszIn[ 0 ] == L'%' && iswxdigit( pwszIn[ 1 ] ) && iswxdigit( pwszIn[ 2 ] ) && iswxdigit( pwszIn[ 3 ] ) && iswxdigit( pwszIn[ 4 ] ) ) {
+			wchar_t wszHex[ 5 ] = { pwszIn[ 1 ], pwszIn[ 2 ], pwszIn[ 3 ], pwszIn[ 4 ], 0 };
+			pwszName[ uOut++ ] = (u16)wcstoul( wszHex, NULL, 16 );
+			pwszIn += 5;
+		} else {
+			pwszName[ uOut++ ] = (u16)*pwszIn++;
+		}
+	}
+	pwszName[ uOut ] = 0;
+}
+
+static void _ProfileSearchPattern( wchar_t *pwszPattern ) {
+	wsprintfW( pwszPattern, L"%s" _PROFILE_PREFIX L"*", _wszSavesDir );
+}
+
+// Profiles made before the saves folder existed sit in the current directory;
+// move them over once so nobody loses a save.
+static void _MigrateOldProfiles( void ) {
+	wchar_t wszCurDir[ MAX_PATH ];
+	_wfinddata_t oFindData;
+
+	if( !_wszSavesDir[ 0 ] || !GetCurrentDirectoryW( MAX_PATH, wszCurDir ) ) {
+		return;
+	}
+	wcscat( wszCurDir, L"\\" );
+	if( !_wcsicmp( wszCurDir, _wszSavesDir ) ) {
+		return;
+	}
+
+	intptr_t hFind = _wfindfirst( _PROFILE_PREFIX L"*", &oFindData );
+	if( -1 == hFind ) {
+		return;
+	}
+	do {
+		wchar_t wszTo[ MAX_PATH ];
+		wsprintfW( wszTo, L"%s%s", _wszSavesDir, oFindData.name );
+		if( MoveFileW( oFindData.name, wszTo ) ) {
+			DEVPRINTF( "[ FSTORAGE ] Moved profile '%ls' into the saves folder.\n", oFindData.name );
+		}
+	} while( 0 == _wfindnext( hFind, &oFindData ) );
+	_findclose( hFind );
+}
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 FStorage_Error_e _fstorage_ReadWriteProfile( BOOL bRead, FStorage_DeviceID_e oeID, const u16 *pwszName, u32 uPosition, void *puBuff, u32 uBuffSize )
@@ -61,10 +164,10 @@ FStorage_Error_e _fstorage_ReadWriteProfile( BOOL bRead, FStorage_DeviceID_e oeI
 
 	//// Open.
 	//
-	u16 au16Buff1[ MAX_PATH ];
-	wsprintfW( (unsigned short *)au16Buff1, L"profile-%s", pwszName );
+	wchar_t wszPath[ MAX_PATH ];
+	_ProfilePath( pwszName, wszPath );
 
-	FILE *pFile = _wfopen( (unsigned short *)au16Buff1, L"rb+" );
+	FILE *pFile = _wfopen( wszPath, L"rb+" );
 	if( ! pFile )
 	{
 		DEVPRINTF( "[ FSTORAGE ] Error %u: _wfopen() failed for device #%u !!!\n", __LINE__, 0 );
@@ -179,6 +282,10 @@ FStorage_Error_e fstorage_Install( const FStorage_Init_t *poInit /* = NULL */ )
 	_uDevicePollDelay     = (u64)( _DEVICE_POLL_DELAY * FLoop_fTicksPerSec );
 	_uDevicePollTimeStamp = 0;
 
+	_InitSavesDir();
+	_MigrateOldProfiles();
+	DEVPRINTF( "[ FSTORAGE ] Profiles are saved in '%ls'.\n", _wszSavesDir );
+
 	_bModuleInstalled = TRUE;
 
 	return FSTORAGE_ERROR_NONE;
@@ -269,7 +376,9 @@ void _fstorage_UpdateNumProfiles( void ) {
 	_oDeviceInfo.uNumProfiles = 0;
 
 	_wfinddata_t oFindData;
-	u32 uHandle = _wfindfirst( L"profile-*", &oFindData );
+	wchar_t wszPattern[ MAX_PATH ];
+	_ProfileSearchPattern( wszPattern );
+	intptr_t uHandle = _wfindfirst( wszPattern, &oFindData );
 
 	if( -1 != uHandle )
 	{
@@ -369,10 +478,10 @@ FStorage_Error_e fstorage_CreateProfile( FStorage_DeviceID_e oeID, const u16 *pw
 
 	////
 	//
-	u16 au16Buff1[ MAX_PATH ];
-	wsprintfW( (unsigned short *)au16Buff1, L"profile-%s", pwszName );
+	wchar_t wszPath[ MAX_PATH ];
+	_ProfilePath( pwszName, wszPath );
 
-	FILE *pFile = _wfopen( (unsigned short *)au16Buff1, L"wb" );
+	FILE *pFile = _wfopen( wszPath, L"wb" );
 	if( ! pFile )
 	{
 		DEVPRINTF( "[ FSTORAGE ] Error %u: _wfopen() failed for device #%u !!!\n", __LINE__, 0 );
@@ -383,22 +492,23 @@ FStorage_Error_e fstorage_CreateProfile( FStorage_DeviceID_e oeID, const u16 *pw
 
 	//// Expand.
 	//
-	u8 au8Buff1[ MAX_PATH ];
-	au8Buff1[ 0 ] = 0;
+	// PC port: this wrote uSize bytes out of a 260-byte stack buffer with only
+	// its first byte cleared - stack garbage past the buffer for any real
+	// profile. Write zeros in chunks instead.
+	u8 au8Zeros[ 4096 ];
+	fang_MemZero( au8Zeros, sizeof( au8Zeros ) );
 
-	if( uSize != fwrite( au8Buff1, 1, uSize, pFile ) )
+	for( u32 uLeft = uSize; uLeft; )
 	{
-		DEVPRINTF( "[ FSTORAGE ] Error %u: fwrite() failed for device #%u !!!\n", __LINE__, 0 );
-		fclose( pFile );
-#ifdef _UNICODE
-		DeleteFile( (unsigned short *)au16Buff1 );
-#else
-		u32 nLen = wcslen( (unsigned short *)au16Buff1 );
-		WideCharToMultiByte( CP_THREAD_ACP, WC_NO_BEST_FIT_CHARS, (unsigned short *)au16Buff1, nLen, (char *)au8Buff1, sizeof( au8Buff1 ), NULL, NULL );
-		au8Buff1[nLen] = 0;
-		DeleteFile( (char *)au8Buff1 );
-#endif
-		return FSTORAGE_ERROR;
+		u32 uChunk = ( uLeft < sizeof( au8Zeros ) ) ? uLeft : sizeof( au8Zeros );
+		if( uChunk != fwrite( au8Zeros, 1, uChunk, pFile ) )
+		{
+			DEVPRINTF( "[ FSTORAGE ] Error %u: fwrite() failed for device #%u !!!\n", __LINE__, 0 );
+			fclose( pFile );
+			DeleteFileW( wszPath );
+			return FSTORAGE_ERROR;
+		}
+		uLeft -= uChunk;
 	}
 	//
 	////
@@ -423,26 +533,14 @@ FStorage_Error_e fstorage_DeleteProfile( FStorage_DeviceID_e oeID, const u16 *pw
 
 	////
 	//
-	u16 au16Buff1[ MAX_PATH ];
-	wsprintfW( (unsigned short *)au16Buff1, L"profile-%s", pwszName );
+	wchar_t wszPath[ MAX_PATH ];
+	_ProfilePath( pwszName, wszPath );
 
-#ifdef _UNICODE
-	if( ! DeleteFile( (unsigned short *)au16Buff1 ) )
+	if( ! DeleteFileW( wszPath ) )
 	{
 		DEVPRINTF( "[ FSTORAGE ] Error %u: DeleteFile() failed for device #%u !!!\n", __LINE__, 0 );
 		return FSTORAGE_ERROR;
 	}
-#else
-	u8 au8Buff1[ MAX_PATH ];
-	u32 nLen = wcslen( (unsigned short *)au16Buff1 );
-	WideCharToMultiByte( CP_THREAD_ACP, WC_NO_BEST_FIT_CHARS, (unsigned short *)au16Buff1, nLen, (char *)au8Buff1, sizeof( au8Buff1 ), NULL, NULL );
-	au8Buff1[nLen] = 0;
-	if( ! DeleteFile( (char *)au8Buff1 ) )
-	{
-		DEVPRINTF( "[ FSTORAGE ] Error %u: DeleteFile() failed for device #%u !!!\n", __LINE__, 0 );
-		return FSTORAGE_ERROR;
-	}
-#endif
 	//
 	////
 
@@ -500,7 +598,9 @@ FStorage_Error_e fstorage_GetProfileInfos( FStorage_DeviceID_e oeID,
 	////
 	//
 	_wfinddata_t oFindData;
-	u32 uHandle = _wfindfirst( L"profile-*", &oFindData );
+	wchar_t wszPattern[ MAX_PATH ];
+	_ProfileSearchPattern( wszPattern );
+	intptr_t uHandle = _wfindfirst( wszPattern, &oFindData );
 	u32 nIndex = 0;
 
 	if( -1 != uHandle )
@@ -508,7 +608,7 @@ FStorage_Error_e fstorage_GetProfileInfos( FStorage_DeviceID_e oeID,
 		do
 		{
 			if( nIndex >= nStartOffset ) {
-                wcscpy( (unsigned short *)paoProfile[ *puNumProfilesReturned ].wszName, &( oFindData.name[ 8 ] ) );
+				_NameFromFileName( oFindData.name, (u16 *)paoProfile[ *puNumProfilesReturned ].wszName );
 				paoProfile[ *puNumProfilesReturned ].uBytesTotal = oFindData.size;
 
 				if( ++( *puNumProfilesReturned ) >= uNumProfiles ) {
