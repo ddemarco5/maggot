@@ -99,9 +99,64 @@ retail front end still ended on the "problem with the disc" screen.
   selected the saved mode with SetCurSel (no change notification), so the
   highlighted mode stayed the combo default - the largest mode up to 800
   wide - and OK saved it. Fixed; the default is now the desktop resolution.
-- Non-production builds keep dev cheats: in gameplay the White button (C on
-  the keyboard) cycles Glitch's weapon upgrade level (botglitch.cpp "Temp
-  stuff"). Decide whether the PC port should strip these.
+- Owner (2026-09-14): frame rate was ~320 fps (so lifts were more than the
+  ground probe - see below); "the internal tick rate needs to be consistent";
+  dev cheats and debug readouts off in retail mode; pause-menu cursor box
+  misaligned at 16:9.
+
+## Game timing: fixed 60 Hz tick (2026-09-14, untested in game)
+
+The Xbox production loop governed at 59.94 fps, so every piece of game logic
+was tuned to that step. The PC now simulates in exact 1/60 s ticks whatever
+the frame rate; no more per-system framerate patches should be needed.
+
+- `floop` (fdx8loop.cpp): real time is split into whole ticks
+  (`Fang_ConfigDefs.fLoop_FixedTickHz` = 60). `FLoop_nPendingTicks` per frame,
+  `floop_BeginTick()` sets `FLoop_*` step values to one tick and advances the
+  totals, `floop_EndTicks()` restores the frame's real time for drawing and
+  per-frame systems (audio, file). Hitches catch up at most 8 ticks;
+  `floop_Reset()`/single step simulate exactly one. `_GameMain` runs work once
+  per pending tick, then draws once.
+- `FLoop_nTickStamp` counts simulated steps. Queues filled during work and
+  cleared by drawing must stamp themselves instead (done: muzzle flashes and
+  their lights, Elite Guard beams, sniper laser sights, text via
+  `ftext_SaveTickText`/`RestoreTickText`). **Any flicker at high frame rates
+  in Smooth mode is probably another such queue** - look for a Draw function
+  that zeroes a count filled during work.
+- `FVid_nFrameCounter` advances per tick (not per `fvid_Begin`) with the fixed
+  tick: game code uses it as the game frame (AI alternate-frame work, verlet
+  and liquid once-per-frame guards, damage/collision stamps).
+- `finterp` (Lib/Fang2/finterp.cpp): with Smooth timing, frames between ticks
+  draw world meshes (xfm + bone palette) and cameras blended between the last
+  two ticks (the image trails the game by one tick), restored after drawing.
+  Teleports (>12 ft, cameras >20 ft or >90 degrees per tick) aren't blended.
+  Particles, tracers, HUD and other work-positioned effects still step at
+  60 Hz - next candidates if they look choppy.
+- Video dialog "Game timing" (`[VIDEO] GAME TIMING`): 0 Smooth (default), 1
+  60 Hz (draws once per tick - the safe fallback), 2 Variable step (old,
+  kept only for comparison). The frame rate cap still applies in Smooth.
+- The earlier lift fix (ground probe floored at the 60 Hz distance) stays for
+  Variable step; with the fixed tick it is always the 60 Hz distance anyway.
+
+## Retail mode and dev features (2026-09-14, untested in game)
+
+- `gameloop_EnterRetailMode()` from the boot menu's Retail Mode / `play`:
+  `Gameloop_bRetailMode` ignores the shell's player invincibility, AI debug,
+  entity info, bounds, safe area and servo levels; debug info, FPS/perf
+  readouts and script monitors are off (a script error used to pause the game
+  behind a monitor). `Fang_bDevOverlays` (engine) silences
+  `ftext_DebugPrintf`, fdraw dev shapes and fperf.
+- Windows used port 0 - the player's own pad and keyboard - as the *debug
+  controller*, so in any mode holding both fire buttons for half a second
+  made the AI blind/deaf/dumb, secondary fire toggled script monitors,
+  quick-select paged perf readouts and melee 2 toggled a headlight. Debug
+  features now read `GAMEPAD_NULL_DEBUG_PORT`, an always-idle sample row.
+- Retail mode skips dev cheats: Glitch's white-button (C) weapon upgrade, the
+  level-win sequence (secondary, primary, action, jump, both weapon switches
+  - `FANG_ENABLE_DEV_FEATURES` is on in our build), the unlock-all launch code.
+- Pause screen: its layout was scaled uniformly by `HalfRes.x` (4:3 only), so
+  at 16:9 the frame was cropped and the cursor box drifted off the items
+  (ftext places them by screen height). y now spans the height.
 - Retail's level table also gives work/draw functions to levels the source
   leaves empty (RAT race, Wasteland Chase, Ruins 1, Invasion, Race to the
   Rocket) and none to Space Dock (source: CSpaceDock) - retail-only
@@ -278,9 +333,11 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
 1. Owner test run of the list above; fix what it turns up. Retail front end
    (`ma_win.exe play` or the boot menu's retail branch): see how far it gets
-   now - profile creation/saving is untested on PC.
-2. Framerate independence: leftovers in known issues; revisit whatever the
-   test run shows.
+   now - profile creation/saving is untested on PC. Game timing: Smooth vs
+   60 Hz - lifts, flicker (queues), camera feel (one tick of lag in Smooth).
+2. Game timing follow-ups: particle/tracer interpolation; the framerate60.h
+   and dt patches in known issues are now redundant under the fixed tick but
+   harmless (still right for Variable step).
 3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
    are done) needs per-screen item mapping - wpr_system screens pass a text
    index offset from nCurItemIndex that differs per screen, so a generic
