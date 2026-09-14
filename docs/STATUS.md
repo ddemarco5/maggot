@@ -33,6 +33,19 @@ dev shell; menus with an Xbox-style pad; level 1 plays through the elevator
 into combat; AI moves and fights; triggers, doors, checkpoints; F12 JPEG
 screenshots; crash/hang logs; 1080p.
 
+## Owner test run 2026-09-13 (two Runs in one shell session)
+
+- Run 1 tried the retail front end: `wpr_system::_Init()` rejected retail's
+  phrase table counts -> `launcher_LoadFailure`. Fixed (phrase remap, below).
+- Run 2, Development Mode -> mines: crash in `fmovie2_MovieExists` - the
+  movie filename table from run 1 was freed but never forgotten. Fixed.
+- Found in that log and fixed: every collision material failed to parse
+  (retail has a sixth value; vocabcmp had matched a table tail), and the
+  in-game phrase table was misaligned from the third string on (retail moved
+  the "Press Y to..." prompts), so pause-menu and HUD text was wrong.
+- Still to check: whether sounds, music, particles, KB/M etc. worked in run
+  2 before the crash - the list below is otherwise unconfirmed.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:
