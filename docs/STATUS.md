@@ -97,9 +97,11 @@ Look at `build\Release\ma_win.log` and play level 1:
     and widen horizontally (Hor+). Video dialog check box "Widescreen: wider
     view (Hor+)", ini `[VIDEO] WIDESCREEN HOR PLUS`. Check aiming, the sniper
     scope zoom and split screen (unchanged).
-    2D at 16:9 is untouched: text is stretched sideways (ftext lays out in a
-    4:3 unit space) while HUD graphics keep their shape but are sized from
-    the screen width, so they grow ~33% relative to 4:3.
+    2D at 16:9 is untouched: letters keep their shape (ftext sizes them in
+    pixels from the text area's height) but text areas are placed by
+    fractions of the width, and HUD graphics keep their shape but are sized
+    from the width, so they grow ~33% relative to 4:3. Check whether HUD text
+    still sits inside its boxes.
 15. **Windowed vsync and borderless window** - windowed mode was always
     vsynced (D3D9 reads the old DX8 interval 0 as "wait for vsync"); it now
     follows the Vertical sync box, so FPS in a window should go above the
@@ -159,9 +161,10 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
    the stick.
 4. Video settings live in the shell's Video dialog (AA, supersampling,
    vsync, shadows, Hor+, borderless) - an in-game options screen would be
-   the 2003-style next step. Widescreen 2D (see item 14) needs ftext letter
-   widths corrected for aspect and HUD scales taken from height (Hud2.cpp
-   draw code, the `fScale = pVP->HalfRes.x` sites) - check screenshots first.
+   the 2003-style next step. Widescreen 2D (see item 14): HUD scales
+   could come from the height (Hud2.cpp draw code, the `fScale =
+   pVP->HalfRes.x` sites; text follows through Hud2_XFormPrintf) - check
+   screenshots first.
 5. Remaining data issues above.
 6. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
    known issues; needs the owner's OK to fetch the library).
