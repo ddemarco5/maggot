@@ -5153,8 +5153,12 @@ BOOL ftex_HandleRenderTargets( void )
 
 	if (_nNumRenderTargets > 0)
 	{
-		FDX8_pDev->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &_pSurface);
-		FDX8_pDev->GetDepthStencilSurface(&_pDepth);
+		// PC port: restore to the engine's colour/depth pair, which may be
+		// offscreen targets rather than the device back buffer (see fdx8vid.cpp).
+		_pSurface = FDX8_pSurfBack;
+		_pSurface->AddRef();
+		_pDepth = FDX8_pSurfDepthStencil;
+		_pDepth->AddRef();
 
 		if (!_TexViewport)
 		{

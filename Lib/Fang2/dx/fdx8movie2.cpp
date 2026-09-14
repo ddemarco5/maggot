@@ -321,11 +321,18 @@ void fmovie2_Play( cchar *pszFileName, f32 fVolume, cu32 uPlayFlags ) {
 
 
 	//Get the backbuffer for determining attributes and flags
+#if FANG_PLATFORM_WIN
+	// PC port: the engine's colour buffer, which may be an offscreen render
+	// target rather than the device back buffer (see fdx8vid.cpp).
+	pDX8BackBuffer = FDX8_pSurfBack;
+	pDX8BackBuffer->AddRef();
+#else
 	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pDX8BackBuffer ) ) ) {
 		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer!\n");
 		fmovie2_Unload();
 		return;
 	}
+#endif
 
 	if( FAILED( pDX8BackBuffer->GetDesc( &BackBufferSurfaceDesc ) ) ) {
 		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer Description!\n");
@@ -733,16 +740,10 @@ BOOL _BltWinFrame( void ) {
 					  BINKSURFACE32 | BINKCOPYALL );
 	_pMovieTexture->UnlockRect( 0 );
 
-	// Fit the movie to the back buffer, keeping its aspect ratio.
-	IDirect3DSurface8 *pDX8BackBuffer;
+	// Fit the movie to the engine's colour buffer (FDX8_pSurfBack, which may be
+	// an offscreen render target), keeping its aspect ratio.
 	D3DSURFACE_DESC BackBufferSurfaceDesc;
-	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pDX8BackBuffer ) ) ) {
-		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer!\n");
-		return FALSE;
-	}
-	HRESULT hrDesc = pDX8BackBuffer->GetDesc( &BackBufferSurfaceDesc );
-	pDX8BackBuffer->Release();
-	if( FAILED( hrDesc ) ) {
+	if( FAILED( FDX8_pSurfBack->GetDesc( &BackBufferSurfaceDesc ) ) ) {
 		DEVPRINTF( "[ FMOVIE2 ] Error : Could not get DX8 Backbuffer Description!\n");
 		return FALSE;
 	}

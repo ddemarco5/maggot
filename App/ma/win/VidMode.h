@@ -45,6 +45,7 @@ public:
 	CComboBox	m_ComboDevice;
 	CComboBox	m_ComboFSAA;		// PC port
 	CComboBox	m_ComboShadows;	// PC port
+	CComboBox	m_ComboRenderScale;	// PC port
 	BOOL	m_bFullscreen;
 	//}}AFX_DATA
 
@@ -69,6 +70,7 @@ protected:
 	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4
 	BOOL m_bWidescreenHorPlus;		// PC port
 	BOOL m_bBorderlessWindow;		// PC port
+	u32 m_nRenderScale;				// PC port: 1 or 2
 
 	void FillQualityCombos( void );	// PC port
 	void ReadQualityControls( void );	// PC port

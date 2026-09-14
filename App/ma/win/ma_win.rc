@@ -201,14 +201,14 @@ BEGIN
                     BS_AUTOCHECKBOX | WS_TABSTOP,234,172,79,10
 END
 
-IDD_VIDMODE DIALOG  0, 0, 411, 99
+IDD_VIDMODE DIALOG  0, 0, 411, 115
 STYLE DS_SETFONT | DS_MODALFRAME | WS_MINIMIZEBOX | WS_POPUP | WS_CAPTION | 
     WS_SYSMENU
 CAPTION "Select Video Mode"
 FONT 8, "MS Sans Serif"
 BEGIN
-    DEFPUSHBUTTON   "Ok",IDOK,294,78,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,354,78,50,14
+    DEFPUSHBUTTON   "Ok",IDOK,294,94,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,354,94,50,14
     CONTROL         "Hardware",IDC_RADIO_HARDWARE,"Button",
                     BS_AUTORADIOBUTTON,17,16,47,10
     CONTROL         "Software",IDC_RADIO_SOFTWARE,"Button",
@@ -231,6 +231,9 @@ BEGIN
                     WS_VSCROLL | WS_TABSTOP
     CONTROL         "Vertical sync",IDC_CHECK_VSYNC,"Button",
                     BS_AUTOCHECKBOX | WS_TABSTOP,340,56,60,10
+    LTEXT           "Supersampling",IDC_STATIC,250,78,44,8
+    COMBOBOX        IDC_COMBO_RENDERSCALE,296,76,108,60,CBS_DROPDOWNLIST | 
+                    WS_VSCROLL | WS_TABSTOP
     CONTROL         "Borderless if windowed",IDC_CHECK_BORDERLESS,"Button",
                     BS_AUTOCHECKBOX | WS_TABSTOP,17,76,90,10
     CONTROL         "Widescreen: wider view (Hor+)",IDC_CHECK_HORPLUS,"Button",

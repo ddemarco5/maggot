@@ -29,6 +29,7 @@ CSettings::CSettings() {
 	m_nShadowResolutionScale = 1;
 	m_bWidescreenHorPlus = TRUE;
 	m_bBorderlessWindow = FALSE;
+	m_nRenderScale = 1;
 	_nRefCount++;
 	ASSERT( _nRefCount == 1 );
 	//_sSettingsFilename = "";
@@ -140,6 +141,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "MODE SWAP INTERVAL",	m_nSwapInterval );
 	WriteCustomFloat(	"VIDEO", "UNIT FSAA",			m_fUnitFSAA );	
 	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2 or 4 times the Xbox shadow maps
+	WriteCustomInt(		"VIDEO", "RENDER SCALE",		m_nRenderScale );	// PC port: 1, or 2 = render at twice the resolution and scale down
 	WriteCustomInt(		"VIDEO", "BORDERLESS WINDOW",	m_bBorderlessWindow );	// PC port: 1 = windowed modes become a borderless window over the monitor
 	WriteCustomInt(		"VIDEO", "WIDESCREEN HOR PLUS",	m_bWidescreenHorPlus );	// PC port: 1 = wider view on widescreen, 0 = Xbox (crops top and bottom)
 
@@ -198,6 +200,7 @@ void CSettings::GetCommonDataFromFile() {
 		m_nShadowResolutionScale = ReadCustomInt( "VIDEO", "SHADOW RESOLUTION SCALE", 1 );
 		m_bWidescreenHorPlus = ReadCustomInt( "VIDEO", "WIDESCREEN HOR PLUS", 1 ) != 0;
 		m_bBorderlessWindow = ReadCustomInt( "VIDEO", "BORDERLESS WINDOW", 0 ) != 0;
+		m_nRenderScale = ReadCustomInt( "VIDEO", "RENDER SCALE", 1 );
 
 		// read our VIDEO settings
 		ReadCustomString( "INPUT EMULATION", "DEV NAME", "", szTempString, _MAX_PATH );

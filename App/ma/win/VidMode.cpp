@@ -49,6 +49,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 	m_nShadowResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
 	m_bWidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 	m_bBorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
+	m_nRenderScale = CSettings::GetCurrent().GetRenderScale();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -74,6 +75,7 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	//}}AFX_DATA_MAP
 	DDX_Control(pDX, IDC_COMBO_FSAA, m_ComboFSAA);
 	DDX_Control(pDX, IDC_COMBO_SHADOWS, m_ComboShadows);
+	DDX_Control(pDX, IDC_COMBO_RENDERSCALE, m_ComboRenderScale);
 }
 
 // PC port: anti-aliasing, vertical sync and shadow detail.
@@ -141,6 +143,15 @@ void CVidMode::FillQualityCombos( void ) {
 	}
 	m_ComboShadows.SetCurSel( nSelect );
 
+	// Supersampling draws at twice the mode's width and height and scales the
+	// frame down, which also replaces multisampling.
+	m_ComboRenderScale.ResetContent();
+	nItem = m_ComboRenderScale.AddString( "Off" );
+	m_ComboRenderScale.SetItemData( nItem, 1 );
+	nItem = m_ComboRenderScale.AddString( "2x (4x the pixels)" );
+	m_ComboRenderScale.SetItemData( nItem, 2 );
+	m_ComboRenderScale.SetCurSel( ( m_nRenderScale == 2 ) ? 1 : 0 );
+
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_BORDERLESS, m_bBorderlessWindow ? BST_CHECKED : BST_UNCHECKED );
@@ -158,6 +169,9 @@ void CVidMode::ReadQualityControls( void ) {
 	m_CurrentVidWin.nSwapInterval = ( IsDlgButtonChecked( IDC_CHECK_VSYNC ) == BST_CHECKED ) ? 1 : 0;
 	m_bWidescreenHorPlus = ( IsDlgButtonChecked( IDC_CHECK_HORPLUS ) == BST_CHECKED );
 	m_bBorderlessWindow = ( IsDlgButtonChecked( IDC_CHECK_BORDERLESS ) == BST_CHECKED );
+
+	nItem = m_ComboRenderScale.GetCurSel();
+	m_nRenderScale = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboRenderScale.GetItemData( nItem );
 }
 
 
@@ -251,6 +265,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_nShadowResolutionScale = m_nShadowResolutionScale;	// PC port
 	Settings.m_bWidescreenHorPlus = m_bWidescreenHorPlus;	// PC port
 	Settings.m_bBorderlessWindow = m_bBorderlessWindow;	// PC port
+	Settings.m_nRenderScale = m_nRenderScale;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 

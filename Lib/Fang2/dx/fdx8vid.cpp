@@ -175,6 +175,18 @@ static RECT _ClientRect;
 static DWORD _nBehaviorFlags;
 static DWORD _nRefreshRate;
 static DWORD _nPresentationInterval;
+
+// PC port: when the engine's render size differs from the back buffer - 2x
+// supersampling, a windowed mode larger than the desktop allows, or a
+// borderless window over a monitor of another resolution - the scene is drawn
+// into an offscreen colour/depth pair (FDX8_pSurfBack/FDX8_pSurfDepthStencil
+// point at it) and scaled into the real back buffer just before Present.
+static u32 _nRenderWidth, _nRenderHeight;
+static BOOL _bOffscreenWanted;
+static IDirect3DSurface8 *_pRealBackBuffer, *_pRealDepthStencil;	// non-NULL while rendering offscreen
+static RECT _OffscreenDestRect;
+static BOOL _bOffscreenLetterbox;
+static D3DTEXTUREFILTERTYPE _nOffscreenFilter;
 static D3DPRESENT_PARAMETERS _PresentationParms;
 
 static D3DGAMMARAMP _GammaRamp;
@@ -251,6 +263,8 @@ static BOOL _CheckDepthStencilFormat( UINT nD3DAdapterIndex, D3DDEVTYPE DevType,
 static D3DMULTISAMPLE_TYPE _GetMultiSampleType( const _AdapterInfo_t *pAdapterInfo, const _VidModeInfo_t *pVidModeInfo, f32 *pfUnitFSAA );
 static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *pCaps );
 static BOOL _SwapBuffers( void );
+static void _AcquireOffscreenSurfaces( void );
+static void _ReleaseOffscreenSurfaces( void );
 static BOOL _CreateWindow( void );
 static void _DestroyWindow( void );
 static s32  _FindWindowCallbackFunction( FDX8VidWindowCallback_t *pFcnWindowCallback );
@@ -862,14 +876,10 @@ BOOL fvid_ScreenGrab( void *pDestBuffer, u32 nBufferBytes )
 	// PC port: copy the back buffer rather than the front buffer. The front
 	// buffer is the whole desktop when the game runs in a window, which is why
 	// windowed screenshots used to be refused outright; the back buffer is our
-	// own frame in either mode.
-	IDirect3DSurface8 *pBackBuffer;
-
-	if( FAILED( FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &pBackBuffer ) ) )
-	{
-		DEVPRINTF( "fvid_ScreenGrab(): Could not get the back buffer.\n" );
-		return FALSE;
-	}
+	// own frame in either mode. FDX8_pSurfBack rather than GetBackBuffer(): when
+	// rendering offscreen the frame is there, at full render resolution.
+	IDirect3DSurface8 *pBackBuffer = FDX8_pSurfBack;
+	pBackBuffer->AddRef();
 
 	D3DSURFACE_DESC BackBufferDesc;
 	pBackBuffer->GetDesc( &BackBufferDesc );
@@ -2219,14 +2229,90 @@ static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *
 	return D3DPRESENT_INTERVAL_DEFAULT;
 }
 
+// PC port: see _bOffscreenWanted. Called with FDX8_pSurfBack and
+// FDX8_pSurfDepthStencil holding the device's own buffers; on success they are
+// swapped for offscreen ones at the render size and the originals are kept
+// for _SwapBuffers. On failure the engine simply renders at the back buffer
+// size.
+static void _AcquireOffscreenSurfaces( void )
+{
+	if( !_bOffscreenWanted || _pRealBackBuffer )
+	{
+		return;
+	}
+
+	D3DSURFACE_DESC BackDesc;
+	IDirect3DSurface8 *pColor = NULL, *pDepth = NULL;
+
+	FDX8_pSurfBack->GetDesc( &BackDesc );
+
+	if( FAILED( FDX8_pDev->CreateRenderTarget( _nRenderWidth, _nRenderHeight, BackDesc.Format, D3DMULTISAMPLE_NONE, FALSE, &pColor ) ) ||
+		FAILED( FDX8_pDev->CreateDepthStencilSurface( _nRenderWidth, _nRenderHeight, _CurVidModeInfo.nDepthFormat, D3DMULTISAMPLE_NONE, &pDepth ) ) )
+	{
+		DEVPRINTF( "fvid: could not create %ux%u offscreen buffers - rendering at the back buffer size.\n", _nRenderWidth, _nRenderHeight );
+		FDX8_SAFE_RELEASE( pColor );
+		FDX8_SAFE_RELEASE( pDepth );
+		_bOffscreenWanted = FALSE;
+		return;
+	}
+
+	// Fit the scene into the back buffer, keeping its aspect ratio.
+	f32 fScale = FMATH_MIN( (f32)BackDesc.Width / (f32)_nRenderWidth, (f32)BackDesc.Height / (f32)_nRenderHeight );
+	s32 nDestWidth = (s32)( (f32)_nRenderWidth * fScale + 0.5f );
+	s32 nDestHeight = (s32)( (f32)_nRenderHeight * fScale + 0.5f );
+	FMATH_CLAMPMAX( nDestWidth, (s32)BackDesc.Width );
+	FMATH_CLAMPMAX( nDestHeight, (s32)BackDesc.Height );
+	_OffscreenDestRect.left = ( (s32)BackDesc.Width - nDestWidth ) / 2;
+	_OffscreenDestRect.top = ( (s32)BackDesc.Height - nDestHeight ) / 2;
+	_OffscreenDestRect.right = _OffscreenDestRect.left + nDestWidth;
+	_OffscreenDestRect.bottom = _OffscreenDestRect.top + nDestHeight;
+	_bOffscreenLetterbox = ( nDestWidth != (s32)BackDesc.Width || nDestHeight != (s32)BackDesc.Height );
+
+	_nOffscreenFilter = ( FDX8_Caps.StretchRectFilterCaps & ( D3DPTFILTERCAPS_MINFLINEAR | D3DPTFILTERCAPS_MAGFLINEAR ) ) ? D3DTEXF_LINEAR : D3DTEXF_POINT;
+
+	_pRealBackBuffer = FDX8_pSurfBack;
+	_pRealDepthStencil = FDX8_pSurfDepthStencil;
+	FDX8_pSurfBack = pColor;
+	FDX8_pSurfDepthStencil = pDepth;
+	fdx9_SetRenderTarget( FDX8_pDev, FDX8_pSurfBack, FDX8_pSurfDepthStencil );
+}
+
+// PC port: rebinds and releases the device's own buffers kept by
+// _AcquireOffscreenSurfaces. FDX8_pSurfBack/FDX8_pSurfDepthStencil (the
+// offscreen pair) are left for the caller to release.
+static void _ReleaseOffscreenSurfaces( void )
+{
+	if( !_pRealBackBuffer )
+	{
+		return;
+	}
+
+	if( FDX8_pDev && !fdx8vid_bResetting )
+	{
+		fdx9_SetRenderTarget( FDX8_pDev, _pRealBackBuffer, _pRealDepthStencil );
+	}
+	FDX8_SAFE_RELEASE( _pRealBackBuffer );
+	FDX8_SAFE_RELEASE( _pRealDepthStencil );
+}
+
 // Returns TRUE if successful, or FALSE if a catastrophic error
 // occurred. If a catastrophic error is reported, the game has
 // no choice but to shut down without any further graphics
 // processing.
-static BOOL _SwapBuffers( void ) 
+static BOOL _SwapBuffers( void )
 {
 #if FANG_PLATFORM_WIN
-	if( FDX8_pDev->Present( NULL, NULL, NULL, NULL ) == D3DERR_DEVICELOST ) 
+	if( _pRealBackBuffer )
+	{
+		// PC port: scale the offscreen scene into the back buffer.
+		if( _bOffscreenLetterbox )
+		{
+			FDX8_pDev->ColorFill( _pRealBackBuffer, NULL, D3DCOLOR_XRGB( 0, 0, 0 ) );
+		}
+		FDX8_pDev->StretchRect( FDX8_pSurfBack, NULL, _pRealBackBuffer, &_OffscreenDestRect, _nOffscreenFilter );
+	}
+
+	if( FDX8_pDev->Present( NULL, NULL, NULL, NULL ) == D3DERR_DEVICELOST )
 	{
 		// Device lost...
 
@@ -2240,6 +2326,7 @@ static BOOL _SwapBuffers( void )
 			_CallWindowCallbackFunctions( FDX8VID_EVENT_PRE_RESET );
 
 			// Destroy our depth/stencil and back buffers...
+			_ReleaseOffscreenSurfaces();
 			FDX8_SAFE_RELEASE( FDX8_pSurfDepthStencil );
 			FDX8_SAFE_RELEASE( FDX8_pSurfBack );
 
@@ -2266,6 +2353,7 @@ static BOOL _SwapBuffers( void )
 			// Recreate our depth/stencil and back buffers...
 			FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &FDX8_pSurfBack );
 			FDX8_pDev->GetDepthStencilSurface( &FDX8_pSurfDepthStencil );
+			_AcquireOffscreenSurfaces();
 
 			if( _hCursor ) 
 			{
@@ -2486,28 +2574,34 @@ static BOOL _CreateWindow( void )
 	{
 		_PresentationParms.BackBufferWidth = _ClientRect.right - _ClientRect.left;
 		_PresentationParms.BackBufferHeight = _ClientRect.bottom - _ClientRect.top;
-
-		// PC port: every viewport is sized from FVid_Mode (see fdx8viewport.cpp),
-		// but the windowed back buffer comes from the client area - and Windows
-		// clamps a window to what the desktop can actually show. Ask for a mode
-		// larger than the desktop (DSR/supersampling) and the two diverge, so the
-		// scene gets drawn at the requested size into a smaller buffer and only a
-		// corner is visible. Keep FVid_Mode honest about what we really got.
-		if( FVid_Mode.nPixelsAcross != (u16)_PresentationParms.BackBufferWidth ||
-			FVid_Mode.nPixelsDown   != (u16)_PresentationParms.BackBufferHeight )
-		{
-			DEVPRINTF( "fvid: windowed client area is %ux%u, not the requested %ux%u - using the client area.\n",
-					   _PresentationParms.BackBufferWidth, _PresentationParms.BackBufferHeight,
-					   (u32)FVid_Mode.nPixelsAcross, (u32)FVid_Mode.nPixelsDown );
-
-			FVid_Mode.nPixelsAcross = (u16)_PresentationParms.BackBufferWidth;
-			FVid_Mode.nPixelsDown   = (u16)_PresentationParms.BackBufferHeight;
-		}
-	} 
+	}
 	else 
 	{
 		_PresentationParms.BackBufferWidth = FVid_Mode.nPixelsAcross;
 		_PresentationParms.BackBufferHeight = FVid_Mode.nPixelsDown;
+	}
+
+	// PC port: every viewport is sized from FVid_Mode (see fdx8viewport.cpp).
+	// A windowed back buffer follows the client area, which Windows clamps to
+	// the desktop, and a render scale multiplies the mode; either way the scene
+	// is drawn offscreen at the requested size and scaled into the back buffer
+	// (see _AcquireOffscreenSurfaces). The scaling needs a plain back buffer,
+	// so multisampling is dropped - supersampling already antialiases.
+	{
+		u32 nRenderScale = ( Fang_ConfigDefs.nVid_RenderScale == 2 ) ? 2 : 1;
+		_nRenderWidth = (u32)FVid_Mode.nPixelsAcross * nRenderScale;
+		_nRenderHeight = (u32)FVid_Mode.nPixelsDown * nRenderScale;
+		_bOffscreenWanted = ( _nRenderWidth != _PresentationParms.BackBufferWidth || _nRenderHeight != _PresentationParms.BackBufferHeight );
+		if( _nRenderWidth > 0xffff || _nRenderHeight > 0xffff ) {
+			_bOffscreenWanted = FALSE;
+		}
+
+		if( _bOffscreenWanted ) {
+			DEVPRINTF( "fvid: rendering at %ux%u, scaled into a %ux%u back buffer (render scale %u).\n",
+					   _nRenderWidth, _nRenderHeight, _PresentationParms.BackBufferWidth, _PresentationParms.BackBufferHeight, nRenderScale );
+			FDX8Vid_nBackBufferMultisampleType = D3DMULTISAMPLE_NONE;
+			FVid_Win.fUnitFSAA = 0.0f;
+		}
 	}
 
 	_PresentationParms.BackBufferFormat = _CurVidModeInfo.DisplayMode.Format;
@@ -2549,8 +2643,15 @@ static BOOL _CreateWindow( void )
 	FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &FDX8_pSurfBack );
 	FDX8_pDev->GetDepthStencilSurface( &FDX8_pSurfDepthStencil );
 	FDX8_pDev->GetDeviceCaps( &FDX8_Caps );
+	_AcquireOffscreenSurfaces();
 	FDX8_pSurfBack->GetDesc( &FDX8_BackDesc );
 	FDX8_pSurfDepthStencil->GetDesc( &FDX8_DepthStencilDesc );
+
+	// PC port: the engine draws at whatever FDX8_pSurfBack really is.
+	FVid_Mode.nPixelsAcross = (u16)FDX8_BackDesc.Width;
+	FVid_Mode.nPixelsDown = (u16)FDX8_BackDesc.Height;
+	FVid_Win.VidMode.nPixelsAcross = FVid_Mode.nPixelsAcross;
+	FVid_Win.VidMode.nPixelsDown = FVid_Mode.nPixelsDown;
 
 	_bReady = TRUE;
 	FVid_bOnline = TRUE;
@@ -2629,6 +2730,7 @@ static void _DestroyWindow( void )
 	_bReady = FALSE;
 	FVid_bOnline = FALSE;
 
+	_ReleaseOffscreenSurfaces();
 	FDX8_SAFE_RELEASE( FDX8_pSurfDepthStencil );
 	FDX8_SAFE_RELEASE( FDX8_pSurfBack );
 	u32 nCnt=0;

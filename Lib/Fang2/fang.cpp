@@ -195,6 +195,7 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.nShadow_ResolutionScale = 1;
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = TRUE;
 	Fang_ConfigDefs.bVid_BorderlessWindow = FALSE;
+	Fang_ConfigDefs.nVid_RenderScale = 1;
 	
 	Fang_ConfigDefs.nFile_MaxSimultaneousFilesOpen = 32;
 

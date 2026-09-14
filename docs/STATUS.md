@@ -51,7 +51,16 @@ Look at `build\Release\ma_win.log` and play level 1:
 5. **Weapons** - laser (level 1) visible and firing for Glitch and grunts;
    laser/flamer sounds.
 6. **Enemy data fixes** - scout, snarq, sentries, AA gun, predator spread.
-7. **DSR / windowed above desktop resolution** - scene should fill the window.
+7. **Supersampling and render size** - Video dialog "Supersampling: 2x"
+   ([VIDEO] RENDER SCALE = 2) draws at twice the mode's width and height
+   into an offscreen target and scales it into the back buffer before
+   Present (replaces MSAA). The same path handles a windowed mode larger
+   than the desktop (now truly rendered at that size and scaled down, not
+   clamped) and a borderless window at a mode other than the monitor's
+   (scaled, letterboxed if the aspect differs). Log line
+   `fvid: rendering at WxH, scaled into a WxH back buffer`. Check: image
+   fills the screen, movies, F12 screenshots come out at the render size,
+   shadows/reflections intact, alt-tab.
 8. **FPS readout** - should now show the real framerate (it read 14 at ~320
    because `CFTimer` overflowed on a 4.49 GHz TSC). Level select / language /
    level-complete screens now hold 60 fps as designed.

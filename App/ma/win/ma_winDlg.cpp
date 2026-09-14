@@ -424,6 +424,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();	// PC port: [VIDEO] SHADOW RESOLUTION SCALE
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();	// PC port: [VIDEO] WIDESCREEN HOR PLUS
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();	// PC port: [VIDEO] BORDERLESS WINDOW
+	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();	// PC port: [VIDEO] RENDER SCALE
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;
 	Fang_ConfigDefs.bCheckPoint_StartupSystem = TRUE;
 	Fang_ConfigDefs.nText_MaxCharsPerFrame = 550;
@@ -725,6 +726,7 @@ void CMa_winDlg::OnVideoMode() {
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
+	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();
 
 	UpdateData( VARS_TO_CONTROLS );
 
