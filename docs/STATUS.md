@@ -204,15 +204,19 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 2. Framerate independence: leftovers in known issues; revisit whatever the
    test run shows.
 3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
-   are done), an in-game remap screen (the shell has a Keyboard & Mouse dialog for controls.ini). The
+   are done) needs per-screen item mapping - wpr_system screens pass a text
+   index offset from nCurItemIndex that differs per screen, so a generic
+   hit test could select headers/footers out of range. An in-game remap
+   screen (the shell's Keyboard & Mouse dialog covers controls.ini). The
    Loader gets mouse look through the bot yaw/pitch handlers, the Rat gun is
    a site weapon, and both Rat cameras follow mouse pitch.
 4. Video settings live in the shell's Video dialog (AA, supersampling,
-   vsync, shadows, Hor+, borderless) - an in-game options screen would be
-   the 2003-style next step. Widescreen 2D (see item 14): HUD scales
-   could come from the height (Hud2.cpp draw code, the `fScale =
-   pVP->HalfRes.x` sites; text follows through Hud2_XFormPrintf) - check
-   screenshots first.
+   vsync, frame cap, shadows, textures, brightness, Hor+, borderless) - an
+   in-game options screen would be the 2003-style next step. Widescreen 2D
+   (see item 14) needs screenshots before touching: Hud2 corner groups scale
+   from HalfRes.x, but the washer counter mixes that transform with a 3D
+   viewport placed in stretched units (CWasherDisplay::SetUL) and ftext
+   width fractions, so they must change together.
 5. Remaining data issues above.
 6. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
    known issues; needs the owner's OK to fetch the library).
