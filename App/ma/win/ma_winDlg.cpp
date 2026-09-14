@@ -818,7 +818,8 @@ void CMa_winDlg::OnButtonRun() {
 
 		// PC port: "autorun" boots straight into Development Mode instead of
 		// waiting on the in-engine bootup menu.
-		Launcher_bAutoBootDevMode = Mawin_bAutoRun;
+		Launcher_bAutoBootDevMode = Mawin_bAutoRun && !Mawin_bAutoPlay;
+		Launcher_bAutoBootRetail = Mawin_bAutoPlay;
 
 		if( !gameloop_Start( &GameloopParms ) ) {
 			EnableControls( TRUE );

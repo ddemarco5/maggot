@@ -35,6 +35,7 @@
 
 extern cchar *Mawin_pszExeName;
 extern BOOL Mawin_bAutoRun;
+extern BOOL Mawin_bAutoPlay;	// PC port: "play" on the command line - run straight into the retail menus
 extern char Mawin_pszFullAppPath[256];
 
 /////////////////////////////////////////////////////////////////////////////

@@ -64,6 +64,7 @@ static cchar *_pszUnSelectedTextBlinkAndColor = "~B0~C30303085";
 
 extern BOOL Launcher_bDemoLaunched = FALSE;
 BOOL Launcher_bAutoBootDevMode = FALSE;
+BOOL Launcher_bAutoBootRetail = FALSE;	// PC port
 
 
 //==================
@@ -430,13 +431,17 @@ static BOOL _BootupWork( void ) {
 #endif
 	// see if a selection has been made
 	if( ( Gamepad_aapSample[0][GAMEPAD_MENU_ACCEPT]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) ||
-		Launcher_bAutoBootDevMode ) {
+		Launcher_bAutoBootDevMode || Launcher_bAutoBootRetail ) {
 		// a selection has been made
 
 		if( Launcher_bAutoBootDevMode ) {
 			// Launched with "autorun": take Development Mode straight away.
 			Launcher_bAutoBootDevMode = FALSE;
 			_nCurSelection = _DEV_MENU;
+		} else if( Launcher_bAutoBootRetail ) {
+			// Launched with "play": go to the game's own front end.
+			Launcher_bAutoBootRetail = FALSE;
+			_nCurSelection = _RETAIL_MENUS;
 		}
 
 		// put a 1/30 sec delay to ensure that the controller values will be updated

@@ -14,6 +14,7 @@ static char THIS_FILE[] = __FILE__;
 // public vars
 cchar *Mawin_pszExeName;
 BOOL Mawin_bAutoRun;
+BOOL Mawin_bAutoPlay;
 char Mawin_pszFullAppPath[256];
 
 /////////////////////////////////////////////////////////////////////////////
@@ -59,6 +60,21 @@ BOOL CMa_winApp::InitInstance()
 	sCmdLine.MakeLower();
 	if( sCmdLine.Find( sAutoRun ) != -1 ) {
 		Mawin_bAutoRun = TRUE;
+	}
+
+	// PC port: "play" (or -play, /play) runs the game like autorun but boots
+	// into the retail front end rather than Development Mode.
+	Mawin_bAutoPlay = FALSE;
+	{
+		int nPos = 0;
+		CString sToken;
+		while( ( sToken = sCmdLine.Tokenize( " \t", nPos ) ) != "" ) {
+			sToken.TrimLeft( "-/" );
+			if( sToken == "play" ) {
+				Mawin_bAutoRun = TRUE;
+				Mawin_bAutoPlay = TRUE;
+			}
+		}
 	}
 
 	// limit this app to 1 instance, if it is already running bring it forward

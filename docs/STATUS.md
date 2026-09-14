@@ -135,6 +135,10 @@ Look at `build\Release\ma_win.log` and play level 1:
     a 260-byte stack buffer; now zeros. Names with characters Windows
     rejects are escaped as %XXXX. Log: `[ FSTORAGE ] Profiles are saved in`.
     Create a profile, save, quit, reload it.
+19. **`ma_win.exe play`** - like `autorun` (runs with the saved video mode,
+    shell minimized, closes when the game exits) but picks the boot menu's
+    retail branch, i.e. language select and the real front end, instead of
+    Development Mode. Useful as a desktop shortcut.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 

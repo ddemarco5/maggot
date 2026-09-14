@@ -65,6 +65,10 @@ extern BOOL Launcher_bDemoLaunched;
 // waiting for a button press (set by the shell's "autorun" command line).
 extern BOOL Launcher_bAutoBootDevMode;
 
+// PC port: TRUE=take the retail menus branch (the game's real front end) instead
+// (set by the shell's "play" command line). Checked after Launcher_bAutoBootDevMode.
+extern BOOL Launcher_bAutoBootRetail;
+
 extern BOOL launcher_InitSystem( void );
 extern void launcher_UninitSystem( void );
 
