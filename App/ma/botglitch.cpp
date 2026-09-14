@@ -66,6 +66,7 @@
 #include "edetpackdrop.h"
 #include "letterbox.h"
 #include "bartersystem.h"
+#include "gameloop.h"	// PC port: Gameloop_bRetailMode
 
 //#include "miscdraw.h"
 
@@ -1113,7 +1114,7 @@ void CBotGlitch::ClassHierarchyWork() {
 			
 #if !FANG_PRODUCTION_BUILD
 	// Temp stuff...
-	if( m_nPossessionPlayerIndex >= 0 ) {
+	if( m_nPossessionPlayerIndex >= 0 && !Gameloop_bRetailMode ) {	// PC port: dev cheat, not in retail mode
 		u32 nPortNum = Player_aPlayer[m_nPossessionPlayerIndex].m_nControllerIndex;
 
 		// No more turbo

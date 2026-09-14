@@ -95,7 +95,14 @@ typedef enum {
 
 
 extern u32 Gamepad_nPortOnlineMask;		// Set bits indicate ports that have controllers installed in them
-extern FPad_Sample_t *Gamepad_aapSample[GAMEPAD_MAX_PORT_COUNT][GAMEPAD_MAX_ACTIONS];
+// PC port: one extra row, GAMEPAD_NULL_DEBUG_PORT, whose samples are always idle.
+// Debug features read Gamepad_nDebugPortIndex; on consoles that is a spare
+// controller, but on Windows it was port 0 - the player's own pad and keyboard -
+// so dev toggles (AI blind/deaf/dumb on both triggers, script monitors on
+// secondary fire, perf readouts on quick-select, headlight on melee 2) fired in
+// normal play. Windows now points debug features at the idle row.
+#define GAMEPAD_NULL_DEBUG_PORT		GAMEPAD_MAX_PORT_COUNT
+extern FPad_Sample_t *Gamepad_aapSample[GAMEPAD_MAX_PORT_COUNT+1][GAMEPAD_MAX_ACTIONS];
 extern u32 Gamepad_nDebugPortIndex;// what controller port should we look at for debug features
 
 extern BOOL gamepad_InitSystem( void );

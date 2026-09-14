@@ -69,6 +69,7 @@
 
 
 FangConfigDef_t Fang_ConfigDefs;
+BOOL Fang_bDevOverlays = TRUE;	// PC port: see fang.h
 
 
 Fang_LaunchType_e Fang_nLaunchType;
@@ -197,6 +198,8 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.bVid_BorderlessWindow = FALSE;
 	Fang_ConfigDefs.nVid_RenderScale = 1;
 	Fang_ConfigDefs.fLoop_FrameRateCap = 0.0f;
+	Fang_ConfigDefs.fLoop_FixedTickHz = 60.0f;
+	Fang_ConfigDefs.bLoop_InterpolateTicks = FALSE;
 	Fang_ConfigDefs.nTex_MaxAnisotropy = 1;
 	Fang_ConfigDefs.fVid_UnitGamma = 0.5f;
 	

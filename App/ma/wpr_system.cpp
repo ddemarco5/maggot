@@ -5320,6 +5320,9 @@ static void _LaunchMenu_SP_ExitDecisions( Wpr_DataTypes_NavCode_e nNavCode ) {
 static _LaunchCode_e _HandleUnlockLevelsCode( _LaunchCode_e nCurState, u32 nControllerID ) {
 	
 #if FANG_ENABLE_DEV_FEATURES
+	if( Gameloop_bRetailMode ) {
+		return _LAUNCH_CODE_NOT_STARTED;	// PC port: dev unlock code, not in retail mode
+	}
 	GameSave_ProfileData_t *pProfile = &_paProfiles[0].m_Data;
 	u32 i;
 	FMemFrame_t hMemFrame;

@@ -468,6 +468,7 @@ static BOOL _BootupWork( void ) {
 		// boot to the proper mode
 		switch( _nCurSelection ) {
 		case _DEV_MENU:
+			gameloop_EnterRetailMode( FALSE );	// PC port
 
 			// Cleanup the boot menu fonts
 			_BootupCleanup();
@@ -485,6 +486,7 @@ static BOOL _BootupWork( void ) {
 			break;
 		case _RETAIL_MENUS:
 			// launch the retail bootup mode
+			gameloop_EnterRetailMode( TRUE );	// PC port: no dev cheats or overlays
 
 			// Cleanup the boot menu fonts
 			_BootupCleanup();
@@ -651,7 +653,7 @@ static BOOL _ReloadCurrentLevel( void ) {
 	}
 
 	gameloop_ShowFPS( TRUE );
-	if( Gameloop_bDrawDebugInfo ) {
+	if( Gameloop_bDrawDebugInfo && !Gameloop_bRetailMode ) {
 		FPerf_nDisplayPerfType = FPERF_TYPE_FRAMERATE;
 	}
 	

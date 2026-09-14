@@ -513,6 +513,8 @@ typedef struct {
 	BOOL bVid_BorderlessWindow;				// PC port: TRUE = a windowed mode becomes a borderless window covering the monitor
 	u32 nVid_RenderScale;					// PC port: 1, or 2 = render at twice the mode's size and scale down (supersampling)
 	f32 fLoop_FrameRateCap;					// PC port: frames per second limit for ungoverned play, 0 = unlimited
+	f32 fLoop_FixedTickHz;					// PC port: game logic steps per second (60 = Xbox), 0 = one variable step per frame (see floop.h)
+	BOOL bLoop_InterpolateTicks;			// PC port: TRUE = draw every frame between ticks, interpolated; FALSE = draw once per tick
 	u32 nTex_MaxAnisotropy;					// PC port: 1 = trilinear as on Xbox, 2/4/8/16 = anisotropic filtering
 	f32 fVid_UnitGamma;						// PC port: fvid_SetGamma value applied at window creation (0.5 = normal; exclusive fullscreen only)
 
@@ -569,6 +571,11 @@ typedef struct {
 
 
 extern FangConfigDef_t Fang_ConfigDefs;
+
+// PC port: FALSE hides developer overlays (ftext_DebugPrintf text, fdraw_Dev*
+// shapes, fperf readouts) at run time, as a production build compiled them out.
+// The game clears it for retail mode (see gameloop_EnterRetailMode).
+extern BOOL Fang_bDevOverlays;
 
 extern void fang_Init( void );
 extern BOOL fang_Startup( void );

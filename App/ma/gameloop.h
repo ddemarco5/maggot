@@ -121,6 +121,13 @@ typedef BOOL GameloopFcn_t( void );
 extern Gameloop_Platform_e Gameloop_nPlatform;
 extern BOOL Gameloop_bDrawHUD;
 extern BOOL Gameloop_bDrawDebugInfo;
+
+// PC port: TRUE once the boot menu's Retail Mode (the real front end) is chosen.
+// Retail mode behaves like the shipped production build: no dev cheats, debug
+// overlays or debug text, and the shell's dev settings (player invincibility,
+// AI debug, entity info, bounds, safe area, servo levels) are ignored.
+extern BOOL Gameloop_bRetailMode;
+extern void gameloop_EnterRetailMode( BOOL bRetail );
 extern Gameloop_ExitDestination_e Gameloop_ExitDestination;
 
 extern BOOL gameloop_Start( GameloopInitParm_t *pParms );
