@@ -98,6 +98,7 @@ public:
 	void SetHeight( f32 fBipolarUnitHeight );
 	void SetHeightFromXZPlane( f32 fBipolarUnitHeight );
 	void SetElevationAngle( f32 fAngle );
+	f32 MousePitchToHeightInput( f32 fPitchRads ) const;	// PC port
 	FINLINE void SetAirTime( f32 fTime ) { FMATH_CLAMPMIN( fTime, 0.0f ); m_fAirTime = fTime; };
 	FINLINE void Snap( void ) { m_uFlags |= _FLAG_SNAP; };
 	FINLINE void SetDead( BOOL bDead ) { if( bDead ) m_uFlags |= _FLAG_DEAD; else m_uFlags &= ~_FLAG_DEAD; };

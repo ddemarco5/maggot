@@ -3150,6 +3150,11 @@ void CVehicleRat::UpdateDriverCamera( void )
 		fAim -= _CAM_HEIGHT_DEAD_ZONE;
 		fAim *= 1.0f / (1.0f - _CAM_HEIGHT_DEAD_ZONE);
 	}
+	if( fAim == 0.0f && m_fControls_MousePitchRads != 0.0f )
+	{
+		// PC port: mouse look raises and lowers the driver camera
+		fAim = m_DriverCamera.MousePitchToHeightInput( m_fControls_MousePitchRads );
+	}
 	m_DriverCamera.SetHeight( fAim );
 
 	FWorld_nTrackerSkipListCount = 0;

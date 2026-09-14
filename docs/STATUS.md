@@ -76,7 +76,8 @@ Look at `build\Release\ma_win.log` and play level 1:
     gameplay and menu actions; Set/Add capture a key, mouse button or wheel;
     Clear; Reset all; sensitivity and invert Y) - applies on the next Run.
     Log: `[ FKBM ]`. Also: mouse aims the Sentinel turret, AA gun and
-    possessed sentries; A/D steer the Rat.
+    possessed sentries; A/D steer the Rat and mouse up/down raises or lowers
+    the Rat driver camera.
     In menus (front end, pause screen, message boxes, level complete) the keys
     switch to `[MenuBindings]`: arrows/WASD/wheel move, Enter/Space accept,
     Escape/Backspace back (Escape also leaves the pause screen), Q/E change
@@ -176,8 +177,8 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
    are done), an in-game remap screen (the shell has a Keyboard & Mouse dialog for controls.ini). The
    Loader already gets mouse look through the bot yaw/pitch handlers and the
-   Rat gun is a site weapon (covered); the Rat camera heights still read
-   the stick.
+   Rat gun is a site weapon (covered); the Rat gunner camera height still reads
+   the stick (the driver camera follows the mouse).
 4. Video settings live in the shell's Video dialog (AA, supersampling,
    vsync, shadows, Hor+, borderless) - an in-game options screen would be
    the 2003-style next step. Widescreen 2D (see item 14): HUD scales

@@ -1938,6 +1938,21 @@ void CVehicleCamera::SetHeightFromXZPlane( f32 fBipolarUnitHeight )
 }
 
 //-----------------------------------------------------------------------------
+// PC port: converts this frame's mouse pitch (radians, + = down) into an input
+// for SetHeight()/SetHeightFromXZPlane(), which move the camera at
+// fCamHeightVel * input per second. About 0.6 rad of mouse movement sweeps the
+// whole height range; SetHeight() clamps faster flicks.
+f32 CVehicleCamera::MousePitchToHeightInput( f32 fPitchRads ) const
+{
+	f32 fHeightPerFrameAtFullInput = m_pParams->fCamHeightVel * FLoop_fPreviousLoopSecs;
+	if( fHeightPerFrameAtFullInput <= 0.0f )
+	{
+		return 0.0f;
+	}
+	return fPitchRads * ( ( m_pParams->fCamMaxHeight - m_pParams->fCamMinHeight ) / 0.6f ) / fHeightPerFrameAtFullInput;
+}
+
+//-----------------------------------------------------------------------------
 // directly sets elevation angle of camera relative to pmTargetObject parameter
 // of Update() function.
 void CVehicleCamera::SetElevationAngle( f32 fAngle )
