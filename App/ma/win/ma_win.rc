@@ -231,6 +231,9 @@ BEGIN
                     WS_VSCROLL | WS_TABSTOP
     CONTROL         "Vertical sync",IDC_CHECK_VSYNC,"Button",
                     BS_AUTOCHECKBOX | WS_TABSTOP,340,56,60,10
+    LTEXT           "Frame rate cap",IDC_STATIC,17,96,48,8
+    COMBOBOX        IDC_COMBO_FRAMECAP,70,94,80,90,CBS_DROPDOWNLIST | 
+                    WS_VSCROLL | WS_TABSTOP
     LTEXT           "Supersampling",IDC_STATIC,250,78,44,8
     COMBOBOX        IDC_COMBO_RENDERSCALE,296,76,108,60,CBS_DROPDOWNLIST | 
                     WS_VSCROLL | WS_TABSTOP

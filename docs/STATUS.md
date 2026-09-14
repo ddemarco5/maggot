@@ -117,6 +117,13 @@ Look at `build\Release\ma_win.log` and play level 1:
     but never exercised. Alt-tab out and back in a level: shadows must still
     work. If it fails, the log has the Reset error; borderless is the fallback.
     Losing focus during normal single-player play now opens the pause screen.
+17. **Frame rate cap** - the shell never set `bGovernFrameRate`, so whether
+    gameplay was held to 60 fps depended on stack garbage; it is now off,
+    and Video dialog "Frame rate cap" ([VIDEO] FRAME RATE CAP: 0 = unlimited,
+    30/60/120/144/165/240) limits gameplay instead. Screens that govern to
+    60 themselves (language select, level complete, pick level) still do.
+    The wait used to spin a CPU core; it now sleeps (1 ms timer resolution)
+    and spins only the last 2 ms. Check the FPS readout against each cap.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 

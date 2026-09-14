@@ -21,6 +21,7 @@
 
 #if FANG_PLATFORM_WIN		 //pgm. If you need to include mfc files, it is best to do it nearest the top of the file if possible.
 	#include <Afxwin.h>
+	#include <mmsystem.h>	// PC port: timeBeginPeriod
 #else
 	#include <xtl.h>
 #endif
@@ -409,6 +410,13 @@ BOOL floop_InstallGameloop( FLoopInit_t *pFcnInit, FLoopMain_t *pFcnMain, FLoopT
 
 	floop_UninstallGameloop();
 
+	// PC port: 1 ms Sleep() resolution for the frame rate wait (see _ExecOneLoop).
+	static BOOL _bTimerPeriodSet = FALSE;
+	if( !_bTimerPeriodSet ) {
+		timeBeginPeriod( 1 );
+		_bTimerPeriodSet = TRUE;
+	}
+
 	_bFixedLoopTimeMode = FALSE;
 	_bGovernFrameRate = FALSE;
 	_bResetMode = FALSE;
@@ -720,15 +728,32 @@ BOOL CGameThread::_ExecOneLoop( void ) {
 			ffile_Work();
 			faudio_Work();
 
+			// PC port: screens that enable the governor still hold the target rate
+			// (60 fps) as designed; otherwise Fang_ConfigDefs.fLoop_FrameRateCap, if
+			// set, limits the frame rate. The wait used to spin the whole time; it
+			// now sleeps while more than 2 ms remain (1 ms timer resolution is
+			// requested when the loop is installed) and spins only the rest.
+			f32 fFrameCapSecs = 0.0f;
 			if( _bGovernFrameRate ) {
+				fFrameCapSecs = _fTargetSecsPerFrame;
+			} else if( Fang_ConfigDefs.fLoop_FrameRateCap > 0.0f ) {
+				fFrameCapSecs = 1.0f / Fang_ConfigDefs.fLoop_FrameRateCap;
+			}
+
+			if( fFrameCapSecs > 0.0f ) {
 				nCurrentClockTicks = ftimer_Clock_GetTicks();
 				fFrameSecs = (f32)(nCurrentClockTicks - _nGovernTimerStartTicks) * FTimer_fClockPeriod;
 
-				fWaitSecs = _fTargetSecsPerFrame - fFrameSecs;
+				fWaitSecs = fFrameCapSecs - fFrameSecs;
 
 				if( fWaitSecs > 0.0f ) {
+					f32 fWaitedSecs;
 					WaitTimer.Reset();
-					while( !_bGameThreadKillRequest && WaitTimer.SampleSeconds()<fWaitSecs );
+					while( !_bGameThreadKillRequest && ( fWaitedSecs = WaitTimer.SampleSeconds() ) < fWaitSecs ) {
+						if( ( fWaitSecs - fWaitedSecs ) > 0.002f ) {
+							Sleep( 1 );
+						}
+					}
 				}
 			}
 

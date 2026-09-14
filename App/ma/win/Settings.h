@@ -69,6 +69,7 @@ public:
 	BOOL GetWidescreenHorPlus()		{ return m_bWidescreenHorPlus; }		// PC port
 	BOOL GetBorderlessWindow()		{ return m_bBorderlessWindow; }			// PC port
 	u32 GetRenderScale()			{ return m_nRenderScale; }				// PC port
+	u32 GetFrameRateCap()			{ return m_nFrameRateCap; }				// PC port
 
 	// INPUT EMULATION
 	cchar *GetInputEmulationDevName()	{ return (cchar *)m_sInputEmulationDevName; }
@@ -128,6 +129,7 @@ private:
 	BOOL m_bWidescreenHorPlus;		// PC port: widen the horizontal FOV on displays wider than 4:3
 	BOOL m_bBorderlessWindow;		// PC port: windowed modes cover the monitor without a frame
 	u32 m_nRenderScale;				// PC port: 1, or 2 = supersampling
+	u32 m_nFrameRateCap;			// PC port: frames per second, 0 = unlimited
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

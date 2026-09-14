@@ -50,6 +50,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 	m_bWidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 	m_bBorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
 	m_nRenderScale = CSettings::GetCurrent().GetRenderScale();
+	m_nFrameRateCap = CSettings::GetCurrent().GetFrameRateCap();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -76,6 +77,7 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO_FSAA, m_ComboFSAA);
 	DDX_Control(pDX, IDC_COMBO_SHADOWS, m_ComboShadows);
 	DDX_Control(pDX, IDC_COMBO_RENDERSCALE, m_ComboRenderScale);
+	DDX_Control(pDX, IDC_COMBO_FRAMECAP, m_ComboFrameCap);
 }
 
 // PC port: anti-aliasing, vertical sync and shadow detail.
@@ -152,6 +154,25 @@ void CVidMode::FillQualityCombos( void ) {
 	m_ComboRenderScale.SetItemData( nItem, 2 );
 	m_ComboRenderScale.SetCurSel( ( m_nRenderScale == 2 ) ? 1 : 0 );
 
+	// Frame rate cap for gameplay (menus that need 60 fps hold it themselves).
+	static const u32 _anFrameCaps[] = { 0, 30, 60, 120, 144, 165, 240 };
+	m_ComboFrameCap.ResetContent();
+	nSelect = 0;
+	for( i=0; i<sizeof(_anFrameCaps)/sizeof(_anFrameCaps[0]); i++ ) {
+		CString sCap;
+		if( _anFrameCaps[i] ) {
+			sCap.Format( "%u fps", _anFrameCaps[i] );
+		} else {
+			sCap = "Unlimited";
+		}
+		nItem = m_ComboFrameCap.AddString( sCap );
+		m_ComboFrameCap.SetItemData( nItem, _anFrameCaps[i] );
+		if( _anFrameCaps[i] == m_nFrameRateCap ) {
+			nSelect = nItem;
+		}
+	}
+	m_ComboFrameCap.SetCurSel( nSelect );
+
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_BORDERLESS, m_bBorderlessWindow ? BST_CHECKED : BST_UNCHECKED );
@@ -172,6 +193,9 @@ void CVidMode::ReadQualityControls( void ) {
 
 	nItem = m_ComboRenderScale.GetCurSel();
 	m_nRenderScale = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboRenderScale.GetItemData( nItem );
+
+	nItem = m_ComboFrameCap.GetCurSel();
+	m_nFrameRateCap = ( nItem == CB_ERR ) ? 0 : (u32)m_ComboFrameCap.GetItemData( nItem );
 }
 
 
@@ -266,6 +290,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_bWidescreenHorPlus = m_bWidescreenHorPlus;	// PC port
 	Settings.m_bBorderlessWindow = m_bBorderlessWindow;	// PC port
 	Settings.m_nRenderScale = m_nRenderScale;	// PC port
+	Settings.m_nFrameRateCap = m_nFrameRateCap;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 

@@ -512,6 +512,7 @@ typedef struct {
 	BOOL bViewport_WidescreenHorPlus;		// PC port: TRUE = full screen views wider than 4:3 widen the horizontal FOV (see fdx8viewport.cpp)
 	BOOL bVid_BorderlessWindow;				// PC port: TRUE = a windowed mode becomes a borderless window covering the monitor
 	u32 nVid_RenderScale;					// PC port: 1, or 2 = render at twice the mode's size and scale down (supersampling)
+	f32 fLoop_FrameRateCap;					// PC port: frames per second limit for ungoverned play, 0 = unlimited
 
 	u32 nFile_MaxSimultaneousFilesOpen;		// The maximum number of files that can be open at once.
 

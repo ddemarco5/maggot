@@ -425,6 +425,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();	// PC port: [VIDEO] WIDESCREEN HOR PLUS
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();	// PC port: [VIDEO] BORDERLESS WINDOW
 	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();	// PC port: [VIDEO] RENDER SCALE
+	Fang_ConfigDefs.fLoop_FrameRateCap = (f32)CSettings::GetCurrent().GetFrameRateCap();	// PC port: [VIDEO] FRAME RATE CAP
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;
 	Fang_ConfigDefs.bCheckPoint_StartupSystem = TRUE;
 	Fang_ConfigDefs.nText_MaxCharsPerFrame = 550;
@@ -727,6 +728,7 @@ void CMa_winDlg::OnVideoMode() {
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
 	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();
+	Fang_ConfigDefs.fLoop_FrameRateCap = (f32)CSettings::GetCurrent().GetFrameRateCap();
 
 	UpdateData( VARS_TO_CONTROLS );
 
@@ -770,6 +772,7 @@ void CMa_winDlg::OnButtonRun() {
 		// fill in a gameloop init parms struct to start the gameloop
 		GameloopInitParm_t GameloopParms;
 		GameloopParms.fTargetFPS = GAMELOOP_DEFAULT_TARGET_FPS;
+		GameloopParms.bGovernFrameRate = FALSE;	// PC port: was never set (stack garbage); screens that need 60 fps enable the governor themselves, the rest follows [VIDEO] FRAME RATE CAP
 		GameloopParms.bSkipLevelSelect = m_bSkipLevelSelect;
 		GameloopParms.bViewBounds = ( ((CButton *)GetDlgItem( IDC_VIEW_BOUNDS ))->GetCheck() == 1 );
 		GameloopParms.bShowFPS = ( ((CButton *)GetDlgItem( IDC_DISPLAY_FPS ))->GetCheck() == 1 );
