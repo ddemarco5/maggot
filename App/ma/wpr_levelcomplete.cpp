@@ -130,6 +130,22 @@ static void _PrintLine( f32 fX, f32 fY, s32 nCharsToPrint, cwchar *pwszLine );
 static void _PrintRegValue( f32 fX, f32 fY, u32 nValue );
 static void _PrintPressButton( f32 fX, f32 fY, s32 nCharsToPrint );
 
+// PC port: retail data has no TFHarials$ font (retail reworked this screen and
+// its executable never names it), so finishing a level ended on the load
+// failure screen. Fall back to the Arial font loaded at boot as '1' (ftext
+// refuses to load one font under a second handle).
+static wchar _wcPrintFont = L'Z';
+
+static BOOL _LoadPrintFont( void ) {
+	_wcPrintFont = L'Z';
+	if( ftext_Load( 'Z', "TFHarials$" ) != FTEXT_ERROR ) {
+		return TRUE;
+	}
+	DEVPRINTF( "wpr_levelcomplete : 'TFHarials$' is not in the data, printing with font '1' (tfharialw$).\n" );
+	_wcPrintFont = L'1';
+	return TRUE;
+}
+
 ////////////////////
 // public functions
 
@@ -275,7 +291,7 @@ static BOOL _SP_Init( void ) {
 	}
 		
 	// load the font that we are going to use for the print outs
-	if( ftext_Load( 'Z', "TFHarials$" ) == FTEXT_ERROR ) {
+	if( !_LoadPrintFont() ) {
 		DEVPRINTF( "wpr_levelcomplete::_SP_Init() : Could not load the font: 'TFHarials$'\n" );
 #if !GAMELOOP_EXTERNAL_DEMO
 		ffile_LogStop();
@@ -560,8 +576,8 @@ static BOOL _SP_Draw( void ) {
 		_PrintRegValue( _VALUES_X, _LINE_2_Y, _nWashersCollected );
 		_PrintLine( _TEXT_LEFT_EDGE, _LINE_3_Y, -1, Game_apwszPhrases[GAMEPHRASE_TIME_TO_COMPETE] );
 		ftext_Printf( _VALUES_X, _LINE_3_Y, 
-				L"~fZ~C%ls~w0~aL~s0.95%02d:%02d:%02d",
-				_VALUE_COLOR,
+				L"~f%c~C%ls~w0~aL~s0.95%02d:%02d:%02d",
+				_wcPrintFont, _VALUE_COLOR,
 				_nHoursToComplete, _nMinsToComplete, _nSecsToComplete );
 
 		// print "Press A To Continue"
@@ -589,22 +605,22 @@ static void _PrintLine( f32 fX, f32 fY, s32 nCharsToPrint, cwchar *pwszLine ) {
 	
 		// print only a portion of the text
 		ftext_Printf( fX, fY,
-			L"~fZ~C%ls~w0~aL~s0.95%ls",
-			_LINE_COLOR,
+			L"~f%c~C%ls~w0~aL~s0.95%ls",
+			_wcPrintFont, _LINE_COLOR,
 			wszTemp );
 	} else if( nCharsToPrint < 0 ) {
 		// print all of the text
 		ftext_Printf( fX, fY,
-			L"~fZ~C%ls~w0~aL~s0.95%ls",
-			_LINE_COLOR,
+			L"~f%c~C%ls~w0~aL~s0.95%ls",
+			_wcPrintFont, _LINE_COLOR,
 			pwszLine );
 	}
 }
 
 static void _PrintRegValue( f32 fX, f32 fY, u32 nValue ) {
 	ftext_Printf( fX, fY,
-		L"~fZ~C%ls~w0~aL~s0.95%d",
-		_VALUE_COLOR,
+		L"~f%c~C%ls~w0~aL~s0.95%d",
+		_wcPrintFont, _VALUE_COLOR,
 		nValue );
 }
 
@@ -619,14 +635,14 @@ static void _PrintPressButton( f32 fX, f32 fY, s32 nCharsToPrint ) {
 	
 		// print only a portion of the text
 		ftext_Printf( fX, fY,
-			L"~fZ~C%ls~w0~al~s1.20%ls",
-			WprDataTypes_pwszPressStartColor,
+			L"~f%c~C%ls~w0~al~s1.20%ls",
+			_wcPrintFont, WprDataTypes_pwszPressStartColor,
 			wszTemp );
 	} else if( nCharsToPrint < 0 ) {
 		// print all of the text
 		ftext_Printf( fX, fY,
-			L"~fZ~C%ls~w0~al~s1.20%ls",
-			WprDataTypes_pwszPressStartColor,
+			L"~f%c~C%ls~w0~al~s1.20%ls",
+			_wcPrintFont, WprDataTypes_pwszPressStartColor,
 			Game_apwszPhrases[GAMEPHRASE_PRESS_A_TO_CONTINUE] );
 	}
 }
@@ -689,7 +705,7 @@ static BOOL _SellSheet_Init( void ) {
 	_pScreenInfo->pBackgroundTexInst->SetTexDef( (FTexDef_t *)fresload_Load( FTEX_RESNAME, "TFH2sell_01" ) );
 	
 	// load the font that we are going to use for the print outs
-	if( ftext_Load( 'Z', "TFHarials$" ) == FTEXT_ERROR ) {
+	if( !_LoadPrintFont() ) {
 		DEVPRINTF( "wpr_levelcomplete::_SellSheet_Init() : Could not load the font: 'TFHarials$'\n" );
 #if !GAMELOOP_EXTERNAL_DEMO
 		ffile_LogStop();

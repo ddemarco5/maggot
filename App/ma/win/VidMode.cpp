@@ -534,6 +534,15 @@ void CVidMode::FillComboModeList() {
 		nDefaultIndexBits = 0;
 		nDefaultIndexPixelsAcross = 0;
 
+		u32 nDesktopWidth = 0, nDesktopHeight = 0;
+		DEVMODE DesktopMode;
+		ZeroMemory( &DesktopMode, sizeof( DesktopMode ) );
+		DesktopMode.dmSize = sizeof( DesktopMode );
+		if( EnumDisplaySettings( NULL, ENUM_CURRENT_SETTINGS, &DesktopMode ) ) {
+			nDesktopWidth = DesktopMode.dmPelsWidth;
+			nDesktopHeight = DesktopMode.dmPelsHeight;
+		}
+
 		nModeCount = fvid_GetModeCount( nDevIndex );
 		if( nModeCount ) {
 			nLargestDepthStencilBits = 0;
@@ -565,12 +574,16 @@ void CVidMode::FillComboModeList() {
 				nComboModeIndex = m_ComboMode.AddString( (cchar *)sMode );
 				m_ComboMode.SetItemData( nComboModeIndex, nModeIndex );
 
+				// PC port: default to the desktop resolution (or the largest mode
+				// that fits inside it) instead of the largest mode up to 800 wide.
+				BOOL bFitsDesktop = ( !nDesktopWidth || ( pMode->nPixelsAcross <= nDesktopWidth && pMode->nPixelsDown <= nDesktopHeight ) );
+				u32 nArea = (u32)pMode->nPixelsAcross * (u32)pMode->nPixelsDown;
 				if( pMode->nColorBits > nDefaultIndexBits ) {
 					nDefaultIndexBits = pMode->nColorBits;
-					nDefaultIndexPixelsAcross = pMode->nPixelsAcross;
+					nDefaultIndexPixelsAcross = bFitsDesktop ? nArea : 0;
 					nDefaultComboModeIndex = nComboModeIndex;
-				} else if( pMode->nPixelsAcross>nDefaultIndexPixelsAcross && pMode->nPixelsAcross<=800 ) {
-					nDefaultIndexPixelsAcross = pMode->nPixelsAcross;
+				} else if( pMode->nColorBits == nDefaultIndexBits && bFitsDesktop && nArea > nDefaultIndexPixelsAcross ) {
+					nDefaultIndexPixelsAcross = nArea;	// holds the area of the default mode
 					nDefaultComboModeIndex = nComboModeIndex;
 				}
 			}
@@ -704,6 +717,11 @@ void CVidMode::SelectDefaultsInCombos() {
 
 						m_ComboDevice.SetCurSel( nComboDevIndex );
 						m_ComboMode.SetCurSel( nComboModeIndex );
+						// PC port: SetCurSel sends no selection-change notification,
+						// so the highlighted mode stayed FillComboModeList's default
+						// (the largest mode up to 800 wide) and OK saved 800x600 over
+						// the mode shown in the list.
+						OnSelchangeComboMode();
 						return;
 					}
 				}
