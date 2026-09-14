@@ -3189,7 +3189,16 @@ void CVehicleRat::UpdateGunnerCamera( void )
 	u32 nControlIndex = Player_aPlayer[m_GunnerCameraTrans.GetPlayerIndex()].m_nControllerIndex;
 	if( IsDriveable() )
 	{
-		m_GunnerCamera.SetHeightFromXZPlane( Gamepad_aapSample[nControlIndex][GAMEPAD_MAIN_LOOK_UP_DOWN]->fCurrentState );
+		f32 fHeightInput = Gamepad_aapSample[nControlIndex][GAMEPAD_MAIN_LOOK_UP_DOWN]->fCurrentState;
+#if FANG_PLATFORM_WIN
+		// PC port: keyboard and mouse belong to port 0 (see fkbm.h); mouse look
+		// raises and lowers the gunner camera as the right stick does.
+		if( fHeightInput == 0.0f && nControlIndex == 0 && fkbm_IsInstalled() && fkbm_GetLookPitchRads() != 0.0f )
+		{
+			fHeightInput = m_GunnerCamera.MousePitchToHeightInput( fkbm_GetLookPitchRads() );
+		}
+#endif
+		m_GunnerCamera.SetHeightFromXZPlane( fHeightInput );
 	}
 	else
 	{
