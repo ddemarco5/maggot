@@ -70,6 +70,7 @@ public:
 	BOOL GetBorderlessWindow()		{ return m_bBorderlessWindow; }			// PC port
 	u32 GetRenderScale()			{ return m_nRenderScale; }				// PC port
 	u32 GetFrameRateCap()			{ return m_nFrameRateCap; }				// PC port
+	u32 GetAnisotropy()				{ return m_nAnisotropy; }				// PC port
 
 	// INPUT EMULATION
 	cchar *GetInputEmulationDevName()	{ return (cchar *)m_sInputEmulationDevName; }
@@ -130,6 +131,7 @@ private:
 	BOOL m_bBorderlessWindow;		// PC port: windowed modes cover the monitor without a frame
 	u32 m_nRenderScale;				// PC port: 1, or 2 = supersampling
 	u32 m_nFrameRateCap;			// PC port: frames per second, 0 = unlimited
+	u32 m_nAnisotropy;				// PC port: 1 = trilinear, 2-16 = anisotropic
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

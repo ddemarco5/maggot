@@ -343,11 +343,25 @@ HRESULT fdx9_DrawIndexedPrimitive( IDirect3DDevice9 *pDev, D3DPRIMITIVETYPE ePri
 // Texture stage state dispatch (DX8 stage states that became sampler states)
 //////////////////////////////////////////////////////////////////////////////////////
 
+static DWORD s_nMaxAnisotropy = 1;
+
+void fdx9_SetMaxAnisotropy( DWORD nMaxAnisotropy )
+{
+    s_nMaxAnisotropy = ( nMaxAnisotropy > 1 ) ? nMaxAnisotropy : 1;
+}
+
 HRESULT fdx9_SetTextureStageState( IDirect3DDevice9 *pDev, DWORD nStage, D3DTEXTURESTAGESTATETYPE eType, DWORD nValue )
 {
     if ( (DWORD)eType >= DX9SHIM_TSS_SAMPLER_BASE )
     {
-        return pDev->SetSamplerState( nStage, (D3DSAMPLERSTATETYPE)((DWORD)eType - DX9SHIM_TSS_SAMPLER_BASE), nValue );
+        D3DSAMPLERSTATETYPE eSampler = (D3DSAMPLERSTATETYPE)((DWORD)eType - DX9SHIM_TSS_SAMPLER_BASE);
+
+        if ( eSampler == D3DSAMP_MINFILTER && nValue == D3DTEXF_LINEAR && s_nMaxAnisotropy > 1 )
+        {
+            pDev->SetSamplerState( nStage, D3DSAMP_MAXANISOTROPY, s_nMaxAnisotropy );
+            nValue = D3DTEXF_ANISOTROPIC;
+        }
+        return pDev->SetSamplerState( nStage, eSampler, nValue );
     }
     return pDev->SetTextureStageState( nStage, eType, nValue );
 }

@@ -47,6 +47,7 @@ public:
 	CComboBox	m_ComboShadows;	// PC port
 	CComboBox	m_ComboRenderScale;	// PC port
 	CComboBox	m_ComboFrameCap;	// PC port
+	CComboBox	m_ComboAniso;		// PC port
 	BOOL	m_bFullscreen;
 	//}}AFX_DATA
 
@@ -73,6 +74,7 @@ protected:
 	BOOL m_bBorderlessWindow;		// PC port
 	u32 m_nRenderScale;				// PC port: 1 or 2
 	u32 m_nFrameRateCap;			// PC port: 0 = unlimited
+	u32 m_nAnisotropy;				// PC port: 1 = trilinear
 
 	void FillQualityCombos( void );	// PC port
 	void ReadQualityControls( void );	// PC port

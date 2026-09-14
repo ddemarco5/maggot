@@ -31,6 +31,7 @@ CSettings::CSettings() {
 	m_bBorderlessWindow = FALSE;
 	m_nRenderScale = 1;
 	m_nFrameRateCap = 0;
+	m_nAnisotropy = 1;
 	_nRefCount++;
 	ASSERT( _nRefCount == 1 );
 	//_sSettingsFilename = "";
@@ -142,6 +143,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "MODE SWAP INTERVAL",	m_nSwapInterval );
 	WriteCustomFloat(	"VIDEO", "UNIT FSAA",			m_fUnitFSAA );	
 	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2 or 4 times the Xbox shadow maps
+	WriteCustomInt(		"VIDEO", "ANISOTROPY",			m_nAnisotropy );	// PC port: 1 = trilinear (Xbox), 2/4/8/16 = anisotropic filtering
 	WriteCustomInt(		"VIDEO", "FRAME RATE CAP",		m_nFrameRateCap );	// PC port: frames per second, 0 = unlimited
 	WriteCustomInt(		"VIDEO", "RENDER SCALE",		m_nRenderScale );	// PC port: 1, or 2 = render at twice the resolution and scale down
 	WriteCustomInt(		"VIDEO", "BORDERLESS WINDOW",	m_bBorderlessWindow );	// PC port: 1 = windowed modes become a borderless window over the monitor
@@ -204,6 +206,7 @@ void CSettings::GetCommonDataFromFile() {
 		m_bBorderlessWindow = ReadCustomInt( "VIDEO", "BORDERLESS WINDOW", 0 ) != 0;
 		m_nRenderScale = ReadCustomInt( "VIDEO", "RENDER SCALE", 1 );
 		m_nFrameRateCap = ReadCustomInt( "VIDEO", "FRAME RATE CAP", 0 );
+		m_nAnisotropy = ReadCustomInt( "VIDEO", "ANISOTROPY", 1 );
 
 		// read our VIDEO settings
 		ReadCustomString( "INPUT EMULATION", "DEV NAME", "", szTempString, _MAX_PATH );

@@ -203,6 +203,11 @@ extern HRESULT fdx9_DrawIndexedPrimitive( IDirect3DDevice9 *pDev, D3DPRIMITIVETY
 // Dispatches DX8 stage states that became sampler states in DX9.
 extern HRESULT fdx9_SetTextureStageState( IDirect3DDevice9 *pDev, DWORD nStage, D3DTEXTURESTAGESTATETYPE eType, DWORD nValue );
 
+// PC option: when above 1, every bilinear minification filter the engine sets
+// through fdx9_SetTextureStageState becomes anisotropic at this level (the
+// caller clamps it to the device's MaxAnisotropy).
+extern void fdx9_SetMaxAnisotropy( DWORD nMaxAnisotropy );
+
 // DX8 CopyRects replacement (system<->video surface copies).
 extern HRESULT fdx9_CopyRects( IDirect3DDevice9 *pDev, IDirect3DSurface9 *pSrc, const RECT *pSrcRects, UINT nRects, IDirect3DSurface9 *pDst, const POINT *pDstPoints );
 

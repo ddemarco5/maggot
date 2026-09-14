@@ -2644,6 +2644,18 @@ static BOOL _CreateWindow( void )
 	FDX8_pDev->GetDepthStencilSurface( &FDX8_pSurfDepthStencil );
 	FDX8_pDev->GetDeviceCaps( &FDX8_Caps );
 	_AcquireOffscreenSurfaces();
+
+	// PC port: anisotropic filtering option (applied by the shim wherever the
+	// engine asks for bilinear minification).
+	{
+		u32 nAnisotropy = Fang_ConfigDefs.nTex_MaxAnisotropy;
+		if( !( FDX8_Caps.TextureFilterCaps & D3DPTFILTERCAPS_MINFANISOTROPIC ) ) {
+			nAnisotropy = 1;
+		}
+		FMATH_CLAMPMAX( nAnisotropy, (u32)FDX8_Caps.MaxAnisotropy );
+		fdx9_SetMaxAnisotropy( nAnisotropy );
+		DEVPRINTF( "fvid: anisotropic filtering %ux (requested %u, device max %u).\n", nAnisotropy > 1 ? nAnisotropy : 1, Fang_ConfigDefs.nTex_MaxAnisotropy, (u32)FDX8_Caps.MaxAnisotropy );
+	}
 	FDX8_pSurfBack->GetDesc( &FDX8_BackDesc );
 	FDX8_pSurfDepthStencil->GetDesc( &FDX8_DepthStencilDesc );
 

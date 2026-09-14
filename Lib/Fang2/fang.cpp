@@ -197,6 +197,7 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.bVid_BorderlessWindow = FALSE;
 	Fang_ConfigDefs.nVid_RenderScale = 1;
 	Fang_ConfigDefs.fLoop_FrameRateCap = 0.0f;
+	Fang_ConfigDefs.nTex_MaxAnisotropy = 1;
 	
 	Fang_ConfigDefs.nFile_MaxSimultaneousFilesOpen = 32;
 

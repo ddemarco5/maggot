@@ -51,6 +51,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 	m_bBorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
 	m_nRenderScale = CSettings::GetCurrent().GetRenderScale();
 	m_nFrameRateCap = CSettings::GetCurrent().GetFrameRateCap();
+	m_nAnisotropy = CSettings::GetCurrent().GetAnisotropy();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -78,6 +79,7 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO_SHADOWS, m_ComboShadows);
 	DDX_Control(pDX, IDC_COMBO_RENDERSCALE, m_ComboRenderScale);
 	DDX_Control(pDX, IDC_COMBO_FRAMECAP, m_ComboFrameCap);
+	DDX_Control(pDX, IDC_COMBO_ANISO, m_ComboAniso);
 }
 
 // PC port: anti-aliasing, vertical sync and shadow detail.
@@ -173,6 +175,25 @@ void CVidMode::FillQualityCombos( void ) {
 	}
 	m_ComboFrameCap.SetCurSel( nSelect );
 
+	// Texture filtering: the Xbox used trilinear; anisotropic sharpens surfaces seen at an angle.
+	static const u32 _anAniso[] = { 1, 2, 4, 8, 16 };
+	m_ComboAniso.ResetContent();
+	nSelect = 0;
+	for( i=0; i<sizeof(_anAniso)/sizeof(_anAniso[0]); i++ ) {
+		CString sAniso;
+		if( _anAniso[i] > 1 ) {
+			sAniso.Format( "%ux anisotropic", _anAniso[i] );
+		} else {
+			sAniso = "Trilinear (Xbox)";
+		}
+		nItem = m_ComboAniso.AddString( sAniso );
+		m_ComboAniso.SetItemData( nItem, _anAniso[i] );
+		if( _anAniso[i] <= m_nAnisotropy ) {
+			nSelect = nItem;
+		}
+	}
+	m_ComboAniso.SetCurSel( nSelect );
+
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_BORDERLESS, m_bBorderlessWindow ? BST_CHECKED : BST_UNCHECKED );
@@ -196,6 +217,9 @@ void CVidMode::ReadQualityControls( void ) {
 
 	nItem = m_ComboFrameCap.GetCurSel();
 	m_nFrameRateCap = ( nItem == CB_ERR ) ? 0 : (u32)m_ComboFrameCap.GetItemData( nItem );
+
+	nItem = m_ComboAniso.GetCurSel();
+	m_nAnisotropy = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboAniso.GetItemData( nItem );
 }
 
 
@@ -291,6 +315,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_bBorderlessWindow = m_bBorderlessWindow;	// PC port
 	Settings.m_nRenderScale = m_nRenderScale;	// PC port
 	Settings.m_nFrameRateCap = m_nFrameRateCap;	// PC port
+	Settings.m_nAnisotropy = m_nAnisotropy;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 

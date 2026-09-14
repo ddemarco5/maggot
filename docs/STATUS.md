@@ -139,6 +139,11 @@ Look at `build\Release\ma_win.log` and play level 1:
     shell minimized, closes when the game exits) but picks the boot menu's
     retail branch, i.e. language select and the real front end, instead of
     Development Mode. Useful as a desktop shortcut.
+20. **Anisotropic filtering** - Video dialog "Textures": Trilinear (Xbox,
+    default) or 2/4/8/16x anisotropic ([VIDEO] ANISOTROPY). The shim turns
+    every bilinear minification filter into anisotropic. Log line
+    `fvid: anisotropic filtering Nx`. Check floors and walls at grazing
+    angles, and that shadows and water look unchanged.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
