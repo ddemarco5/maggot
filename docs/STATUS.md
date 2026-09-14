@@ -159,7 +159,10 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   CBotGlitch, CFlamer, CEBotFire, CFXMagmaBomb, CCollectable) should be gone:
   every one of those .fpr files exists in retail and was only rejected by the
   old version check. Confirm on the next run.
-- `miner.sfb`/`miner.wvb` are absent from retail data.
+- `miner.sfb`/`miner.wvb` are absent from retail data, and the retail XBE has
+  no "Miner" bank name string (only "MinerMemorial"), so retail never loaded
+  that bank either; CBotMiner's "Could not load sound effect bank" line is
+  expected.
 - **Framerate independence** (gameplay runs uncapped; the sim clock is QPC).
   Fixed with a 60 Hz reference: AI control averaging and steering-force
   decay, the shop item wobble, the third-person camera's zoom-back after
