@@ -203,6 +203,7 @@ static BOOL _Init( void ) {
 }
 
 static BOOL _Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 
 	FASSERT( _bSystemInitialized );
 

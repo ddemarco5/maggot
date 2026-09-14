@@ -426,6 +426,7 @@ void CMsgBox::_UnpauseGame( void ) {
 
 
 void CMsgBox::_Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 
 	if( m_pFnWork ) {
 		m_pFnWork();

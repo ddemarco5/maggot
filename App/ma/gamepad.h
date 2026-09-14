@@ -153,6 +153,15 @@ extern Gamepad_CheatState_t Gamepad_aCheatState[GAMEPAD_MAX_PORT_COUNT][GAMEPAD_
 // Call to reset cheat codes for all controllers
 extern void Gamepad_ResetCheatCodes( void );
 
+// PC port: menus call this every frame they have input focus, so the keyboard
+// follows menu conventions (Escape = back) instead of the gameplay bindings.
+#if FANG_PLATFORM_WIN
+	#include "fkbm.h"
+	#define gamepad_UseMenuKeyBindings()	fkbm_UseMenuBindings()
+#else
+	#define gamepad_UseMenuKeyBindings()
+#endif
+
 
 #endif
 

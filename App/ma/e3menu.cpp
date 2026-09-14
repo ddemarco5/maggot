@@ -809,6 +809,7 @@ static void _UpdateCurrentSelection( u32 nController, s32 nMaxSelections, BOOL b
 }
 
 static BOOL _Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 
 	FASSERT( _bSystemInitialized );
 

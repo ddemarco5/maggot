@@ -15,6 +15,7 @@
 
 #define _INI_FILENAME			"controls.ini"
 #define _INI_SECTION_BINDINGS	"Bindings"
+#define _INI_SECTION_MENU_BINDINGS	"MenuBindings"
 #define _INI_SECTION_MOUSE		"Mouse"
 
 #define _CODE_MOUSE_BUTTON_1	0x100	// Mouse1..Mouse5 = 0x100..0x104
@@ -64,6 +65,33 @@ static const _ActionDef_t _aActions[] = {
 };
 #define _ACTION_COUNT	( sizeof( _aActions ) / sizeof( _aActions[ 0 ] ) )
 
+// Used instead while a menu calls fkbm_UseMenuBindings(). The game's menus
+// treat Start like A (accept) and B as back - and B leaves the pause screen -
+// so the gameplay set would make Escape confirm and the wheel go back.
+static const _ActionDef_t _aMenuActions[] = {
+	{ "Up",						FPADIO_INPUT_STICK_LEFT_Y,				+1,	"Up,W,WheelUp" },
+	{ "Down",					FPADIO_INPUT_STICK_LEFT_Y,				-1,	"Down,S,WheelDown" },
+	{ "Left",					FPADIO_INPUT_STICK_LEFT_X,				-1,	"Left,A" },
+	{ "Right",					FPADIO_INPUT_STICK_LEFT_X,				+1,	"Right,D" },
+	{ "Accept",					FPADIO_INPUT_CROSS_BOTTOM,				+1,	"Enter,Space" },
+	{ "Back",					FPADIO_INPUT_CROSS_RIGHT,				+1,	"Escape,Backspace" },
+	{ "ButtonX",				FPADIO_INPUT_CROSS_LEFT,				+1,	"X" },
+	{ "ButtonY",				FPADIO_INPUT_CROSS_TOP,					+1,	"Y" },
+	{ "PreviousPage",			FPADIO_INPUT_TRIGGER_LEFT,				+1,	"Q,PageUp" },
+	{ "NextPage",				FPADIO_INPUT_TRIGGER_RIGHT,				+1,	"E,PageDown" },
+	{ "BackButton",				FPADIO_INPUT_XB_DBUTTON_BACK,			+1,	"Tab" },
+	{ "WhiteButton",			FPADIO_INPUT_XB_ABUTTON_WHITE,			+1,	"C" },
+	{ "Start",					FPADIO_INPUT_START,						+1,	"" },
+};
+#define _MENU_ACTION_COUNT	( sizeof( _aMenuActions ) / sizeof( _aMenuActions[ 0 ] ) )
+
+typedef struct {
+	cchar *pszSection;
+	const _ActionDef_t *paActions;
+	u32 nActionCount;
+	u32 (*paanBindings)[ _MAX_BINDINGS_PER_ACTION ];	// nActionCount entries, 0 = unbound
+} _ActionSet_t;
+
 typedef struct { cchar *pszName; u32 nCode; } _KeyName_t;
 
 static const _KeyName_t _aKeyNames[] = {
@@ -84,7 +112,14 @@ static const _KeyName_t _aKeyNames[] = {
 };
 
 static BOOL _bInstalled;
-static u32 _aanBindings[ _ACTION_COUNT ][ _MAX_BINDINGS_PER_ACTION ];	// 0 = unbound
+static u32 _aanBindings[ _ACTION_COUNT ][ _MAX_BINDINGS_PER_ACTION ];
+static u32 _aanMenuBindings[ _MENU_ACTION_COUNT ][ _MAX_BINDINGS_PER_ACTION ];
+static const _ActionSet_t _aSets[ 2 ] = {
+	{ _INI_SECTION_BINDINGS, _aActions, _ACTION_COUNT, _aanBindings },
+	{ _INI_SECTION_MENU_BINDINGS, _aMenuActions, _MENU_ACTION_COUNT, _aanMenuBindings },
+};
+#define _SET_GAMEPLAY	0
+#define _SET_MENU		1
 static f32 _fSensitivity = 2.5f;
 static BOOL _bInvertMouseY = FALSE;
 
@@ -99,6 +134,16 @@ static HWND _hRawWnd;
 // Main thread only.
 static f32 _fFrameYawRads, _fFramePitchRads;
 static BOOL _bCaptureRequested, _bCaptured;
+
+// Written by the main thread, read by the pad sampling thread.
+static volatile BOOL8 _bMenuNoted;
+static volatile u32 _uMenuNoteFrame;		// FVid_nFrameCounter at the last fkbm_UseMenuBindings()
+
+// Pad sampling thread only. A key held while the binding set changes is
+// ignored until released if it means something else in the new set, so the
+// Escape that opened the pause screen doesn't also close it.
+static BOOL8 _abSuppressed[ _CODE_COUNT ];
+static u32 _nSampledSet = _SET_GAMEPLAY;
 
 //-------------------------------------------------------------------------------------------------------------------
 
@@ -144,7 +189,7 @@ static u32 _ParseKeyName( const char *pszName ) {
 	return 0;
 }
 
-static void _ParseBindings( u32 nAction, const char *pszList ) {
+static void _ParseBindings( const _ActionSet_t *pSet, u32 nAction, const char *pszList ) {
 	char szBuf[ 256 ];
 	u32 nCount = 0;
 
@@ -152,17 +197,31 @@ static void _ParseBindings( u32 nAction, const char *pszList ) {
 	szBuf[ sizeof( szBuf ) - 1 ] = 0;
 
 	for( u32 i = 0; i < _MAX_BINDINGS_PER_ACTION; ++i ) {
-		_aanBindings[ nAction ][ i ] = 0;
+		pSet->paanBindings[ nAction ][ i ] = 0;
 	}
 
 	for( char *pszTok = strtok( szBuf, ", \t" ); pszTok && nCount < _MAX_BINDINGS_PER_ACTION; pszTok = strtok( NULL, ", \t" ) ) {
 		u32 nCode = _ParseKeyName( pszTok );
 		if( nCode ) {
-			_aanBindings[ nAction ][ nCount++ ] = nCode;
+			pSet->paanBindings[ nAction ][ nCount++ ] = nCode;
 		} else {
-			DEVPRINTF( "[ FKBM ] controls.ini: unknown key '%s' for %s - ignored.\n", pszTok, _aActions[ nAction ].pszName );
+			DEVPRINTF( "[ FKBM ] controls.ini: unknown key '%s' for [%s] %s - ignored.\n", pszTok, pSet->pszSection, pSet->paActions[ nAction ].pszName );
 		}
 	}
+}
+
+// Bit set of the pad inputs (and directions) nCode drives in a binding set.
+static u64 _CodeOutputs( u32 nSet, u32 nCode ) {
+	const _ActionSet_t *pSet = &_aSets[ nSet ];
+	u64 uBits = 0;
+	for( u32 i = 0; i < pSet->nActionCount; ++i ) {
+		for( u32 j = 0; j < _MAX_BINDINGS_PER_ACTION; ++j ) {
+			if( pSet->paanBindings[ i ][ j ] == nCode ) {
+				uBits |= (u64)1 << ( ( (u32)pSet->paActions[ i ].nInput * 2 ) + ( pSet->paActions[ i ].nSign > 0 ? 1 : 0 ) );
+			}
+		}
+	}
+	return uBits;
 }
 
 static void _LoadSettings( void ) {
@@ -180,13 +239,17 @@ static void _LoadSettings( void ) {
 	}
 	fclib_strcat( szPath, _INI_FILENAME );
 
-	for( u32 i = 0; i < _ACTION_COUNT; ++i ) {
-		if( GetPrivateProfileStringA( _INI_SECTION_BINDINGS, _aActions[ i ].pszName, "\x01", szValue, sizeof( szValue ), szPath ) == 1 && szValue[ 0 ] == '\x01' ) {
-			// Missing: write the default so the file documents every action.
-			WritePrivateProfileStringA( _INI_SECTION_BINDINGS, _aActions[ i ].pszName, _aActions[ i ].pszDefault, szPath );
-			fclib_strcpy( szValue, _aActions[ i ].pszDefault );
+	for( u32 nSet = 0; nSet < 2; ++nSet ) {
+		const _ActionSet_t *pSet = &_aSets[ nSet ];
+		for( u32 i = 0; i < pSet->nActionCount; ++i ) {
+			const _ActionDef_t *pAction = &pSet->paActions[ i ];
+			if( GetPrivateProfileStringA( pSet->pszSection, pAction->pszName, "\x01", szValue, sizeof( szValue ), szPath ) == 1 && szValue[ 0 ] == '\x01' ) {
+				// Missing: write the default so the file documents every action.
+				WritePrivateProfileStringA( pSet->pszSection, pAction->pszName, pAction->pszDefault, szPath );
+				fclib_strcpy( szValue, pAction->pszDefault );
+			}
+			_ParseBindings( pSet, i, szValue );
 		}
-		_ParseBindings( i, szValue );
 	}
 
 	GetPrivateProfileStringA( _INI_SECTION_MOUSE, "Sensitivity", "", szValue, sizeof( szValue ), szPath );
@@ -363,21 +426,35 @@ BOOL fkbm_SamplePad( f32 *pafInputValues ) {
 	if( !bWheelUp ) InterlockedExchange( &_lWheelUpPulses, 0 );
 	if( !bWheelDown ) InterlockedExchange( &_lWheelDownPulses, 0 );
 
-	for( i = 0; i < _ACTION_COUNT; ++i ) {
+	// Menus renew their request every frame; it lapses one frame after they stop.
+	u32 nSet = ( _bMenuNoted && ( FVid_nFrameCounter - _uMenuNoteFrame ) <= 1 ) ? _SET_MENU : _SET_GAMEPLAY;
+	for( i = 1; i < _CODE_COUNT; ++i ) {
+		if( !_abCodeDown[ i ] ) {
+			_abSuppressed[ i ] = FALSE;
+		} else if( nSet != _nSampledSet && i != _CODE_WHEEL_UP && i != _CODE_WHEEL_DOWN &&
+				   _CodeOutputs( _nSampledSet, i ) != _CodeOutputs( nSet, i ) ) {
+			_abSuppressed[ i ] = TRUE;
+		}
+	}
+	_nSampledSet = nSet;
+
+	const _ActionSet_t *pSet = &_aSets[ nSet ];
+	for( i = 0; i < pSet->nActionCount; ++i ) {
+		const _ActionDef_t *pAction = &pSet->paActions[ i ];
 		BOOL bDown = FALSE;
 		for( j = 0; j < _MAX_BINDINGS_PER_ACTION && !bDown; ++j ) {
-			u32 nCode = _aanBindings[ i ][ j ];
+			u32 nCode = pSet->paanBindings[ i ][ j ];
 			if( nCode == _CODE_WHEEL_UP ) {
 				bDown = bWheelUp;
 			} else if( nCode == _CODE_WHEEL_DOWN ) {
 				bDown = bWheelDown;
 			} else if( nCode && nCode < _CODE_COUNT ) {
-				bDown = _abCodeDown[ nCode ];
+				bDown = _abCodeDown[ nCode ] && !_abSuppressed[ nCode ];
 			}
 		}
 		if( bDown ) {
-			f32 *pfValue = &pafInputValues[ _aActions[ i ].nInput - 1 ];
-			*pfValue += (f32)_aActions[ i ].nSign;
+			f32 *pfValue = &pafInputValues[ pAction->nInput - 1 ];
+			*pfValue += (f32)pAction->nSign;
 			FMATH_CLAMP( *pfValue, -1.0f, 1.0f );
 			bAny = TRUE;
 		}
@@ -448,4 +525,9 @@ f32 fkbm_GetLookPitchRads( void ) {
 
 void fkbm_RequestMouseCapture( void ) {
 	_bCaptureRequested = TRUE;
+}
+
+void fkbm_UseMenuBindings( void ) {
+	_uMenuNoteFrame = FVid_nFrameCounter;
+	_bMenuNoted = TRUE;
 }

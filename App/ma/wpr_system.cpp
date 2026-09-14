@@ -2269,6 +2269,7 @@ static BOOL _WrappersLoadingCallback( cchar *pszLoadingString ) {
 }
 
 static BOOL _Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 	Wpr_DataTypes_NavCode_e nNavCode;
 	s32 nExitAttract, i;
 	GameSave_SaveInfo_t *pSaveInfo;
@@ -2683,6 +2684,7 @@ void wpr_system_IG_SelectScreen( Wpr_DataTypes_Screens_e nScreenIndex ) {
 
 // Returns TRUE if the user has exited the screen.
 BOOL wpr_system_IG_Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 	
 	if( !_bSystemOK ) {
 		return FALSE;

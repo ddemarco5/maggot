@@ -359,6 +359,7 @@ static u32 _HowManyLettersShouldAppear( u32 nStringLen, f32 &rfTimer, f32 fChars
 }
 
 static BOOL _SP_Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 	u32 nStringLen;
 
 	if( _pScreenInfo->nState >= _STATE_FADE_IN ) {
@@ -756,6 +757,7 @@ static BOOL _SellSheet_UnloadAndExit( BOOL bLoadNextLevel ) {
 }
 
 static BOOL _SellSheet_Work( void ) {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 
 	gamepad_Sample();
 

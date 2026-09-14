@@ -41,6 +41,11 @@ extern f32 fkbm_GetLookPitchRads( void );
 // confined to the game window while requests keep coming.
 extern void fkbm_RequestMouseCapture( void );
 
+// Call each frame a menu has input focus. Keys then use controls.ini
+// [MenuBindings] (Escape = B/back, Enter = A, wheel = up/down) instead of the
+// gameplay [Bindings], until a frame passes without a call.
+extern void fkbm_UseMenuBindings( void );
+
 #endif	// FANG_PLATFORM_WIN
 
 #endif	// _FKBM_H_

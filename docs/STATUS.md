@@ -65,6 +65,12 @@ Look at `build\Release\ma_win.log` and play level 1:
     Bindings and sensitivity in `build\Release\controls.ini` (created on first
     run). Log: `[ FKBM ]`. Also: mouse aims the Sentinel turret, AA gun and
     possessed sentries; A/D steer the Rat.
+    In menus (front end, pause screen, message boxes, level complete) the keys
+    switch to `[MenuBindings]`: arrows/WASD/wheel move, Enter/Space accept,
+    Escape/Backspace back (Escape also leaves the pause screen), Q/E change
+    pages, X/Y for the X and Y buttons. Check Escape opens and closes the
+    pause screen without flicking straight back, and that Escape on a
+    "quit?" box cancels.
 12. **Video dialog: anti-aliasing, vertical sync, shadow detail** - the shell's
     Video button now has Anti-aliasing (Off/2x/4x/8x MSAA), Shadows (Xbox 256 px,
     512, 1024; stored as `[VIDEO] SHADOW RESOLUTION SCALE` 1/2/4) and Vertical

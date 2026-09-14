@@ -1140,6 +1140,7 @@ void CPauseScreen::SetWSEnable(BOOL bWSEnabled)
 
 void CPauseScreen::Work(CInventory *pInventory)
 {
+	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 	s32 i;
 
 	if( m_bQuitNextFrame ) {
