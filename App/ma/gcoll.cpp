@@ -62,6 +62,7 @@ typedef struct {
 	BOOL bEnableImpactFlash;
 	BOOL bCanCatchFire;
 	BOOL bLooseDust;
+	u32 nRetailSurfaceKind;		// PC port: retail's sixth material value (0..4), not used by this source
 
 	cchar *pszProjReact;
 
@@ -103,12 +104,20 @@ const FGameData_TableEntry_t CGColl::m_aMaterialVocab[] = {
 	F32_DATATABLE_1,
 
 	// bLooseDust:
-	// PC port: retail clamps this to 0..4 and its materials.csv uses it as a
-	// dust kind (none 0, metal/bot 1, rock 2, dirt 3, water/acid/goop 4). This
-	// source only tests it as a flag, which nonzero still sets.
 	FGAMEDATA_VAR_TYPE_FLOAT|
 	FGAMEDATA_FLAGS_CONVERT_TO_U32 | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
 	sizeof( BOOL ),
+	F32_DATATABLE_0,
+	F32_DATATABLE_1,
+
+	// nRetailSurfaceKind:
+	// PC port: retail materials.csv has a sixth value here, clamped 0..4 by the
+	// retail vocab (none 0; bot, metal, glass... 1; rock 2; dirt 3; water, acid,
+	// goop 4). Without it every material failed to parse and all surfaces fell
+	// back to defaults. Loose dust stays in the fifth value (dirt, boss skin).
+	FGAMEDATA_VAR_TYPE_FLOAT|
+	FGAMEDATA_FLAGS_CONVERT_TO_U32 | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,
+	sizeof( u32 ),
 	F32_DATATABLE_0,
 	F32_DATATABLE_4,
 

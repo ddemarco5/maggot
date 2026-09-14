@@ -290,6 +290,14 @@ if ($tables[0] eq '--unmapped') {
             my $off = $-[0];
             pos($d) = $off + 1;
             next if $off % 4;
+            # Must start a table, not sit inside a longer one: a retail table
+            # with an extra leading entry otherwise "matches" 8 bytes in (this
+            # hid retail's sixth materials.csv float).
+            if ($off >= 8) {
+                my ($pf, $ps) = unpack("Vv", substr($d, $off - 8, 6));
+                my $pt = $pf & 0xFF;
+                next if $pt <= 2 && $ps >= 1 && $ps <= 64 && ($pf & 0xFC000000) == ($pf & 0xFC000000);
+            }
             my @rows; my $ok = 0;
             for my $i (0 .. 399) {
                 my ($flags,$size,$min,$max) = unpack("VvCC", substr($d, $off + $i*8, 8));
