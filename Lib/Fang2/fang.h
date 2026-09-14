@@ -514,6 +514,7 @@ typedef struct {
 	u32 nVid_RenderScale;					// PC port: 1, or 2 = render at twice the mode's size and scale down (supersampling)
 	f32 fLoop_FrameRateCap;					// PC port: frames per second limit for ungoverned play, 0 = unlimited
 	u32 nTex_MaxAnisotropy;					// PC port: 1 = trilinear as on Xbox, 2/4/8/16 = anisotropic filtering
+	f32 fVid_UnitGamma;						// PC port: fvid_SetGamma value applied at window creation (0.5 = normal; exclusive fullscreen only)
 
 	u32 nFile_MaxSimultaneousFilesOpen;		// The maximum number of files that can be open at once.
 

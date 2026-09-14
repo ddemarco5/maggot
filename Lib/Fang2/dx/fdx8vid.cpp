@@ -265,6 +265,7 @@ static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *
 static BOOL _SwapBuffers( void );
 static void _AcquireOffscreenSurfaces( void );
 static void _ReleaseOffscreenSurfaces( void );
+static void _ApplyGammaRamp( f32 fUnitGamma );
 static BOOL _CreateWindow( void );
 static void _DestroyWindow( void );
 static s32  _FindWindowCallbackFunction( FDX8VidWindowCallback_t *pFcnWindowCallback );
@@ -953,15 +954,21 @@ BOOL fvid_ScreenGrab( void *pDestBuffer, u32 nBufferBytes )
 //
 // fUnitGamma can range from 0.0f to 1.0f (0.5f is default)
 //
-void fvid_SetGamma( f32 fUnitGamma ) 
+void fvid_SetGamma( f32 fUnitGamma )
+{
+	FASSERT( _bModuleInitialized );
+	FASSERT( FVid_bOnline );
+	FASSERT_UNIT_FLOAT( fUnitGamma );
+
+	_ApplyGammaRamp( fUnitGamma );
+}
+
+// PC port: the body of fvid_SetGamma, usable while the window is being created.
+static void _ApplyGammaRamp( f32 fUnitGamma )
 {
 	int i, nNormalGamma, nGammaExtent, nGamma;
 	f32 fInterp, fVal;
 	D3DGAMMARAMP GammaRamp;
-
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-	FASSERT_UNIT_FLOAT( fUnitGamma );
 
 	if( fUnitGamma >= 0.5f ) {
 		fInterp = (fUnitGamma - 0.5f) * 2.0f;
@@ -2354,6 +2361,9 @@ static BOOL _SwapBuffers( void )
 			FDX8_pDev->GetBackBuffer( 0, D3DBACKBUFFER_TYPE_MONO, &FDX8_pSurfBack );
 			FDX8_pDev->GetDepthStencilSurface( &FDX8_pSurfDepthStencil );
 			_AcquireOffscreenSurfaces();
+			if( Fang_ConfigDefs.fVid_UnitGamma != 0.5f && !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ) {
+				_ApplyGammaRamp( FMATH_MIN( FMATH_MAX( Fang_ConfigDefs.fVid_UnitGamma, 0.0f ), 1.0f ) );	// PC port: brightness option
+			}
 
 			if( _hCursor ) 
 			{
@@ -2655,6 +2665,15 @@ static BOOL _CreateWindow( void )
 		FMATH_CLAMPMAX( nAnisotropy, (u32)FDX8_Caps.MaxAnisotropy );
 		fdx9_SetMaxAnisotropy( nAnisotropy );
 		DEVPRINTF( "fvid: anisotropic filtering %ux (requested %u, device max %u).\n", nAnisotropy > 1 ? nAnisotropy : 1, Fang_ConfigDefs.nTex_MaxAnisotropy, (u32)FDX8_Caps.MaxAnisotropy );
+	}
+
+	// PC port: brightness option. D3D9 applies a gamma ramp only in exclusive
+	// fullscreen, so windowed and borderless modes ignore it.
+	if( Fang_ConfigDefs.fVid_UnitGamma != 0.5f && !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ) {
+		f32 fUnitGamma = Fang_ConfigDefs.fVid_UnitGamma;
+		FMATH_CLAMP( fUnitGamma, 0.0f, 1.0f );
+		_ApplyGammaRamp( fUnitGamma );
+		DEVPRINTF( "fvid: gamma %.2f (0.5 = normal).\n", fUnitGamma );
 	}
 	FDX8_pSurfBack->GetDesc( &FDX8_BackDesc );
 	FDX8_pSurfDepthStencil->GetDesc( &FDX8_DepthStencilDesc );

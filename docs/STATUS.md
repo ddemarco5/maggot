@@ -144,6 +144,10 @@ Look at `build\Release\ma_win.log` and play level 1:
     every bilinear minification filter into anisotropic. Log line
     `fvid: anisotropic filtering Nx`. Check floors and walls at grazing
     angles, and that shadows and water look unchanged.
+21. **Brightness** - Video dialog "Brightness" -3..+3 ([VIDEO] BRIGHTNESS)
+    drives the engine's existing but never-called fvid_SetGamma ramp
+    (0.5 +/- 0.08 per step). Exclusive fullscreen only (D3D9 ignores gamma
+    ramps in a window); reapplied after a device reset. Log: `fvid: gamma`.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 

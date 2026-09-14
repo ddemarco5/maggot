@@ -71,6 +71,8 @@ public:
 	u32 GetRenderScale()			{ return m_nRenderScale; }				// PC port
 	u32 GetFrameRateCap()			{ return m_nFrameRateCap; }				// PC port
 	u32 GetAnisotropy()				{ return m_nAnisotropy; }				// PC port
+	s32 GetBrightness()				{ return m_nBrightness; }				// PC port
+	f32 GetUnitGamma()				{ return 0.5f + 0.08f * (f32)m_nBrightness; }	// PC port: fvid_SetGamma value
 
 	// INPUT EMULATION
 	cchar *GetInputEmulationDevName()	{ return (cchar *)m_sInputEmulationDevName; }
@@ -132,6 +134,7 @@ private:
 	u32 m_nRenderScale;				// PC port: 1, or 2 = supersampling
 	u32 m_nFrameRateCap;			// PC port: frames per second, 0 = unlimited
 	u32 m_nAnisotropy;				// PC port: 1 = trilinear, 2-16 = anisotropic
+	s32 m_nBrightness;				// PC port: -3..+3, 0 = normal
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

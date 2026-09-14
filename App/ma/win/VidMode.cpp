@@ -52,6 +52,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 	m_nRenderScale = CSettings::GetCurrent().GetRenderScale();
 	m_nFrameRateCap = CSettings::GetCurrent().GetFrameRateCap();
 	m_nAnisotropy = CSettings::GetCurrent().GetAnisotropy();
+	m_nBrightness = CSettings::GetCurrent().GetBrightness();
 
 	m_bAutoSelectBestMode = bAutoSelectBestMode;
 
@@ -80,6 +81,7 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_COMBO_RENDERSCALE, m_ComboRenderScale);
 	DDX_Control(pDX, IDC_COMBO_FRAMECAP, m_ComboFrameCap);
 	DDX_Control(pDX, IDC_COMBO_ANISO, m_ComboAniso);
+	DDX_Control(pDX, IDC_COMBO_BRIGHTNESS, m_ComboBrightness);
 }
 
 // PC port: anti-aliasing, vertical sync and shadow detail.
@@ -194,6 +196,24 @@ void CVidMode::FillQualityCombos( void ) {
 	}
 	m_ComboAniso.SetCurSel( nSelect );
 
+	// Brightness: gamma ramp steps around normal.
+	m_ComboBrightness.ResetContent();
+	nSelect = 0;
+	for( s32 nStep = -3; nStep <= 3; nStep++ ) {
+		CString sStep;
+		if( nStep ) {
+			sStep.Format( "%+d", nStep );
+		} else {
+			sStep = "Normal";
+		}
+		nItem = m_ComboBrightness.AddString( sStep );
+		m_ComboBrightness.SetItemData( nItem, (DWORD_PTR)(nStep + 3) );
+		if( nStep == m_nBrightness ) {
+			nSelect = nItem;
+		}
+	}
+	m_ComboBrightness.SetCurSel( nSelect );
+
 	CheckDlgButton( IDC_CHECK_VSYNC, m_CurrentVidWin.nSwapInterval ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_HORPLUS, m_bWidescreenHorPlus ? BST_CHECKED : BST_UNCHECKED );
 	CheckDlgButton( IDC_CHECK_BORDERLESS, m_bBorderlessWindow ? BST_CHECKED : BST_UNCHECKED );
@@ -220,6 +240,9 @@ void CVidMode::ReadQualityControls( void ) {
 
 	nItem = m_ComboAniso.GetCurSel();
 	m_nAnisotropy = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboAniso.GetItemData( nItem );
+
+	nItem = m_ComboBrightness.GetCurSel();
+	m_nBrightness = ( nItem == CB_ERR ) ? 0 : (s32)m_ComboBrightness.GetItemData( nItem ) - 3;
 }
 
 
@@ -316,6 +339,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_nRenderScale = m_nRenderScale;	// PC port
 	Settings.m_nFrameRateCap = m_nFrameRateCap;	// PC port
 	Settings.m_nAnisotropy = m_nAnisotropy;	// PC port
+	Settings.m_nBrightness = m_nBrightness;	// PC port
 
 	Settings.SaveCommonDataOutToFile();
 
