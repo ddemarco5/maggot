@@ -147,6 +147,7 @@ typedef struct {
 
 static BOOL _bModuleInitialized;
 static f32 _fSecsUntilNextWork;
+static u32 _nMotifFrame;			// PC port: counts _MotifWork passes (fixed 60 Hz); the generators used FVid_nFrameCounter, so pulses and flames ran faster at higher frame rates
 
 static int _nLightningInterval, _nLightningCounter;
 static float _fLightningAttenuation, _fLightningIntensity;
@@ -391,6 +392,8 @@ static void _MotifWork( void ) {
 
 	FASSERT( _bModuleInitialized );
 
+	++_nMotifFrame;
+
 	// Generate root motif colors...
 	for( pMotifVariety=_aMotifVariety; pMotifVariety->nRootMotif!=FCOLORMOTIF_COUNT; pMotifVariety++ ) {
 		(pMotifVariety->pBuildFcn)( pMotifVariety->nRootMotif );
@@ -453,7 +456,7 @@ static void _GenerateMotif_Flame( FColorMotif_e nRootMotif ) {
 	#define FLAME_K5	(0.05401611328125f*FLAME_SPEED)
 	#define FLAME_K6	(0.09124755859375f*FLAME_SPEED)
 
-	fFrame = (f32)(FVid_nFrameCounter & 0xffff);
+	fFrame = (f32)(_nMotifFrame & 0xffff);
 
 	fIntensity = (fmath_Sin(fFrame*FLAME_K1)+fmath_Sin(fFrame*FLAME_K2)
 				+ fmath_Sin(fFrame*FLAME_K3)+fmath_Sin(fFrame*FLAME_K4)
@@ -508,7 +511,7 @@ static float _GetFlickerIntensity( _FlickerType_t nFlickerType ) {
 			_anFlickerIdleCount[nFlickerType] = fmath_RandomRange( 10, 30 );
 		}
 
-		if( FVid_nFrameCounter & 2 ) {
+		if( _nMotifFrame & 2 ) {
 			fIntensity = fmath_RandomFloat()*0.25f + 0.50f;
 		} else {
 			fIntensity = fmath_RandomFloat()*0.25f + 0.25f;
@@ -522,7 +525,7 @@ static float _GetFlickerIntensity( _FlickerType_t nFlickerType ) {
 static void _GenerateMotif_Lightning( FColorMotif_e nRootMotif ) {
 	f32 fFrame, fIntensity;
 
-	fFrame = (f32)((u32)((f32)FVid_nFrameCounter * (123456789.0f * 0.5f)) & 0xfff);
+	fFrame = (f32)((u32)((f32)_nMotifFrame * (123456789.0f * 0.5f)) & 0xfff);
 	fIntensity = 0.0f;
 
 	if( _fLightningIntensity ) {
@@ -534,7 +537,7 @@ static void _GenerateMotif_Lightning( FColorMotif_e nRootMotif ) {
 
 		if( _nLightningCounter ) {
 			_nLightningCounter--;
-			fIntensity = (fmath_Sin(fFrame)*0.5f+0.5f) * (f32)(FVid_nFrameCounter&1)*_fLightningAttenuation * _fLightningIntensity;
+			fIntensity = (fmath_Sin(fFrame)*0.5f+0.5f) * (f32)(_nMotifFrame&1)*_fLightningAttenuation * _fLightningIntensity;
 			_fLightningAttenuation *= 0.97f;
 		}
 	}
@@ -545,21 +548,21 @@ static void _GenerateMotif_Lightning( FColorMotif_e nRootMotif ) {
 static void _GenerateMotif_PulsateLow( FColorMotif_e nRootMotif ) {
 	f32 fIntensity;
 
-	fIntensity = 0.5f + 0.5f*fmath_Sin( (f32)FVid_nFrameCounter * (FMATH_2PI / 240.0f) );
+	fIntensity = 0.5f + 0.5f*fmath_Sin( (f32)_nMotifFrame * (FMATH_2PI / 240.0f) );
 	FColor_aMotifTable[nRootMotif].ColorRGBA.Set( fIntensity, fIntensity, fIntensity, fIntensity );
 }
 
 static void _GenerateMotif_PulsateMed( FColorMotif_e nRootMotif ) {
 	f32 fIntensity;
 
-	fIntensity = 0.5f + 0.5f*fmath_Sin( (f32)FVid_nFrameCounter * (FMATH_2PI / 120.0f) );
+	fIntensity = 0.5f + 0.5f*fmath_Sin( (f32)_nMotifFrame * (FMATH_2PI / 120.0f) );
 	FColor_aMotifTable[nRootMotif].ColorRGBA.Set( fIntensity, fIntensity, fIntensity, fIntensity );
 }
 
 static void _GenerateMotif_PulsateHi( FColorMotif_e nRootMotif ) {
 	f32 fIntensity;
 
-	fIntensity = 0.5f + 0.5f*fmath_Sin( (f32)FVid_nFrameCounter * (FMATH_2PI / 60.0f) );
+	fIntensity = 0.5f + 0.5f*fmath_Sin( (f32)_nMotifFrame * (FMATH_2PI / 60.0f) );
 	FColor_aMotifTable[nRootMotif].ColorRGBA.Set( fIntensity, fIntensity, fIntensity, fIntensity );
 }
 

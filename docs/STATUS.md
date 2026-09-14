@@ -146,7 +146,11 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   33% per frame - sentries fired more at high frame rates), bot idle
   animations, vehicle engine sound variance, Rat water splashes and the
   chip-console monitor flicker. Every other `fmath_RandomChance` in App/ma
-  was checked and is per event. Already dt based: cameras (shake, stun,
+  was checked and is per event. Light/material colour motifs (fcolor.cpp:
+  pulsate, flame, flicker, lightning) took their phase from the render
+  frame counter, so they pulsed faster at higher frame rates; they now
+  count their own fixed 60 Hz passes. Other `FVid_nFrameCounter` uses in
+  the engine are cache keys or streaming/LOD heuristics. Already dt based: cameras (shake, stun,
   animated, cutscene, barter), most HUD and menu code. Physics uses fixed
   steps (Verlet work interval, fphysics subdividing at 1/60 s); landing
   velocity damping is per event.
