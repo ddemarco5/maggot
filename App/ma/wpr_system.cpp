@@ -137,6 +137,37 @@ static cchar *_pszCSVFilename = "wrappers$";
 static cchar *_pszIGCSVFilename = "IGwrappers$";
 static cchar *_pszMeshTableName = "meshes";
 static cchar *_pszPhrasesTableName = "common_phrases";
+
+// PC port: retail wrappers$.csv / IGwrappers$.csv reorder the wrapper phrases.
+// common_phrases has 111 strings (this source expects 105): retail dropped
+// "Time to Beat" and "Locked" and inserted strings of its own, and moved the
+// four "Press A to ..." prompts into xb_phrases, which grew from 7 to 19. The
+// strict count checks made _Init() fail, so the retail front end never came
+// up. Each source phrase is taken from where retail keeps it, matched by
+// content; the two dropped ones fall back to English text.
+#define _WPR_RETAIL_COMMON_PHRASE_COUNT		111
+#define _WPR_RETAIL_PLATFORM_PHRASE_COUNT	19
+#define _WPR_PLATFORM_PHRASE( n )			( 0x8000 | (n) )
+#define _WPR_LITERAL_PHRASE( n )			( 0x4000 | (n) )
+
+static cwchar *_apwszWprLiteralPhrases[] = { L"Time to Beat", L"Locked" };
+
+static const u16 _anWprRetailCommonPhraseIndex[ WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT ] = {
+	0, 1, 2, 3, 4, 5, 6, 7,	// 0
+	8, 9, 10, 11, 12, 13, 14, 15,	// 8
+	16, 17, 18, 19, 20, 21, 22, 23,	// 16
+	24, 25, _WPR_PLATFORM_PHRASE( 9 ), 26, 27, _WPR_PLATFORM_PHRASE( 10 ), 28, _WPR_PLATFORM_PHRASE( 11 ),	// 24
+	29, 30, 31, 32, 33, 34, 35, 36,	// 32
+	37, 38, 39, 40, 41, 42, 43, 44,	// 40
+	45, 46, 47, 48, 49, 50, 51, 52,	// 48
+	53, 54, 55, 56, 57, 58, 59, 60,	// 56
+	61, 62, 63, 64, 65, 66, 67, 68,	// 64
+	69, 70, 71, 72, 73, 74, 75, 76,	// 72
+	77, 78, 79, 80, 81, 82, 83, _WPR_PLATFORM_PHRASE( 12 ),	// 80
+	84, 85, 86, 87, 88, 89, 90, 91,	// 88
+	_WPR_LITERAL_PHRASE( 0 ), 92, _WPR_LITERAL_PHRASE( 1 ), 93, 94, 95, 96, 97,	// 96
+	98,	// 104
+};
 static cchar *_pszControllerConfigs = "Controller_Configs";
 static cchar *_pszMusicTableName = "music";
 static cchar *_pszSoundTableName = "sound_fx_bank";
@@ -1896,48 +1927,55 @@ static BOOL _Init( void ) {
 	}
 
 	/////////////////////////
-	// find the phrases table
+	// find the phrases tables
 	hTable = fgamedata_GetFirstTableHandle( hFile, _pszPhrasesTableName );
 	if( hTable == FGAMEDATA_INVALID_TABLE_HANDLE ) {
 		DEVPRINTF( "wpr_system::_Init() : Could not find the phrases table named '%s'.\n", _pszPhrasesTableName );
 		goto _EXIT_WITH_ERROR;
 	}
-	// get the number of fields in the table
-	i = fgamedata_GetNumFields( hTable );
-	if( i != WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT ) {
-		DEVPRINTF( "wpr_system::_Init() : The phrases table in '%s' didn't contain %d strings as expected.\n", _pszPhrasesTableName, WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT );
-		goto _EXIT_WITH_ERROR;
-	}
-	// walk the string table adding each string to the string table and recording a ptr to them
-	for( i=0; i < WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT; i++ ) {
-		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hTable, i, nDataType );
-		if( !fclib_wcscmp( pwszText, L"NULL_" ) ) {
-			_apwszPhrases[i] = _pStringTable->AddString( L"" );
-		} else {
-			_apwszPhrases[i] = _pStringTable->AddString( pwszText );
+	{
+		FGameDataTableHandle_t hPlatformTable = fgamedata_GetFirstTableHandle( hFile, _pszPlatformPhrasesTableName );
+		if( hPlatformTable == FGAMEDATA_INVALID_TABLE_HANDLE ) {
+			DEVPRINTF( "wpr_system::_Init() : Could not find the phrases table named '%s'.\n", _pszPlatformPhrasesTableName );
+			goto _EXIT_WITH_ERROR;
+		}
+
+		u32 nCommonFields = fgamedata_GetNumFields( hTable );
+		u32 nPlatformFields = fgamedata_GetNumFields( hPlatformTable );
+		BOOL bRetailLayout = ( nCommonFields == _WPR_RETAIL_COMMON_PHRASE_COUNT && nPlatformFields == _WPR_RETAIL_PLATFORM_PHRASE_COUNT );
+
+		if( !bRetailLayout &&
+			( nCommonFields != WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT || nPlatformFields != WPR_DATATYPES_PHRASES_PLATFORM_SPECIFIC_COUNT ) ) {
+			DEVPRINTF( "wpr_system::_Init() : The phrases tables in '%s' contain %u and %u strings; expected %d and %d (or retail's %d and %d).\n",
+					   pszCSVFilename, nCommonFields, nPlatformFields,
+					   WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT, WPR_DATATYPES_PHRASES_PLATFORM_SPECIFIC_COUNT,
+					   _WPR_RETAIL_COMMON_PHRASE_COUNT, _WPR_RETAIL_PLATFORM_PHRASE_COUNT );
+			goto _EXIT_WITH_ERROR;
+		}
+
+		// walk the string tables adding each string to the string table and recording a ptr to them
+		for( i=0; i < WPR_DATATYPES_PHRASES_COUNT; i++ ) {
+			u32 nIndex;
+			if( i >= WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT ) {
+				// platform phrases keep their order in both layouts
+				nIndex = _WPR_PLATFORM_PHRASE( i - WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT );
+			} else {
+				nIndex = bRetailLayout ? _anWprRetailCommonPhraseIndex[i] : (u32)i;
+			}
+
+			if( nIndex & 0x4000 ) {
+				pwszText = _apwszWprLiteralPhrases[ nIndex & 0x3fff ];
+			} else {
+				pwszText = (cwchar *)fgamedata_GetPtrToFieldData( ( nIndex & 0x8000 ) ? hPlatformTable : hTable, nIndex & 0x3fff, nDataType );
+			}
+
+			if( !pwszText || !fclib_wcscmp( pwszText, L"NULL_" ) ) {
+				_apwszPhrases[i] = _pStringTable->AddString( L"" );
+			} else {
+				_apwszPhrases[i] = _pStringTable->AddString( pwszText );
+			}
 		}
 	}
-	// now the platform specific table
-	hTable = fgamedata_GetFirstTableHandle( hFile, _pszPlatformPhrasesTableName );
-	if( hTable == FGAMEDATA_INVALID_TABLE_HANDLE ) {
-		DEVPRINTF( "wpr_system::_Init() : Could not find the phrases table named '%s'.\n", _pszPlatformPhrasesTableName );
-		goto _EXIT_WITH_ERROR;
-	}
-	// get the number of fields in the table
-	i = fgamedata_GetNumFields( hTable );
-	if( i != WPR_DATATYPES_PHRASES_PLATFORM_SPECIFIC_COUNT ) {
-		DEVPRINTF( "wpr_system::_Init() : The phrases table in '%s' didn't contain %d strings as expected.\n", _pszPlatformPhrasesTableName, WPR_DATATYPES_PHRASES_PLATFORM_SPECIFIC_COUNT );
-		goto _EXIT_WITH_ERROR;
-	}
-	// walk the string table adding each string to the string table and recording a ptr to them
-	for( i=0; i < WPR_DATATYPES_PHRASES_PLATFORM_SPECIFIC_COUNT; i++ ) {
-		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hTable, i, nDataType );
-		if( !fclib_wcscmp( pwszText, L"NULL_" ) ) {
-			_apwszPhrases[WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT + i] = _pStringTable->AddString( L"" );
-		} else {
-			_apwszPhrases[WPR_DATATYPES_PHRASES_NON_PLATFORM_SPECIFIC_COUNT + i] = _pStringTable->AddString( pwszText );
-		}
-	}		
 
 	/////////////////////////////////////////////
 	// allocate enough room for the needed meshes

@@ -2068,6 +2068,42 @@ _EXIT_WITH_ERROR:
 	return FALSE;
 }
 
+// PC port: the retail gamephrase$.csv is laid out differently from what this
+// source expects. The "Press Y to ..." prompts (and "Press A to continue")
+// moved from common_phrases into the platform table, and retail inserted
+// strings of its own, so reading the first GAMEPHRASE_NUM_COMMON_STRINGS
+// entries put the wrong text on screen from the third phrase on - "Quit Game"
+// showed "Options". Each source phrase is taken from where retail keeps it,
+// matched by content (common_phrases has 186 strings, xbox_phrases 27; the
+// first 11 platform strings keep their order).
+#define _RETAIL_COMMON_PHRASE_COUNT		186
+#define _RETAIL_PLATFORM_PHRASE_COUNT	27
+#define _PLATFORM_PHRASE( n )			( 0x8000 | (n) )
+
+static const u16 _anRetailCommonPhraseIndex[ GAMEPHRASE_NUM_COMMON_STRINGS ] = {
+	0, 1, _PLATFORM_PHRASE( 12 ), _PLATFORM_PHRASE( 13 ), _PLATFORM_PHRASE( 14 ), 2, 3, _PLATFORM_PHRASE( 15 ),	// 0
+	_PLATFORM_PHRASE( 16 ), 4, 5, _PLATFORM_PHRASE( 17 ), _PLATFORM_PHRASE( 18 ), 6, 7, 8,	// 8
+	9, 10, 11, 12, 13, 14, 15, 16,	// 16
+	17, 18, 19, 20, 23, 24, 25, 26,	// 24
+	27, 28, 29, 30, 31, 32, 33, 34,	// 32
+	35, 36, 37, 38, 39, 40, 41, 42,	// 40
+	43, 44, 45, 46, 47, 48, 49, 50,	// 48
+	51, 52, 53, 54, 60, 61, 62, 63,	// 56
+	64, 65, 66, 67, 68, 69, 70, 71,	// 64
+	72, 73, 74, 75, 76, 77, 78, 79,	// 72
+	80, 81, 82, 83, 84, 85, 86, 87,	// 80
+	88, 89, 90, 91, 92, 93, 94, 95,	// 88
+	96, _PLATFORM_PHRASE( 19 ), 97, 98, 99, 100, 101, 102,	// 96
+	103, 104, 105, 106, 107, 108, 109, 110,	// 104
+	111, 112, 113, 114, 115, 116, 117, 118,	// 112
+	119, 120, 121, 122, 123, 125, 126, 127,	// 120
+	128, 129, 130, 131, 132, 133, 134, 135,	// 128
+	136, _PLATFORM_PHRASE( 20 ), 138, 139, 140, 141, 142, 143,	// 136
+	144, 145, 146, 147, 148, 149, 150, 151,	// 144
+	152, 153, 154, 155, 156, _PLATFORM_PHRASE( 21 ), _PLATFORM_PHRASE( 22 ), 157,	// 152
+	158, 159, 160, 161, 162, 163, 164, 165,	// 160
+};
+
 // This function loads a phrases CSV table that
 // will contain the games displayable text.  This text
 // is wide-char localized.
@@ -2075,11 +2111,12 @@ BOOL _LoadPhraseTable( void ) {
 	FMemFrame_t hMemFrame;
 	FResFrame_t hResFrame;
 	FGameDataFileHandle_t hFile;
-	FGameDataTableHandle_t hTable;
+	FGameDataTableHandle_t hTable, hPlatformTable;
 	FGameData_VarType_e nDataType;
-	int i, nStringsAdded = 0;
+	int i, nStringsAdded = 0, nCommonFields, nPlatformFields;
+	BOOL bRetailLayout;
 	cwchar *pwszText;
-	
+
 	// grab an fres and fmem frame
 	hResFrame = fres_GetFrame();
 	hMemFrame = fmem_GetFrame();
@@ -2093,56 +2130,51 @@ BOOL _LoadPhraseTable( void ) {
 	}
 
 	//////////////////////////////////
-	// find the 'common_phrases' table
+	// find the 'common_phrases' and platform tables
 	hTable = fgamedata_GetFirstTableHandle( hFile, _pszGamePhrasesTableName );
 	if( hTable == FGAMEDATA_INVALID_TABLE_HANDLE ) {
 		DEVPRINTF( "game::_LoadPhrasesTable() : Could not find the phrases table named '%s'.\n", _pszGamePhrasesTableName );
 		goto _EXIT_WITH_ERROR;
 	}
-	// get the number of fields in the table
-	i = fgamedata_GetNumFields( hTable );
-	// PC port: retail data carries more phrases than this source drop knows
-	// about; only the first GAMEPHRASE_NUM_COMMON_STRINGS are used, so accept
-	// a larger table (but never a smaller one).
-	if( i < GAMEPHRASE_NUM_COMMON_STRINGS ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : The phrases table in '%s' contains %d strings, expected at least %d.\n", _pszGamePhrasesTableName, i, GAMEPHRASE_NUM_COMMON_STRINGS );
+	hPlatformTable = fgamedata_GetFirstTableHandle( hFile, _pszPlatformPhrasesTableName );
+	if( hPlatformTable == FGAMEDATA_INVALID_TABLE_HANDLE ) {
+		DEVPRINTF( "game::_LoadPhrasesTable() : Could not find the phrases table named '%s'.\n", _pszPlatformPhrasesTableName );
 		goto _EXIT_WITH_ERROR;
 	}
-	if( i != GAMEPHRASE_NUM_COMMON_STRINGS ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : Note: phrases table has %d strings (source expects %d) - using the first %d.\n", i, GAMEPHRASE_NUM_COMMON_STRINGS, GAMEPHRASE_NUM_COMMON_STRINGS );
-	}	
+
+	nCommonFields = fgamedata_GetNumFields( hTable );
+	nPlatformFields = fgamedata_GetNumFields( hPlatformTable );
+	bRetailLayout = ( nCommonFields == _RETAIL_COMMON_PHRASE_COUNT && nPlatformFields == _RETAIL_PLATFORM_PHRASE_COUNT );
+
+	if( !bRetailLayout ) {
+		if( nCommonFields < GAMEPHRASE_NUM_COMMON_STRINGS || nPlatformFields < GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
+			DEVPRINTF( "game::_LoadPhrasesTable() : The phrases tables contain %d and %d strings, expected at least %d and %d.\n",
+					   nCommonFields, nPlatformFields, GAMEPHRASE_NUM_COMMON_STRINGS, GAMEPHRASE_NUM_PLATFORM_STRINGS );
+			goto _EXIT_WITH_ERROR;
+		}
+		if( nCommonFields != GAMEPHRASE_NUM_COMMON_STRINGS || nPlatformFields != GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
+			DEVPRINTF( "game::_LoadPhrasesTable() : Warning: unknown phrases layout (%d and %d strings) - reading them in source order; text may be misplaced.\n", nCommonFields, nPlatformFields );
+		}
+	} else {
+		DEVPRINTF( "game::_LoadPhrasesTable() : Retail phrases layout - remapping to this source's phrase order.\n" );
+	}
+
 	// walk the string table adding each string to the string table and recording a ptr to them
 	for( i=0; i < GAMEPHRASE_NUM_COMMON_STRINGS; i++ ) {
-		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hTable, i, nDataType );
+		u32 nIndex = bRetailLayout ? _anRetailCommonPhraseIndex[i] : (u32)i;
+		FGameDataTableHandle_t hSource = ( nIndex & 0x8000 ) ? hPlatformTable : hTable;
+
+		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hSource, nIndex & 0x7fff, nDataType );
 		if( nDataType != FGAMEDATA_VAR_TYPE_WIDESTRING ) {
-			DEVPRINTF("game::_LoadPhrasesTable() : Field %d in phrases table %s is not a WIDESTRING format!\n", i, _pszGamePhrasesTableName );
+			DEVPRINTF("game::_LoadPhrasesTable() : Field %d in phrases table %s is not a WIDESTRING format!\n", nIndex & 0x7fff, ( nIndex & 0x8000 ) ? _pszPlatformPhrasesTableName : _pszGamePhrasesTableName );
 			goto _EXIT_WITH_ERROR;
 		}
 		Game_apwszPhrases[nStringsAdded++] = gstring_Main.AddString( pwszText );
 	}
 
-	///////////////////////////////////////////
-	// find the platform specific phrase table
-	hTable = fgamedata_GetFirstTableHandle( hFile, _pszPlatformPhrasesTableName );
-	if( hTable == FGAMEDATA_INVALID_TABLE_HANDLE ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : Could not find the phrases table named '%s'.\n", _pszPlatformPhrasesTableName );
-		goto _EXIT_WITH_ERROR;
-	}
-	// get the number of fields in the table
-	i = fgamedata_GetNumFields( hTable );
-	// PC port: as with the common table above, retail data carries more strings
-	// than this source drop knows about; only the first
-	// GAMEPHRASE_NUM_PLATFORM_STRINGS are read.
-	if( i < GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : The phrases table in '%s' contains %d strings, expected at least %d.\n", _pszPlatformPhrasesTableName, i, GAMEPHRASE_NUM_PLATFORM_STRINGS );
-		goto _EXIT_WITH_ERROR;
-	}
-	if( i != GAMEPHRASE_NUM_PLATFORM_STRINGS ) {
-		DEVPRINTF( "game::_LoadPhrasesTable() : Note: platform phrases table has %d strings (source expects %d) - using the first %d.\n", i, GAMEPHRASE_NUM_PLATFORM_STRINGS, GAMEPHRASE_NUM_PLATFORM_STRINGS );
-	}
-	// walk the string table adding each string to the string table and recording a ptr to them
+	// the platform specific phrases keep their order in both layouts
 	for( i=0; i < GAMEPHRASE_NUM_PLATFORM_STRINGS; i++ ) {
-		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hTable, i, nDataType );
+		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hPlatformTable, i, nDataType );
 		if( nDataType != FGAMEDATA_VAR_TYPE_WIDESTRING ) {
 			DEVPRINTF("game::_LoadPhrasesTable() : Field %d in phrases table %s is not a WIDESTRING format!\n", i, _pszPlatformPhrasesTableName );
 			goto _EXIT_WITH_ERROR;
@@ -2152,7 +2184,7 @@ BOOL _LoadPhraseTable( void ) {
 
 	FASSERT( nStringsAdded == GAMEPHRASE_COUNT );
 
-	////////////////////////////////	    
+	////////////////////////////////
 	// done with the loaded csv file
 	fmem_ReleaseFrame( hMemFrame );
 
