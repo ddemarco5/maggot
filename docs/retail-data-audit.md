@@ -14,6 +14,7 @@ and what changed.
 | `xbevocab.pl <xbe> <Table> [--cpp]` | Dumps one retail vocab table (optionally as C++). |
 | `xbescan.pl <xbe> <SIG>` | Finds vocab tables by type signature (`S`/`F`), for tables not reached through a named map (collectables, debris groups). |
 | `csvdump.pl <mst> <file.csv> [table]` | Dumps a compiled game-data CSV from the master file - the actual retail values. |
+| `wrapcheck.pl <mst> [wrappers$\|igwrappers$] [table...]` | Replays the wrapper front end's per-screen text/mesh/button table checks (with the csv's `include` files merged) and prints any named tables. |
 | `xbadpcm2wav.pl stream <wvs> <wav>` / `bank <mst> <wvb> <dir>` | Retail Xbox ADPCM to .wav, same layout as the engine. |
 
 ## Current state

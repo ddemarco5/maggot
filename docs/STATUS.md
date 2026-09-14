@@ -46,6 +46,44 @@ screenshots; crash/hang logs; 1080p.
 - Still to check: whether sounds, music, particles, KB/M etc. worked in run
   2 before the crash - the list below is otherwise unconfirmed.
 
+## Owner test run 2026-09-13, second report
+
+Owner: mouse look feels great; audio works; but mouse click could not shoot,
+sound effects were very quiet against loud music and ambience, and the
+retail front end still ended on the "problem with the disc" screen.
+
+- **Fire / all gameplay keys**: `CPauseScreen::Work` runs every gameplay
+  frame (it returns early when inactive), and its menu-binding request sat
+  above that return, so `[MenuBindings]` was active for the whole game -
+  Mouse1 had no binding, WASD drove the menu set's stick. The request now
+  sits below the inactive check. Menu Work functions that are loop handlers
+  are fine; anything called every frame must request only while showing.
+- **Quiet effects**: the Xbox driver gives 3D buffers a rolloff curve
+  (`SetRolloffCurve`, 11 points from FAUDIO_MIN_RADIUS to the outer radius);
+  desktop DirectSound only has inverse-distance rolloff from 1 ft (-26 dB at
+  20 ft), and the PC build also cut every 2D sound to x0.1. Now the listener
+  rolloff factor is 0 and fdx8audio applies the Xbox curve as volume
+  (`_RolloffCurveGain`, 20 dB/decade), and the 2D hack is gone. Check effect
+  loudness against music, that distant sounds fade out at their radius, and
+  menu/UI sounds (2D, now 25 dB louder).
+- **Retail front end**: after the phrase remap it failed on
+  `Screen_Table_Names` (retail: 37 screens x 6 names - meshes are per
+  platform too - vs the source's 35 x 5; retail dropped "rename space" and
+  added three error screens). Mapped in `wpr_system.cpp`
+  (`_anWprRetailScreenIndex`). `port/xbevocab/wrapcheck.pl` replays the
+  per-screen text/mesh/button table checks offline against the MST: all 102
+  retail tables pass for wrappers$ and IGwrappers$. The next check would have
+  failed too: retail shipped 14 multiplayer maps (WE13multi13 cut, others
+  reordered - taken from the retail XBE level table), so `level_unlocking`
+  (10 entries) failed `_InitUnLockInfo`; `level.cpp`/`level.h` now match
+  retail. Controller config, level name, DeathMatch, music, GUI bank and
+  sound tables were checked and fit. Not checkable offline: anything after
+  `_Init` (profiles, startup screen).
+- Retail's level table also gives work/draw functions to levels the source
+  leaves empty (RAT race, Wasteland Chase, Ruins 1, Invasion, Race to the
+  Rocket) and none to Space Dock (source: CSpaceDock) - retail-only
+  mini-game logic we don't have; noted, not blocking.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:
@@ -84,6 +122,8 @@ Look at `build\Release\ma_win.log` and play level 1:
 11. **Keyboard and mouse** - play with no controller: WASD, mouse look (no
     acceleration, cursor hidden and confined in gameplay, free in menus),
     Mouse1/2 fire, Space jump, E action, Q/G or wheel for weapons, Esc pause.
+    (Before the second 2026-09-13 build the menu set was stuck on in
+    gameplay - see that section - so only mouse look had really worked.)
     Bindings and sensitivity in `build\Release\controls.ini` (created on first
     run), editable from the shell's new "Keyboard & Mouse..." button (list of
     gameplay and menu actions; Set/Add capture a key, mouse button or wheel;
@@ -213,7 +253,9 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
 ## Next work, roughly in order
 
-1. Owner test run of the list above; fix what it turns up.
+1. Owner test run of the list above; fix what it turns up. Retail front end
+   (`ma_win.exe play` or the boot menu's retail branch): see how far it gets
+   now - profile creation/saving is untested on PC.
 2. Framerate independence: leftovers in known issues; revisit whatever the
    test run shows.
 3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
