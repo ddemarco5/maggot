@@ -582,7 +582,19 @@ void game_ControlModeWork() {
 		return;
 	}
 #endif
-	
+
+	// PC port: open the pause screen when the game window loses focus (alt-tab),
+	// as if Start had been pressed, so the level doesn't play on unattended.
+	BOOL bFocusLost = FALSE;
+#if FANG_PLATFORM_WIN
+	{
+		static BOOL _bHadFocus = FALSE;	// only a loss after focus was seen counts
+		BOOL bHaveFocus = fdx8vid_HaveFocus();
+		bFocusLost = _bHadFocus && !bHaveFocus;
+		_bHadFocus = bHaveFocus;
+	}
+#endif
+
 	for( s32 nPlayer = 0; nPlayer< (s32)CPlayer::m_nPlayerCount; nPlayer++ ) {
 		CPlayer::SetCurrent( nPlayer );
 		CHud2* pHud = CHud2::GetHudForPlayer(nPlayer);
@@ -593,7 +605,8 @@ void game_ControlModeWork() {
 		///////////////////////////////////////////////////////////////////////////////////////////////////
 		case CONTROLMODE_NORMAL:
 			if( ( Gamepad_aapSample[nControlIndex][GAMEPAD_MAIN_PAUSE]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) ||
-				Game_bEnterPauseModeImmediatelyForCutsceneCreation ) {
+				Game_bEnterPauseModeImmediatelyForCutsceneCreation ||
+				( bFocusLost && MultiplayerMgr.IsSinglePlayer() ) ) {
 				// Clear this variable back to false
 				Game_bEnterPauseModeImmediatelyForCutsceneCreation = FALSE;
 

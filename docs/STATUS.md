@@ -106,6 +106,7 @@ Look at `build\Release\ma_win.log` and play level 1:
     path, which would have crashed on the shared shadow depth surface - fixed
     but never exercised. Alt-tab out and back in a level: shadows must still
     work. If it fails, the log has the Reset error; borderless is the fallback.
+    Losing focus during normal single-player play now opens the pause screen.
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
@@ -146,10 +147,8 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
    vsync, shadows, Hor+, borderless) - an in-game options screen would be
    the 2003-style next step. The 2D HUD scales with screen width, so check
    it at 16:9 before deciding on a 4:3-safe layout.
-5. Pause when the window loses focus (the game keeps running when
-   alt-tabbed).
-6. Remaining data issues above.
-7. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
+5. Remaining data issues above.
+6. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
    known issues; needs the owner's OK to fetch the library).
 
 ## Where things are
