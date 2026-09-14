@@ -111,6 +111,7 @@ extern "C" void crashlog_Pet( void );	// PC port: hang watchdog (port/crashlog)
 #include "damage.h"
 #include "fxempblast.h"
 #include "fperf.h"
+#include "finterp.h"	// PC port
 #include "botslosh.h"
 #include "Weapon_magmabomb.h"
 #include "weapon_quadlaser.h"
@@ -974,6 +975,10 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 		_pFcnDraw = _pFcnNewDraw;
 		_pFcnInit = _pFcnNewInit;
 		_bSwitchFunctions = FALSE;			
+
+		// PC port: loads release meshes, fonts and text areas
+		finterp_Forget();
+		ftext_ForgetTickText();
 	}
 
 	#if FANG_PLATFORM_WIN
@@ -1055,6 +1060,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	u32 nTick;
 	for( nTick = 0; nTick < FLoop_nPendingTicks; ++nTick ) {
 		floop_BeginTick();
+		ftext_ClearAllPending();	// only the last tick's text is drawn (ftext.h)
 
 		// JUSTIN: Add push of view matrix here.
 		gamecam_GetActiveCamera()->GetFinalXfm()->InitStackWithView();
@@ -1071,6 +1077,8 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 
 		// see if we need to switch control functions...
 		if( _bSwitchFunctions ) {
+			finterp_Forget();
+			ftext_ForgetTickText();
 			return TRUE;
 		}
 
@@ -1082,10 +1090,17 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 
 		// JUSTIN: Add pop of view matrix here.
 		CFXfm::InitStack();
+
+		finterp_CaptureTick();	// PC port: poses for drawing between ticks
 	}
 	floop_EndTicks();
 
-	if( nTick == 0 ) {
+	if( nTick ) {
+		ftext_SaveTickText();
+	} else if( finterp_IsEnabled() ) {
+		// PC port: a frame between ticks - draw the last tick's world, blended
+		ftext_RestoreTickText();
+	} else {
 		// PC port: no tick was due (only when drawing between ticks is off)
 		return TRUE;
 	}
@@ -1108,12 +1123,15 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 
 	fvid_Begin();
 
+	finterp_ApplyForDraw( FLoop_fTickAlpha );	// PC port: see finterp.h
+
 	if(Gameloop_bDrawEnabled)
 	{
 		if( _pFcnDraw ) {
 			if( !_pFcnDraw() ) {
 				PROTRACK_ENDBLOCK();	//"Draw
 				fvid_End();
+				finterp_RestoreAfterDraw();
 				return FALSE;
 			}
 		}
@@ -1128,6 +1146,8 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	#endif
 	
 		fvid_End();
+
+	finterp_RestoreAfterDraw();
 
 	fperf_TimerReport( FPERF_DRAW, FPERF_TIMER_END );
 

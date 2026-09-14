@@ -123,6 +123,10 @@ public:
 	void StunCamera( f32 fDurationInSecs );
 
 	void StopCamEffects( void );
+
+	// PC port: finterp swaps blended poses in around drawing (see finterp.h).
+	FINLINE CFXfm *PCPort_GetFinalXfmForInterp( void ) { return &m_FinalXfm; }
+	FINLINE CFXfm *PCPort_GetXfmForInterp( void ) { return &m_CameraData.m_Xfm; }
 	
 private:
 	FCameraData_t m_CameraData;	

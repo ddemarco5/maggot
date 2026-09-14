@@ -114,6 +114,7 @@
 ../Lib/Fang2/fsound.cpp
 ../Lib/Fang2/fstringtable.cpp
 ../Lib/Fang2/FSumPath1.cpp
+../Lib/Fang2/finterp.cpp
 ../Lib/Fang2/ftext.cpp
 ../Lib/Fang2/ftextmon.cpp
 ../Lib/Fang2/FV3OCircleXZ.cpp
