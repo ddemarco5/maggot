@@ -103,6 +103,7 @@ CFTexInst			CBotSniper::m_BulletTrailTex;
 
 CFVec3A				CBotSniper::m_avLaserPt[MAX_LASER_SIGHTS*4];
 u32					CBotSniper::m_uNumSightsActive = 0;					
+u32					CBotSniper::m_uSightsStamp = 0;
 CFTexInst			CBotSniper::m_LaserSightTex;
 
 
@@ -2310,6 +2311,9 @@ void CBotSniper::_DrawLaserSights( void ) {
 	CFXfm xfm;
 	FDrawVtx_t *pVtxArray;
 
+	if( m_uSightsStamp != FLoop_nTickStamp ) {
+		m_uNumSightsActive = 0;	// PC port: sights persist until the next step, not one draw
+	}
 	if( m_uNumSightsActive == 0 ) {
 		return;
 	}
@@ -2355,8 +2359,6 @@ void CBotSniper::_DrawLaserSights( void ) {
 		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, &pVtxArray[i*4], 4 );
 	}
 
-	m_uNumSightsActive = 0;
-
 	fvtxpool_ReturnArray( pVtxArray );
 	CFXfm::PopModel();
 	frenderer_Pop();
@@ -2374,6 +2376,10 @@ void CBotSniper::_CalcLaserPt( void ) {
 		return;
 	}
 
+	if( m_uSightsStamp != FLoop_nTickStamp ) {
+		m_uNumSightsActive = 0;	// PC port: sights from an earlier step
+		m_uSightsStamp = FLoop_nTickStamp;
+	}
 	u32 uPtIdx = 4 * m_uNumSightsActive;
 	FCollImpact_t impact;
 	CFVec3A vRayStart, vRayEnd;

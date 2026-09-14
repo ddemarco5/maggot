@@ -24,6 +24,7 @@
 #include "fdraw.h"
 #include "flinklist.h"
 #include "fworld.h"
+#include "floop.h"	// PC port: FLoop_nTickStamp
 
 
 
@@ -117,6 +118,9 @@ private:
 		FDrawBlendOp_e m_eAlphaBlendOp;
 		CMuzzleFlash *m_paFlashes;
 		u32 m_uFlashCnt, m_uMaxFlashCnt;
+		u32 m_uFlashStamp;	// PC port: FLoop_nTickStamp the flashes were added in
+
+		FINLINE void _DropStaleFlashes( void ) { if( m_uFlashStamp != FLoop_nTickStamp ) { m_uFlashCnt = 0; m_uFlashStamp = FLoop_nTickStamp; } }
 
 		union {
 			CFTexInst *m_pTexInst;
@@ -134,6 +138,8 @@ private:
 	static FLinkRoot_t m_LinkRoot_FMesh;
 
 	static u32 m_nLightCount;
+	static u32 m_uLightStamp;	// PC port: FLoop_nTickStamp the lights were added in
+	static void _ReleaseLights( void );
 	static CFWorldLightItem *m_apWorldLight[MUZZLEFLASH_WORLDLIGHT_COUNT];
 
 

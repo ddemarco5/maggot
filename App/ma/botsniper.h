@@ -373,6 +373,7 @@ private:
 	// this list will get built up in the work phase, and cleared in the draw phase
 	static CFVec3A m_avLaserPt[MAX_LASER_SIGHTS*4];
 	static u32 m_uNumSightsActive;									
+	static u32 m_uSightsStamp;	// PC port: FLoop_nTickStamp the sights were computed in
 	static CFTexInst m_LaserSightTex;
 
 

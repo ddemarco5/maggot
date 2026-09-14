@@ -197,6 +197,15 @@ extern void ftext_SetItalicSlant( const FDataFntFile_Handle_t ohFont, const f32 
 
 // Output
 extern void ftext_ClearAllPending( void );
+
+// PC port: text printed while simulating a tick is drawn once and cleared by
+// ftext_Draw(). With a fixed tick (floop.h) a frame can run several ticks - only
+// the last tick's text should show - or none, when frames are drawn between
+// ticks. The game loop clears pending text before each tick, saves it after the
+// last tick of a frame, and restores it before drawing a frame with no tick.
+extern void ftext_SaveTickText( void );
+extern void ftext_RestoreTickText( void );
+extern void ftext_ForgetTickText( void );	// fonts or areas may have been released (loading)
 extern void ftext_Draw( void );
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

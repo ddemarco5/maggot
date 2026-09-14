@@ -86,6 +86,12 @@ extern BOOL FLoop_bGamePaused;
 // is always 1 and floop_BeginTick/EndTicks do nothing.
 extern u32 FLoop_nPendingTicks;
 extern f32 FLoop_fTickAlpha;
+// Counts simulated steps (ticks, or frames with no tick rate). Something that is
+// queued during work and consumed by drawing (muzzle flashes, beams, text)
+// stamps its queue with this and drops stale entries when the stamp moves on,
+// instead of clearing after one draw - with interpolation there can be several
+// draws per tick, or none.
+extern u32 FLoop_nTickStamp;
 extern void floop_BeginTick( void );
 extern void floop_EndTicks( void );
 extern BOOL floop_IsFixedTickEnabled( void );

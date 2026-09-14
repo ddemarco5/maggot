@@ -112,6 +112,7 @@ BOOL CMuzzleFlash::CMuzzleFlashGroup::Create(MuzzleFlashType_e nType, u32 uNumFl
 	}
 
 	m_uFlashCnt = 0;
+	m_uFlashStamp = 0;
 	m_uMaxFlashCnt = uNumFlashes;
 
 	return(TRUE);
@@ -133,8 +134,12 @@ _ExitWithError:
 }
 
 
+// PC port: flashes are queued during work and stay until the next simulated
+// step (FLoop_nTickStamp) instead of being cleared after the last player's
+// draw - drawing between ticks can draw them several times, or not at all.
 void CMuzzleFlash::CMuzzleFlashGroup::DrawCards(const CFXfm *pCamXfm)
 {
+	_DropStaleFlashes();
 	if(m_uFlashCnt == 0)
 	{
 		return;
@@ -169,13 +174,12 @@ void CMuzzleFlash::CMuzzleFlashGroup::DrawCards(const CFXfm *pCamXfm)
 
 	fvtxpool_ReturnArray(paVtx);
 
-	if ( CPlayer::m_nCurrent == (CPlayer::m_nPlayerCount - 1) )
-		m_uFlashCnt = 0;
 }
 
 
 void CMuzzleFlash::CMuzzleFlashGroup::DrawMeshes(void)
 {
+	_DropStaleFlashes();
 	if(m_uFlashCnt == 0)
 	{
 		return;
@@ -189,8 +193,6 @@ void CMuzzleFlash::CMuzzleFlashGroup::DrawMeshes(void)
 		pMF->DrawMuzzleFlashMesh( this );
 	}
 
-	if ( CPlayer::m_nCurrent == (CPlayer::m_nPlayerCount - 1) )
-		m_uFlashCnt = 0;
 }
 
 
@@ -199,6 +201,7 @@ const u32 CMuzzleFlash::m_uMaxGroupCount = 10;
 FLinkRoot_t CMuzzleFlash::m_LinkRoot_FDraw;
 FLinkRoot_t CMuzzleFlash::m_LinkRoot_FMesh;
 u32 CMuzzleFlash::m_nLightCount;
+u32 CMuzzleFlash::m_uLightStamp;
 CFWorldLightItem *CMuzzleFlash::m_apWorldLight[MUZZLEFLASH_WORLDLIGHT_COUNT];
 
 
@@ -238,6 +241,9 @@ void CMuzzleFlash::UninitSystem()
 
 void CMuzzleFlash::AddLights( void )
 {
+	if( m_uLightStamp != FLoop_nTickStamp ) {
+		_ReleaseLights();	// PC port: added in an earlier step
+	}
 	if( m_nLightCount == 0 )
 	{
 		return;
@@ -251,7 +257,18 @@ void CMuzzleFlash::AddLights( void )
 }
 
 
+// PC port: called after each draw; lights now stay until the next simulated
+// step so draws between ticks keep them (see _DropStaleFlashes).
 void CMuzzleFlash::RemoveLights( void )
+{
+	if( m_uLightStamp == FLoop_nTickStamp )
+	{
+		return;
+	}
+	_ReleaseLights();
+}
+
+void CMuzzleFlash::_ReleaseLights( void )
 {
 	if( m_nLightCount == 0 )
 	{
@@ -270,6 +287,12 @@ void CMuzzleFlash::RemoveLights( void )
 
 void CMuzzleFlash::MuzzleLight( const CFVec3A *pOrig_WS, f32 fRadius_WS, f32 fUnitLightIntensity, CFColorMotif *pMotif )
 {
+	if( m_uLightStamp != FLoop_nTickStamp )
+	{
+		_ReleaseLights();	// PC port: lights from an earlier step
+		m_uLightStamp = FLoop_nTickStamp;
+	}
+
 	if( m_nLightCount >= MUZZLEFLASH_WORLDLIGHT_COUNT )
 	{
 		return;
@@ -367,6 +390,7 @@ BOOL CMuzzleFlash::AddFlash_Card3D(MuzzleFlash_GroupHandle_t hGroup, const CFVec
 	}
 
 	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	pMFG->_DropStaleFlashes();
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{
@@ -399,6 +423,7 @@ BOOL CMuzzleFlash::AddFlash_CardPosterZ(MuzzleFlash_GroupHandle_t hGroup, const 
 	}
 
 	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	pMFG->_DropStaleFlashes();
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{
@@ -431,6 +456,7 @@ BOOL CMuzzleFlash::AddFlash_CardPosterXY(MuzzleFlash_GroupHandle_t hGroup, const
 	}
 
 	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	pMFG->_DropStaleFlashes();
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{
@@ -460,6 +486,7 @@ BOOL CMuzzleFlash::AddFlash_Mesh3D(MuzzleFlash_GroupHandle_t hGroup, const CFVec
 	}
 
 	CMuzzleFlashGroup *pMFG = (CMuzzleFlashGroup *)hGroup;
+	pMFG->_DropStaleFlashes();
 
 	if(pMFG->m_uFlashCnt == pMFG->m_uMaxFlashCnt)
 	{

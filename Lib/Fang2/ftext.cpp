@@ -2629,6 +2629,97 @@ void ftext_ClearAllPending( void )
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+// PC port: see ftext.h.
+struct _FTextTickAreaState_t {
+	_FTextArea_t *poArea;
+	f32 fUnitCursorY;
+};
+static FText_FTextPrintfLetter_t *_paoTickLetters = NULL;
+static u32 _nTickLetters = 0;
+static _FTextTickAreaState_t *_paTickAreas = NULL;
+static u32 _nTickAreas = 0, _nTickAreasMax = 0;
+
+void ftext_SaveTickText( void )
+{
+	if( !_bModuleInstalled || !FText_paoPrintfLetters ) {
+		return;
+	}
+	if( !_paoTickLetters ) {
+		_paoTickLetters = (FText_FTextPrintfLetter_t *)fang_Malloc( Fang_ConfigDefs.nText_MaxCharsPerFrame * sizeof( FText_FTextPrintfLetter_t ), 0 );
+		if( !_paoTickLetters ) {
+			return;
+		}
+	}
+	_nTickLetters = _nLettersUsed;
+	if( _nTickLetters ) {
+		fang_MemCopy( _paoTickLetters, FText_paoPrintfLetters, _nTickLetters * sizeof( FText_FTextPrintfLetter_t ) );
+	}
+
+	_nTickAreas = 0;
+	for( _FTextArea_t *poArea = _poAreasHead; poArea; poArea = poArea->poAreaNext ) {
+		if( poArea->fUnitCursorY == 0.0f ) {
+			continue;
+		}
+		if( _nTickAreas == _nTickAreasMax ) {
+			u32 nNewMax = _nTickAreasMax ? ( _nTickAreasMax * 2 ) : 64;
+			_FTextTickAreaState_t *paNew = (_FTextTickAreaState_t *)fang_Malloc( nNewMax * sizeof( _FTextTickAreaState_t ), 0 );
+			if( !paNew ) {
+				break;
+			}
+			if( _paTickAreas ) {
+				fang_MemCopy( paNew, _paTickAreas, _nTickAreas * sizeof( _FTextTickAreaState_t ) );
+				fang_Free( _paTickAreas );
+			}
+			_paTickAreas = paNew;
+			_nTickAreasMax = nNewMax;
+		}
+		_paTickAreas[ _nTickAreas ].poArea = poArea;
+		_paTickAreas[ _nTickAreas ].fUnitCursorY = poArea->fUnitCursorY;
+		++_nTickAreas;
+	}
+}
+
+void ftext_ForgetTickText( void )
+{
+	_nTickLetters = 0;
+	_nTickAreas = 0;
+}
+
+void ftext_RestoreTickText( void )
+{
+	if( !_bModuleInstalled || !FText_paoPrintfLetters || !_paoTickLetters ) {
+		return;
+	}
+	ftext_ClearAllPending();
+
+	_nLettersUsed = _nTickLetters;
+	if( _nTickLetters ) {
+		fang_MemCopy( FText_paoPrintfLetters, _paoTickLetters, _nTickLetters * sizeof( FText_FTextPrintfLetter_t ) );
+	}
+
+	// rebuild the per texture page counts ftext_Draw() walks
+	FDataFntFile_Font_t *pFont = NULL;
+	for( u32 i = 0; i < _nTickLetters; ++i ) {
+		FText_FTextPrintfLetter_t *pLetter = &FText_paoPrintfLetters[ i ];
+		if( !pFont || pFont->oHandle != pLetter->hFont ) {
+			for( pFont = _poFontsHead; pFont && ( pFont->oHandle != pLetter->hFont ); pFont = pFont->poFontNext );
+			if( !pFont ) {
+				continue;
+			}
+		}
+		++pFont->pauTextLengthPerTexturePages[ pFont->paoFntLetters[ pLetter->uFntLetterIdx ].uTexurePage ];
+	}
+
+	for( u32 i = 0; i < _nTickAreas; ++i ) {
+		for( _FTextArea_t *poArea = _poAreasHead; poArea; poArea = poArea->poAreaNext ) {
+			if( poArea == _paTickAreas[ i ].poArea ) {
+				poArea->fUnitCursorY = _paTickAreas[ i ].fUnitCursorY;
+				break;
+			}
+		}
+	}
+}
+
 void ftext_Draw( void )
 {
 //	FASSERT_MSG( _bModuleInstalled, "[ FTEXT ] Error: System not installed !!!" );

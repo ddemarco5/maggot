@@ -34,6 +34,7 @@
 #include "faudio.h"
 #include "fperf.h"
 #include "ffile.h"
+#include "fvid.h"	// PC port: frame counter per tick
 
 #if FANG_PLATFORM_XB
 	#include "fforce.h"
@@ -85,6 +86,7 @@ BOOL FLoop_bGamePaused;
 // PC port: fixed simulation tick, see floop.h.
 u32 FLoop_nPendingTicks = 1;
 f32 FLoop_fTickAlpha = 0.0f;
+u32 FLoop_nTickStamp = 1;
 
 static BOOL _bFixedTickFrame;			// the current frame is being simulated in fixed ticks
 static u32 _nFixedTickHz;				// ticks per second for the current frame
@@ -382,6 +384,12 @@ BOOL floop_IsFixedTickEnabled( void ) {
 
 // PC port: sets the FLoop_* step values to one tick and advances the totals by it.
 void floop_BeginTick( void ) {
+	++FLoop_nTickStamp;
+
+	if( floop_IsFixedTickEnabled() && FVid_bOnline ) {
+		fvid_IncrementFrameCounter();	// see fvid_Begin()
+	}
+
 	if( !_bFixedTickFrame ) {
 		return;
 	}

@@ -707,7 +707,13 @@ BOOL fvid_Begin( void )
 	FVid_bBegin = TRUE;
 
 	fcolor_GenerateMotifs();
-	fvid_IncrementFrameCounter();
+	// PC port: with a fixed tick the frame counter counts simulated ticks
+	// (floop_BeginTick) - the game and engine use it as "the current game frame"
+	// (AI alternate-frame work, verlet and liquid once-per-frame guards, damage
+	// and collision stamps), which on the Xbox was one draw per tick.
+	if( !floop_IsFixedTickEnabled() ) {
+		fvid_IncrementFrameCounter();
+	}
 	fmesh_ResetLightList();
 
 	FDX8_pDev->BeginScene();

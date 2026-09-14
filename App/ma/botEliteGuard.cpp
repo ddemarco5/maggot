@@ -109,6 +109,7 @@ static void _EGTracerBuildTrackerSkipList(void*);
 #define _NUM_EG_BEAMS 6
 static CBotScout::TransBeam_t _aEGBeam[ _NUM_EG_BEAMS ];
 static s32 _nNumEGBeamsThisFrame = 0;
+static u32 _uEGBeamStamp = 0;	// PC port: FLoop_nTickStamp the beams were submitted in
 #define NUM_BEAM_TEX 3								// number of transmission effect textures
 static CFTexInst _aEGBeamTexInst[NUM_BEAM_TEX];	// texture for transmission effect
 
@@ -3552,6 +3553,10 @@ void CBotEliteGuard::_FireBeamThisFrame( const CFVec3A & TargetPt_WS )
 	}
 
 	// submit transmission beams for drawing
+	if( _uEGBeamStamp != FLoop_nTickStamp ) {
+		_nNumEGBeamsThisFrame = 0;	// PC port: beams persist until the next step, not one draw
+		_uEGBeamStamp = FLoop_nTickStamp;
+	}
 	if( _nNumEGBeamsThisFrame < _NUM_EG_BEAMS )
 	{
 		_aEGBeam[ _nNumEGBeamsThisFrame ].vStart.Set( m_pWorldMesh->GetBoneMtxPalette()[m_nBoneIndexPrimaryFire]->m_vPos );
@@ -3778,6 +3783,10 @@ void BotEliteGuard_DrawBeams( void )
 {
 	s32 nIndex;
 
+	if( _uEGBeamStamp != FLoop_nTickStamp ) {
+		_nNumEGBeamsThisFrame = 0;	// PC port: submitted in an earlier step
+	}
+
 	FASSERT(_nNumEGBeamsThisFrame >= 0 && _nNumEGBeamsThisFrame < _NUM_EG_BEAMS);
 	if( _nNumEGBeamsThisFrame >= _NUM_EG_BEAMS )
 	{
@@ -3792,7 +3801,6 @@ void BotEliteGuard_DrawBeams( void )
 										_aEGBeam[nIndex].fTexScroll,
 										&(_aEGBeamTexInst[(s32) _aEGBeam[nIndex].fTexFrame]));
 	}
-	_nNumEGBeamsThisFrame = 0;
 }
 
 static void _EGTracerBuildTrackerSkipList( void *pThis ) {
