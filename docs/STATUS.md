@@ -132,9 +132,10 @@ the frame rate; no more per-system framerate patches should be needed.
   Teleports (>12 ft, cameras >20 ft or >90 degrees per tick) aren't blended.
   Particles, tracers, HUD and other work-positioned effects still step at
   60 Hz - next candidates if they look choppy.
-- Video dialog "Game timing" (`[VIDEO] GAME TIMING`): 0 Smooth (default), 1
-  60 Hz (draws once per tick - the safe fallback), 2 Variable step (old,
-  kept only for comparison). The frame rate cap still applies in Smooth.
+- `[VIDEO] GAME TIMING` in the settings ini (not shown in any dialog - the
+  owner doesn't want players choosing it): 0 Smooth (default), 1 60 Hz (draws
+  once per tick - the safe fallback), 2 Variable step (old, kept only for
+  comparison). The frame rate cap still applies in Smooth.
 - The earlier lift fix (ground probe floored at the 60 Hz distance) stays for
   Variable step; with the fixed tick it is always the 60 Hz distance anyway.
 
@@ -161,6 +162,58 @@ the frame rate; no more per-system framerate patches should be needed.
   leaves empty (RAT race, Wasteland Chase, Ruins 1, Invasion, Race to the
   Rocket) and none to Space Dock (source: CSpaceDock) - retail-only
   mini-game logic we don't have; noted, not blocking.
+
+## PC front end: launcher, typing, mouse, key prompts (2026-09-14, untested in game)
+
+Owner: the shell exposed too much (Xbox/GameCube emulation, game timing);
+type profile names; a mouse pointer in menus; prompts should name the
+keyboard key ("if A is jump and it's Space on keyboard, say Space").
+
+- **Launcher** (`App/ma/win/LauncherDlg`): `ma_win.exe` with no arguments now
+  shows a small player launcher - Play, Video Settings, Keyboard & Mouse,
+  Exit - and hides the dev shell (`Mawin_bPlayerMode`). The master file is
+  found beside the exe, in `assets\`, `data\` or `..\..\assets\`. Player mode
+  forces Xbox data, audio on, FPS readout off, retail mode. The Video dialog
+  in player mode hides the renderer choice and HW T&L suffixes.
+  `ma_win.exe dev` gives the old shell; `play` still skips straight into the
+  game.
+- **Typing names**: on the profile name screen letters, digits, punctuation
+  and space type directly (`fkbm_UseTextEntry`, WM_CHAR), Backspace deletes,
+  Enter finishes; those keys stop acting as pad buttons while the field has
+  focus. Arrows/Escape and the on-screen keyboard still work.
+- **Mouse pointer** (`App/ma/menumouse`, fkbm pointer API, arrow drawn last by
+  ftext): menus register click targets while drawing and read them in work.
+  - Front end and in-game option screens (wpr_system): hovering a row selects
+    it, left click accepts, right click is Back, the A/B/X/Y prompts are
+    clickable, and the name screen's letters and Caps/Space/Delete/Done too.
+    Rows are found from the selected text element's contiguous run, so a
+    screen whose rows aren't consecutive text entries may map wrongly - look
+    for hover selecting the wrong row.
+  - Pause screen (CMenuMgr): hover/click on items reachable from the current
+    one; pointer converted with the pause window transform (y spans height).
+  - Message boxes: click A/B/Y prompts, right click cancels. Modal: a click
+    is consumed (`fkbm_ConsumeMenuClicks`) so the menu behind can't act on it.
+  - Logos, attract demo, language select, startup options, level complete:
+    any left click continues (`fkbm_UseClickAsAccept`).
+  - Windows' cursor shows only over a windowed game with no capture and no
+    pointer.
+- **Key prompts** (`App/ma/buttonprompts`): while the keyboard/mouse was used
+  more recently than a controller (`fkbm_IsKeyboardLastUsed`; keyboard until a
+  pad input crosses halfway) prompts name keys:
+  - Phrase tables are watched after loading and every "Press A / the Y Button
+    / START ..." phrase is pointed at a rewritten copy each frame ("Press E to
+    use switch", "Press Space to continue", "Press Enter to join"); English
+    patterns only. Gameplay phrases use keys valid in both binding sets where
+    possible (Space works for A in and out of menus).
+  - Icons replaced by key names (gold text): wrapper button overlays, message
+    boxes, pause A/Back legend (Esc also leaves pause, so it stands for Start)
+    and the flashing page shoulders (Q/E), barter Purchase/No thanks
+    (Space/Q), "Hold To Exit Bot" (G), startup options Accept.
+  - Look for: key names overlapping labels or running off the left edge (the
+    barter prompts sit at the far left), fonts missing glyphs for `[ ] ; '`,
+    and prompts flipping when a controller rests with a drifting stick.
+  - Split screen: phrases are global, so other players' prompts follow player
+    one's device.
 
 ## Done but NOT yet seen in game (check on the next run)
 
@@ -338,13 +391,14 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 2. Game timing follow-ups: particle/tracer interpolation; the framerate60.h
    and dt patches in known issues are now redundant under the fixed tick but
    harmless (still right for Variable step).
-3. Controls follow-ups: mouse pointer in menus (hover/click; keyboard menus
-   are done) needs per-screen item mapping - wpr_system screens pass a text
-   index offset from nCurItemIndex that differs per screen, so a generic
-   hit test could select headers/footers out of range. An in-game remap
-   screen (the shell's Keyboard & Mouse dialog covers controls.ini). The
-   Loader gets mouse look through the bot yaw/pitch handlers, the Rat gun is
-   a site weapon, and both Rat cameras follow mouse pitch.
+3. Controls follow-ups: owner check of the launcher, name typing, mouse
+   menus and key prompts (section above); fix per-screen row mapping where
+   hover picks the wrong row. An in-game remap screen (the launcher's
+   Keyboard & Mouse dialog covers controls.ini). Menus have no keyboard Start
+   (`[MenuBindings] Start` is empty) - only matters for the "controller
+   unplugged, press START" boxes. The Loader gets mouse look through the bot
+   yaw/pitch handlers, the Rat gun is a site weapon, and both Rat cameras
+   follow mouse pitch.
 4. Video settings live in the shell's Video dialog (AA, supersampling,
    vsync, frame cap, shadows, textures, brightness, Hor+, borderless) - an
    in-game options screen would be the 2003-style next step. Widescreen 2D
