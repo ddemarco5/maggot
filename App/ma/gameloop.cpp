@@ -1112,14 +1112,18 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 }
 
 #if FANG_PLATFORM_WIN
+// PC port: these dev shortcuts (Escape quits to the shell, Backspace
+// minimizes) are also the keyboard bindings for pause/back and weapon
+// switching, so they only apply when keyboard play isn't installed. Alt+F4
+// still closes the game window.
 static BOOL _IsEscKeyHit( void ) {
 	// under windows, look for the escape key
-	return (GetAsyncKeyState( VK_ESCAPE ) < 0);
+	return !fkbm_IsInstalled() && (GetAsyncKeyState( VK_ESCAPE ) < 0);
 }
 
 static BOOL _ShouldAppMinimize( void ) {
 	// under windows, look for the backspace key
-	return (GetAsyncKeyState( VK_BACK ) < 0);
+	return !fkbm_IsInstalled() && (GetAsyncKeyState( VK_BACK ) < 0);
 }
 #endif
 
