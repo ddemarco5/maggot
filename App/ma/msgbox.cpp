@@ -38,6 +38,10 @@
 #include "faudio.h"
 #include "game.h"
 #include "sas_user.h"
+#include "menumouse.h"	// PC port
+
+// PC port: mouse targets of the message boxes at one level
+#define _MOUSE_CONTEXT( uLevel )	MENUMOUSE_CONTEXT( 0x4d42, uLevel )
 
 #define _MSGBOX_FNAME		( "msgbox" )
 #define _BUTTONWIDTH		( 0.05f )
@@ -428,11 +432,31 @@ void CMsgBox::_UnpauseGame( void ) {
 void CMsgBox::_Work( void ) {
 	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 
+	// PC port: clicking a button prompt presses it; a right click is B. The box
+	// is modal, so its clicks never reach the menu behind it.
+	Button_e eMouseButton = BUTTON_NONE;
+#if FANG_PLATFORM_WIN
+	MenuMouse_Input_t Mouse;
+	if( menumouse_Poll( _MOUSE_CONTEXT( m_uMsgBoxLevel ), &Mouse ) ) {
+		if( Mouse.bLeftClick && Mouse.bOverTarget ) {
+			switch( Mouse.eKind ) {
+			case MENUMOUSE_ACCEPT:		eMouseButton = BUTTON_ACCEPT;		break;
+			case MENUMOUSE_BACK:		eMouseButton = BUTTON_CANCEL;		break;
+			case MENUMOUSE_BUTTON_Y:	eMouseButton = BUTTON_ALTERNATE;	break;
+			default:														break;
+			}
+		} else if( Mouse.bRightClick ) {
+			eMouseButton = BUTTON_CANCEL;
+		}
+		fkbm_ConsumeMenuClicks();
+	}
+#endif
+
 	if( m_pFnWork ) {
 		m_pFnWork();
-	}	
+	}
 
-	if( (m_eButton == BUTTON_NONE) && (m_bAButtonEnabled && _CheckForAButton()) ) {
+	if( (m_eButton == BUTTON_NONE) && (m_bAButtonEnabled && (_CheckForAButton() || eMouseButton == BUTTON_ACCEPT)) ) {
 		if( !m_pFnWork ) {
 			Clear();
 		}
@@ -441,7 +465,7 @@ void CMsgBox::_Work( void ) {
 		return;
 	}
 
-	if( (m_eButton == BUTTON_NONE) && (m_bBButtonEnabled && _CheckForBButton()) ) {
+	if( (m_eButton == BUTTON_NONE) && (m_bBButtonEnabled && (_CheckForBButton() || eMouseButton == BUTTON_CANCEL)) ) {
 		if( !m_pFnWork ) {
 			Clear();
 		}
@@ -449,7 +473,7 @@ void CMsgBox::_Work( void ) {
 		return;
 	}
 
-	if( (m_eButton == BUTTON_NONE) && (m_bCButtonEnabled && _CheckForCButton()) ) {
+	if( (m_eButton == BUTTON_NONE) && (m_bCButtonEnabled && (_CheckForCButton() || eMouseButton == BUTTON_ALTERNATE)) ) {
 		if( !m_pFnWork ) {
 			Clear();
 		}
@@ -611,6 +635,16 @@ void CMsgBox::_Draw( void ) {
 }
 
 
+// PC port: a button prompt's icon (the pixel quad just drawn) and its label
+// (the letters queued since nFirstLetter) are one mouse target.
+void CMsgBox::_AddMouseTarget( f32 fIconX0, f32 fIconY0, f32 fIconX1, f32 fIconY1, u32 nFirstLetter, u32 nKind ) {
+	u32 nContext = _MOUSE_CONTEXT( m_uMsgBoxLevel );
+	menumouse_AddRect( nContext, FMATH_MIN( fIconX0, fIconX1 ), FMATH_MIN( fIconY0, fIconY1 ), FMATH_MAX( fIconX0, fIconX1 ), FMATH_MAX( fIconY0, fIconY1 ),
+					   (MenuMouse_Kind_e)nKind, 0 );
+	menumouse_AddLetters( nContext, nFirstLetter, (MenuMouse_Kind_e)nKind, 0 );
+}
+
+
 void CMsgBox::_DrawButtons( void ) {
 	f32 fButtonSizeX, fButtonSizeY;
 	u32 i;
@@ -646,7 +680,9 @@ void CMsgBox::_DrawButtons( void ) {
 
 
 		// draw the text
+		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 		ftext_Printf( m_Data.vAButtonPos.x + fButtonSizeX + _BUTTONSPACE, m_Data.vAButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_TEXT_STYLE, m_pwszAButton );
+		_AddMouseTarget( pVtxPool[0].Pos_MS.x, pVtxPool[0].Pos_MS.y, pVtxPool[3].Pos_MS.x, pVtxPool[3].Pos_MS.y, nFirstLetter, MENUMOUSE_ACCEPT );
 	}
 
 	// draw B button if required
@@ -672,7 +708,9 @@ void CMsgBox::_DrawButtons( void ) {
 		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
 
 		// draw the text
+		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 		ftext_Printf( m_Data.vBButtonPos.x + fButtonSizeX + _BUTTONSPACE, m_Data.vBButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_TEXT_STYLE, m_pwszBButton );
+		_AddMouseTarget( pVtxPool[0].Pos_MS.x, pVtxPool[0].Pos_MS.y, pVtxPool[3].Pos_MS.x, pVtxPool[3].Pos_MS.y, nFirstLetter, MENUMOUSE_BACK );
 
 	}
 
@@ -699,7 +737,9 @@ void CMsgBox::_DrawButtons( void ) {
 		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
 
 		// draw the text
+		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 		ftext_Printf( m_Data.vCButtonPos.x + fButtonSizeX + _BUTTONSPACE, m_Data.vCButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_TEXT_STYLE, m_pwszCButton );
+		_AddMouseTarget( pVtxPool[0].Pos_MS.x, pVtxPool[0].Pos_MS.y, pVtxPool[3].Pos_MS.x, pVtxPool[3].Pos_MS.y, nFirstLetter, MENUMOUSE_BUTTON_Y );
 
 	}
 

@@ -112,6 +112,7 @@ extern "C" void crashlog_Pet( void );	// PC port: hang watchdog (port/crashlog)
 #include "fxempblast.h"
 #include "fperf.h"
 #include "finterp.h"	// PC port
+#include "menumouse.h"	// PC port
 #include "botslosh.h"
 #include "Weapon_magmabomb.h"
 #include "weapon_quadlaser.h"
@@ -1124,6 +1125,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	fvid_Begin();
 
 	finterp_ApplyForDraw( FLoop_fTickAlpha );	// PC port: see finterp.h
+	menumouse_BeginDraw();	// PC port: menus register mouse targets while drawing
 
 	if(Gameloop_bDrawEnabled)
 	{
@@ -1136,6 +1138,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 			}
 		}
 	}
+	menumouse_EndDraw();
 
 	PROTRACK_DRAW();
 

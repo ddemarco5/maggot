@@ -206,6 +206,16 @@ extern void ftext_ClearAllPending( void );
 extern void ftext_SaveTickText( void );
 extern void ftext_RestoreTickText( void );
 extern void ftext_ForgetTickText( void );	// fonts or areas may have been released (loading)
+
+// PC port: letters queued so far this frame, and the pixel bounds (the default
+// 2D viewport's units) of letters [nFirst, nEnd) - so a caller can find where
+// a printf landed, e.g. for mouse hit tests in menus.
+extern u32 ftext_GetQueuedLetterCount( void );
+extern BOOL ftext_GetQueuedLetterBounds( u32 nFirst, u32 nEnd, f32 *pfX0, f32 *pfY0, f32 *pfX1, f32 *pfY1 );
+
+// PC port: if set and it returns TRUE, ftext_Draw() finishes the frame with a
+// mouse pointer at that position (render pixels) - on top of all text.
+extern BOOL (*FText_pFcnGetPointer)( f32 *pfX, f32 *pfY );
 extern void ftext_Draw( void );
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

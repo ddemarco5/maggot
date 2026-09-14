@@ -76,6 +76,11 @@ extern BOOL fdx8vid_SetCursor( HCURSOR hCursor );
 extern void fdx8vid_SetCursorPosition( u32 nScreenspaceX, u32 nScreenspaceY );
 extern void fdx8vid_GetCursorPosition( u32 *pnScreenspaceX, u32 *pnScreenspaceY );
 
+// PC port: maps a point in the game window's client area to the pixels the
+// scene is rendered at (FVid_Mode, the default viewports), through the back
+// buffer and any supersampling / letterbox scaling. FALSE if the window isn't up.
+extern BOOL fdx8vid_ClientToRenderPixels( s32 nClientX, s32 nClientY, f32 *pfX, f32 *pfY );
+
 
 #endif
 

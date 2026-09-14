@@ -56,6 +56,20 @@ extern wchar fkbm_ReadTypedChar( void );	// 0 when nothing is waiting
 // Called by the game window's WM_CHAR handler (fdx8vid).
 extern void fkbm_OnWindowChar( u32 nChar );
 
+// Menus that work with the mouse call this each frame: a pointer is drawn over
+// the game (Windows' cursor is hidden over the window) and the queries below
+// report it. Positions are render pixels - the units of the default 2D
+// viewport and of ftext_GetQueuedLetterBounds().
+extern void fkbm_UseMenuPointer( void );
+extern BOOL fkbm_GetMenuPointer( f32 *pfX, f32 *pfY );	// FALSE when not over the game window
+extern BOOL fkbm_HasMenuPointerMoved( void );			// since the previous tick - a still mouse leaves keyboard/pad navigation alone
+extern BOOL fkbm_WasMenuClicked( u32 nButton );			// pressed since the previous tick: 0 = left, 1 = right
+extern void fkbm_ConsumeMenuClicks( void );				// a menu that took this tick's clicks hides them from menus that work after it
+
+// Screens with nothing to point at ("press A to continue", movies, language
+// select) call this each frame: a left click then presses the pad's A button.
+extern void fkbm_UseClickAsAccept( void );
+
 // Binding table queries, for a remapping UI (the ma_win shell's Keyboard &
 // Mouse dialog). Work without fkbm_Install(). Codes are Windows virtual keys
 // below 0x100, then the mouse codes below.

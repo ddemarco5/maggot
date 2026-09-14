@@ -2630,6 +2630,75 @@ void ftext_ClearAllPending( void )
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 // PC port: see ftext.h.
+BOOL (*FText_pFcnGetPointer)( f32 *pfX, f32 *pfY ) = NULL;
+
+u32 ftext_GetQueuedLetterCount( void )
+{
+	return _nLettersUsed;
+}
+
+BOOL ftext_GetQueuedLetterBounds( u32 nFirst, u32 nEnd, f32 *pfX0, f32 *pfY0, f32 *pfX1, f32 *pfY1 )
+{
+	if( !_bModuleInstalled || !FText_paoPrintfLetters ) {
+		return FALSE;
+	}
+	FMATH_CLAMPMAX( nEnd, _nLettersUsed );
+	BOOL bAny = FALSE;
+	for( u32 i = nFirst; i < nEnd; ++i ) {
+		f32 fULX, fURX, fLLX, fLRX, fUY, fLY;
+		ftext_CalculateLetterCoordinates( &FText_paoPrintfLetters[i], &fULX, &fURX, &fLLX, &fLRX, &fUY, &fLY );
+		f32 fX0 = FMATH_MIN( fULX, fLLX ), fX1 = FMATH_MAX( fURX, fLRX );
+		if( !bAny ) {
+			*pfX0 = fX0; *pfX1 = fX1; *pfY0 = fUY; *pfY1 = fLY;
+			bAny = TRUE;
+		} else {
+			*pfX0 = FMATH_MIN( *pfX0, fX0 );
+			*pfX1 = FMATH_MAX( *pfX1, fX1 );
+			*pfY0 = FMATH_MIN( *pfY0, fUY );
+			*pfY1 = FMATH_MAX( *pfY1, fLY );
+		}
+	}
+	return bAny;
+}
+
+// An arrow pointer: a black outline shape, then the white arrow, in pixels
+// relative to the tip at a 600 pixel tall screen.
+static void _DrawPointer( f32 fX, f32 fY )
+{
+	static const f32 afArrow[][2] = {
+		// body
+		{ 0.0f, 0.0f }, { 0.0f, 17.0f }, { 12.0f, 12.0f },
+		// tail
+		{ 4.0f, 12.5f }, { 7.5f, 20.0f }, { 9.5f, 19.0f },
+		{ 4.0f, 12.5f }, { 9.5f, 19.0f }, { 6.5f, 12.0f },
+	};
+	const u32 nVerts = sizeof( afArrow ) / sizeof( afArrow[0] );
+	f32 fScale = FMATH_MAX( 1.0f, _poViewportDefault ? ( _poViewportDefault->Res.y / 600.0f ) : 1.0f );
+
+	FDrawVtx_t aVtx[ 2 * 9 ];
+	for( u32 nPass = 0; nPass < 2; ++nPass ) {
+		// the outline is the same arrow grown 30% about a point inside it
+		f32 fGrow = nPass ? 1.0f : 1.3f;
+		f32 fOffX = nPass ? 0.0f : -1.2f, fOffY = nPass ? 0.0f : -1.8f;
+		for( u32 i = 0; i < nVerts; ++i ) {
+			FDrawVtx_t *pVtx = &aVtx[ nPass * nVerts + i ];
+			pVtx->Pos_MS.Set( fX + ( afArrow[i][0] * fGrow + fOffX ) * fScale, fY + ( afArrow[i][1] * fGrow + fOffY ) * fScale, 1.0f );
+			if( nPass ) {
+				pVtx->ColorRGBA.OpaqueWhite();
+			} else {
+				pVtx->ColorRGBA.Set( 0.0f, 0.0f, 0.0f, 0.85f );
+			}
+			pVtx->ST.Set( 0.0f, 0.0f );
+		}
+	}
+
+	fdraw_SetTexture( NULL );
+	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECAL_AI );
+	fdraw_SetCullDir( FDRAW_CULLDIR_NONE );
+	fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE );
+	fdraw_PrimList( FDRAW_PRIMTYPE_TRILIST, aVtx, 2 * nVerts );
+}
+
 struct _FTextTickAreaState_t {
 	_FTextArea_t *poArea;
 	f32 fUnitCursorY;
@@ -3231,6 +3300,15 @@ void ftext_Draw( void )
 #endif
 
 _FText_Draw_Exit:
+
+	// PC port: the menu mouse pointer, over everything (see FText_pFcnGetPointer)
+	if( FText_pFcnGetPointer ) {
+		f32 fPointerX, fPointerY;
+		if( FText_pFcnGetPointer( &fPointerX, &fPointerY ) ) {
+			fviewport_SetActive( _poViewportDefault );
+			_DrawPointer( fPointerX, fPointerY );
+		}
+	}
 
 	//// Clean up.
 	//

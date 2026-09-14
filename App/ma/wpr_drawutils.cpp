@@ -17,6 +17,7 @@
 // 11/05/02 Starich     Created.
 //////////////////////////////////////////////////////////////////////////////////////
 #include "fang.h"
+#include "menumouse.h"	// PC port
 #include "wpr_drawutils.h"
 #include "ftext.h"
 #include "fclib.h"
@@ -190,9 +191,10 @@ void wpr_drawutils_DrawTextureToScreen( BOOL bColor,
 	fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, Wpr_DrawUtils_aVtx, 4 );
 }
 
-void wpr_drawutils_DrawButtonOverlay( Wpr_DataTypes_ScreenData_t *pScreen, 
+void wpr_drawutils_DrawButtonOverlay( Wpr_DataTypes_ScreenData_t *pScreen,
 									  u32 nDrawButtonMask,
-									 f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfYRes ) {
+									 f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfYRes,
+									 u32 nMouseContext ) {
 	u32 i;
 	Wpr_DataTypes_ButtonLayout_t *pButton;
 	f32 fUnitHeight;
@@ -211,13 +213,20 @@ void wpr_drawutils_DrawButtonOverlay( Wpr_DataTypes_ScreenData_t *pScreen,
 				fScaleMultiplier, fHalfXRes, fHalfYRes );	
 			
 			// draw the button instructions
+			u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 			ftext_Printf( ((pButton->fBiPolarUnitX + 1.0f) * 0.5f) + (fUnitHeight * 0.25f),
 				(((pButton->fBiPolarUnitY - 1.0f) * -0.5f) * 0.75f) - (fUnitHeight * 0.10f),
 				L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
 				WprDataTypes_pwszButtonTextColor,
 				L'L',
 				pButton->fFontScale,
-				pButton->pwszInstructions );		
+				pButton->pwszInstructions );
+
+			// PC port: the prompt (icon and label) is clickable - the mask bits are A, B, Y, X
+			if( nMouseContext && i < 4 ) {
+				static const MenuMouse_Kind_e aeKinds[4] = { MENUMOUSE_ACCEPT, MENUMOUSE_BACK, MENUMOUSE_BUTTON_Y, MENUMOUSE_BUTTON_X };
+				menumouse_AddLetters( nMouseContext, nFirstLetter, aeKinds[i], -1, 1.6f );
+			}
 		}
 	}
 }

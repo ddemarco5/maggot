@@ -302,6 +302,9 @@ static void _SwitchToMode( _StartupOptionsMode_e eNewMode ) {
 
 static BOOL _Work( void ) {
 	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
+#if FANG_PLATFORM_WIN
+	fkbm_UseClickAsAccept();	// PC port
+#endif
 
 	FASSERT( _bSystemInitialized );
 

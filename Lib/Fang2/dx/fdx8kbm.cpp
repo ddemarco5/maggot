@@ -12,6 +12,7 @@
 #include "fkbm.h"
 #include "fdx8vid.h"
 #include "fvid.h"
+#include "ftext.h"	// PC port: menu pointer drawing
 
 #define _INI_FILENAME			FKBM_INI_FILENAME
 #define _INI_SECTION_BINDINGS	FKBM_INI_SECTION_BINDINGS
@@ -127,6 +128,11 @@ static BOOL _bInvertMouseY = FALSE;
 static volatile BOOL8 _abCodeDown[ _CODE_COUNT ];
 static volatile LONG _lWheelUpPulses, _lWheelDownPulses;
 static volatile LONG _lMouseDX, _lMouseDY;
+static volatile LONG _alMousePresses[ 2 ];	// left and right button presses since the last tick
+static volatile LONG _lClickAcceptSamples;	// pad samples that still press A for a left click (fkbm_UseClickAsAccept)
+static volatile BOOL8 _bClickAcceptNoted;
+static volatile u32 _uClickAcceptNoteFrame;
+#define _CLICK_ACCEPT_SAMPLES	3
 
 static HANDLE _hRawThread, _hRawReady;
 static HWND _hRawWnd;
@@ -154,6 +160,43 @@ static volatile u32 _uTextNoteFrame;
 #define _MAX_TYPED_CHARS	32
 static wchar _awcTyped[ _MAX_TYPED_CHARS ];
 static u32 _nTypedRead, _nTypedWrite;
+
+static BOOL _IsOurWindowForeground( void );
+
+// Menu pointer (fkbm_UseMenuPointer). Main thread, except the draw hook, which
+// runs on the render (main) thread too.
+static volatile BOOL8 _bPointerNoted;
+static volatile u32 _uPointerNoteFrame;
+static BOOL _bPointerValid, _bPointerMoved;
+static f32 _fPointerX, _fPointerY;
+static BOOL _abMenuClicked[ 2 ];
+static s32 _nOSCursorShown = -1;		// -1 unknown
+
+static BOOL _IsMenuPointerActive( void ) {
+	return _bPointerNoted && ( FVid_nFrameCounter - _uPointerNoteFrame ) <= 1;
+}
+
+static BOOL _SamplePointer( f32 *pfX, f32 *pfY ) {
+	HWND hWnd = FVid_bOnline ? fdx8vid_GetWindowHandle() : NULL;
+	POINT oPoint;
+	RECT oClient;
+	if( !hWnd || !_IsOurWindowForeground() || !GetCursorPos( &oPoint ) || !ScreenToClient( hWnd, &oPoint ) ||
+		!GetClientRect( hWnd, &oClient ) ) {
+		return FALSE;
+	}
+	if( oPoint.x < 0 || oPoint.y < 0 || oPoint.x >= oClient.right || oPoint.y >= oClient.bottom ) {
+		return FALSE;
+	}
+	return fdx8vid_ClientToRenderPixels( oPoint.x, oPoint.y, pfX, pfY );
+}
+
+// ftext draw hook: the pointer follows the mouse every rendered frame.
+static BOOL _PointerForDraw( f32 *pfX, f32 *pfY ) {
+	if( !_bInstalled || _bCaptured || !_IsMenuPointerActive() ) {
+		return FALSE;
+	}
+	return _SamplePointer( pfX, pfY );
+}
 
 static BOOL _IsTextEntryActive( void ) {
 	return _bTextNoted && ( FVid_nFrameCounter - _uTextNoteFrame ) <= 1;
@@ -311,7 +354,15 @@ static void _HandleRawInput( HRAWINPUT hRawInput ) {
 			InterlockedExchangeAdd( &_lMouseDY, pMouse->lLastY );
 		}
 		for( u32 i = 0; i < 5; ++i ) {
-			if( pMouse->usButtonFlags & anDown[ i ] ) _abCodeDown[ _CODE_MOUSE_BUTTON_1 + i ] = TRUE;
+			if( pMouse->usButtonFlags & anDown[ i ] ) {
+				_abCodeDown[ _CODE_MOUSE_BUTTON_1 + i ] = TRUE;
+				if( i < 2 ) {
+					InterlockedIncrement( &_alMousePresses[ i ] );	// PC port: menu clicks
+				}
+				if( i == 0 && _bClickAcceptNoted && ( FVid_nFrameCounter - _uClickAcceptNoteFrame ) <= 1 ) {
+					InterlockedExchange( &_lClickAcceptSamples, _CLICK_ACCEPT_SAMPLES );
+				}
+			}
 			if( pMouse->usButtonFlags & anUp[ i ] ) _abCodeDown[ _CODE_MOUSE_BUTTON_1 + i ] = FALSE;
 		}
 		if( pMouse->usButtonFlags & RI_MOUSE_WHEEL ) {
@@ -396,6 +447,11 @@ BOOL fkbm_Install( void ) {
 
 	_fFrameYawRads = _fFramePitchRads = 0.0f;
 	_bCaptureRequested = _bCaptured = FALSE;
+	_nOSCursorShown = -1;
+	_bPointerValid = FALSE;
+	InterlockedExchange( &_alMousePresses[0], 0 );
+	InterlockedExchange( &_alMousePresses[1], 0 );
+	FText_pFcnGetPointer = _PointerForDraw;
 	_bInstalled = TRUE;
 	return TRUE;
 }
@@ -405,6 +461,7 @@ void fkbm_Uninstall( void ) {
 		return;
 	}
 	_bInstalled = FALSE;
+	FText_pFcnGetPointer = NULL;
 
 	if( _bCaptured ) {
 		ClipCursor( NULL );
@@ -486,6 +543,14 @@ BOOL fkbm_SamplePad( f32 *pafInputValues ) {
 		}
 	}
 
+	// PC port: a click on a "press A" screen
+	if( InterlockedDecrement( &_lClickAcceptSamples ) >= 0 ) {
+		pafInputValues[ FPADIO_INPUT_CROSS_BOTTOM - 1 ] = 1.0f;
+		bAny = TRUE;
+	} else {
+		InterlockedExchange( &_lClickAcceptSamples, 0 );
+	}
+
 	// Two movement keys at once: keep the stick inside the unit circle, as a pad would.
 	for( i = 0; i < 2; ++i ) {
 		f32 *pfX = &pafInputValues[ ( i ? FPADIO_INPUT_STICK_RIGHT_X : FPADIO_INPUT_STICK_LEFT_X ) - 1 ];
@@ -534,11 +599,63 @@ void fkbm_BeginFrame( void ) {
 		}
 	} else if( _bCaptured ) {
 		ClipCursor( NULL );
-		if( FVid_bOnline ) {
-			fdx8vid_EnableCursor( ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ? TRUE : FALSE );
-		}
 		_bCaptured = FALSE;
+		_nOSCursorShown = -1;
 	}
+
+	// PC port: Windows' cursor shows over a windowed game only when nothing
+	// else owns the mouse - captured for gameplay or drawn by a menu.
+	if( FVid_bOnline ) {
+		s32 nShow = ( !_bCaptured && !_IsMenuPointerActive() && ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ) ? 1 : 0;
+		if( nShow != _nOSCursorShown ) {
+			fdx8vid_EnableCursor( nShow );
+			_nOSCursorShown = nShow;
+		}
+	}
+
+	// menu pointer and clicks for this tick
+	for( u32 i = 0; i < 2; ++i ) {
+		_abMenuClicked[i] = ( InterlockedExchange( &_alMousePresses[i], 0 ) > 0 );
+	}
+	f32 fX, fY;
+	BOOL bValid = _SamplePointer( &fX, &fY );
+	_bPointerMoved = bValid && ( !_bPointerValid || FMATH_FABS( fX - _fPointerX ) + FMATH_FABS( fY - _fPointerY ) > 0.5f );
+	_bPointerValid = bValid;
+	if( bValid ) {
+		_fPointerX = fX;
+		_fPointerY = fY;
+	}
+}
+
+void fkbm_UseClickAsAccept( void ) {
+	_uClickAcceptNoteFrame = FVid_nFrameCounter;
+	_bClickAcceptNoted = TRUE;
+}
+
+void fkbm_UseMenuPointer( void ) {
+	_uPointerNoteFrame = FVid_nFrameCounter;
+	_bPointerNoted = TRUE;
+}
+
+BOOL fkbm_GetMenuPointer( f32 *pfX, f32 *pfY ) {
+	if( !_bInstalled || !_bPointerValid ) {
+		return FALSE;
+	}
+	*pfX = _fPointerX;
+	*pfY = _fPointerY;
+	return TRUE;
+}
+
+BOOL fkbm_HasMenuPointerMoved( void ) {
+	return _bInstalled && _bPointerMoved;
+}
+
+BOOL fkbm_WasMenuClicked( u32 nButton ) {
+	return _bInstalled && nButton < 2 && _abMenuClicked[ nButton ] && _bPointerValid;
+}
+
+void fkbm_ConsumeMenuClicks( void ) {
+	_abMenuClicked[ 0 ] = _abMenuClicked[ 1 ] = FALSE;
 }
 
 f32 fkbm_GetLookYawRads( void ) {

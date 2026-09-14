@@ -186,6 +186,7 @@ private:
 	void _Draw( void );
 	void _Work( void );
 	void _DrawButtons( void );
+	void _AddMouseTarget( f32 fIconX0, f32 fIconY0, f32 fIconX1, f32 fIconY1, u32 nFirstLetter, u32 nKind );	// PC port
 	void _DimScreen( void );
 
 	static void _PauseGame( void );

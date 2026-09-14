@@ -24,6 +24,7 @@
 #include "player.h"
 #include "fclib.h"
 #include "floop.h"
+#include "fvid.h"	// PC port: FVid_Mode for the mouse pointer
 #include "fresload.h"
 
 // =============================================================================================================
@@ -965,6 +966,40 @@ void CMenuMgr::SetCurrent(CMenuScreen *pNewCurMS)
 
 // =============================================================================================================
 
+#if FANG_PLATFORM_WIN
+// PC port: the menu item under a point in menu units ([-1,1] across, +-0.75 up
+// the screen), searching only items the current one can reach by moving, so
+// decorations and disabled slots are never picked.
+static CMenuItem *_MenuItemAt( CMenuScreen *pScreen, f32 fX, f32 fY )
+{
+	#define __MAX_REACHABLE	64
+	CMenuItem *apVisited[ __MAX_REACHABLE ];
+	u32 nVisited = 0, nNext = 0;
+
+	apVisited[ nVisited++ ] = pScreen->m_pCurMI;
+	while( nNext < nVisited ) {
+		CMenuItem *pMI = apVisited[ nNext++ ];
+		if( fX >= pMI->m_vecBorderUL.x && fX <= ( pMI->m_vecBorderUL.x + pMI->m_vecBorderRect.x ) &&
+			fY <= pMI->m_vecBorderUL.y && fY >= ( pMI->m_vecBorderUL.y - pMI->m_vecBorderRect.y ) ) {
+			return pMI;
+		}
+		for( u32 nDir = 0; nDir < 4; ++nDir ) {
+			CMenuItem *pLinked = pMI->m_apNext[ nDir ];
+			if( !pLinked || nVisited >= __MAX_REACHABLE ) {
+				continue;
+			}
+			u32 i;
+			for( i = 0; i < nVisited && apVisited[i] != pLinked; ++i );
+			if( i == nVisited ) {
+				apVisited[ nVisited++ ] = pLinked;
+			}
+		}
+	}
+	return NULL;
+	#undef __MAX_REACHABLE
+}
+#endif
+
 void CMenuMgr::GetControls()
 {
 	FASSERT(m_bIsInitialized);
@@ -1039,6 +1074,43 @@ void CMenuMgr::GetControls()
 		m_uButtons |= MMINPUT_BOTTOMBUTTON;
 	if((Gamepad_aapSample[nControllerPort][GAMEPAD_MENU_BUTTON_SIDE]->uLatches & FPAD_LATCH_ON) == FPAD_LATCH_ON)
 		m_uButtons |= MMINPUT_LEFTBUTTON;
+
+#if FANG_PLATFORM_WIN
+	// PC port: mouse pointer - hovering an item selects it, a left click is A, a right click is B.
+	if( fkbm_IsInstalled() ) {
+		fkbm_UseMenuPointer();
+		BOOL bClick = fkbm_WasMenuClicked( 0 );
+		if( fkbm_WasMenuClicked( 1 ) ) {
+			m_uButtons |= MMINPUT_RIGHTBUTTON;
+		}
+		f32 fPointerX, fPointerY;
+		if( m_eState == MMSTATE_STATIC && m_eMCPState == MCPS_STATIONARY && m_pCurMS && m_pCurMS->m_pCurMI &&
+			( bClick || fkbm_HasMenuPointerMoved() ) && fkbm_GetMenuPointer( &fPointerX, &fPointerY ) ) {
+			// render pixels -> menu units (see CPauseScreen::Draw's window transform)
+			f32 fHalfX = (f32)FVid_Mode.nPixelsAcross * 0.5f;
+			f32 fHalfY = (f32)FVid_Mode.nPixelsDown * 0.5f;
+			f32 fMenuX = ( fPointerX - fHalfX ) / fHalfX - m_vecCurScrollPos.x;
+			f32 fMenuY = ( fHalfY - fPointerY ) * 0.75f / fHalfY - m_vecCurScrollPos.y;
+			CMenuItem *pHit = _MenuItemAt( m_pCurMS, fMenuX, fMenuY );
+			if( pHit ) {
+				if( pHit != m_pCurMS->m_pCurMI ) {
+					m_pCurMS->m_pCurMI = pHit;
+					fsndfx_Play2D( CMenuMgr::m_hClickSnd );
+					m_vecCursorStartPos = m_vecCursorCurPos;
+					m_vecCursorEndPos = pHit->m_vecBorderUL;
+					m_vecCursorStartRect = m_vecCursorCurRect;
+					m_vecCursorEndRect = pHit->m_vecBorderRect;
+					m_fCursorMoveTimer = 0.0f;
+					m_eMCPState = MCPS_MOVING;
+				}
+				if( bClick ) {
+					m_uButtons |= MMINPUT_BOTTOMBUTTON;
+				}
+			}
+		}
+		fkbm_ConsumeMenuClicks();
+	}
+#endif
 
 	m_uButtonsLatched = m_uButtons & (~uLastButtons);
 	if((uLastButtons & MMINPUT_DPADBUTTONS) != MMINPUT_NONE)

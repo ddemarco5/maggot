@@ -1112,6 +1112,36 @@ void fdx8vid_EnableCursor( BOOL bEnable )
 //
 //
 //
+BOOL fdx8vid_ClientToRenderPixels( s32 nClientX, s32 nClientY, f32 *pfX, f32 *pfY )
+{
+	RECT ClientRect;
+
+	if( !_bModuleInitialized || !FVid_bOnline || !_hWnd || !GetClientRect( _hWnd, &ClientRect ) ||
+		ClientRect.right <= 0 || ClientRect.bottom <= 0 ||
+		!_PresentationParms.BackBufferWidth || !_PresentationParms.BackBufferHeight ) {
+		return FALSE;
+	}
+
+	// client -> back buffer
+	f32 fX = (f32)nClientX * (f32)_PresentationParms.BackBufferWidth / (f32)ClientRect.right;
+	f32 fY = (f32)nClientY * (f32)_PresentationParms.BackBufferHeight / (f32)ClientRect.bottom;
+
+	// back buffer -> offscreen render target
+	if( _pRealBackBuffer ) {
+		s32 nDestWidth = _OffscreenDestRect.right - _OffscreenDestRect.left;
+		s32 nDestHeight = _OffscreenDestRect.bottom - _OffscreenDestRect.top;
+		if( nDestWidth <= 0 || nDestHeight <= 0 ) {
+			return FALSE;
+		}
+		fX = ( fX - (f32)_OffscreenDestRect.left ) * (f32)_nRenderWidth / (f32)nDestWidth;
+		fY = ( fY - (f32)_OffscreenDestRect.top ) * (f32)_nRenderHeight / (f32)nDestHeight;
+	}
+
+	*pfX = fX;
+	*pfY = fY;
+	return TRUE;
+}
+
 void fdx8vid_SetCursorPosition( u32 nScreenspaceX, u32 nScreenspaceY ) 
 {
 	POINT CursorPoint;
