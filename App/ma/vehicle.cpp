@@ -33,6 +33,7 @@
 #include "SplitScreen.h"
 #include "player.h"
 #include "MultiplayerMgr.h"
+#include "framerate60.h"
 
 #if FANG_PLATFORM_XB
 extern BOOL fxbforce_DecayCoarse( u32 nDeviceIndex, f32 fSecs, f32 fUnitIntensity, FForceHandle_t *phDestHandle=NULL, FForceDomain_e nDomain=FFORCE_DOMAIN_NORMAL );
@@ -1496,7 +1497,7 @@ void CVehicle::UpdateEngineSounds( void )
 				fSpeed *= 0.5f;
 			}
 
-			if( fmath_RandomChance( m_pBotInfo_Engine->fVarianceChance /*0.04f*/ ) )
+			if( fmath_RandomChance( framerate60_Chance( m_pBotInfo_Engine->fVarianceChance /*0.04f*/ ) ) )	// PC port: per-frame chance tuned at 60 fps
 			{
 				m_fEngineVariance = fmath_RandomFloatRange( m_pBotInfo_Engine->fVarianceMinMul /*0.85f*/, m_pBotInfo_Engine->fVarianceMaxMul /*1.0f*/ );
 			}

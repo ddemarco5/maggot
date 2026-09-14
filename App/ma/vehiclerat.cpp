@@ -41,6 +41,7 @@
 #include "eboomer.h"
 
 #include "protrack.h"
+#include "framerate60.h"
 
 extern CFPhysicsObject *_pDrivenPhysObj;
 
@@ -1286,6 +1287,7 @@ void CVehicleRat::_UpdateWaterEffects( void )
 		f32 fIntensity = m_fNormSpeedXZ_WS * m_fNormSpeedXZ_WS;
 		FMATH_CLAMP( fSpawnChance, 0.0f, 1.0f );
 		FMATH_CLAMP( fIntensity, 0.0f, 1.0f );
+		fSpawnChance = framerate60_Chance( fSpawnChance );	// PC port: rolled every frame; keep the splash rate of 60 fps
 		for( nIndex = 0; nIndex < MAX_COL_POINTS; nIndex++ )
 		{
 			if( nIndex == COLPOINT_TURRET_INDEX )

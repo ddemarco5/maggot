@@ -141,12 +141,17 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   decay, the shop item wobble, the third-person camera's zoom-back after
   wall collisions, the AI group attacker/suspicion expiry, the AA gun flak
   rate while turning, the wall sentry power up/down pitch and the AI
-  vertical force release. Already dt based: cameras (shake, stun, animated,
-  cutscene, barter), most HUD and menu code. Physics uses fixed steps
-  (Verlet work interval, fphysics subdividing at 1/60 s); landing velocity
-  damping and most `fmath_RandomChance` calls are per event, not per frame.
-  Cosmetic leftovers: the chip-console monitor flicker (20% chance per
-  frame), the tether tighten vibration (alternates sign every frame),
+  vertical force release. Per-frame random chances now go through
+  `App/ma/framerate60.h`: AI-manned site weapons' defensive fire (15% /
+  33% per frame - sentries fired more at high frame rates), bot idle
+  animations, vehicle engine sound variance, Rat water splashes and the
+  chip-console monitor flicker. Every other `fmath_RandomChance` in App/ma
+  was checked and is per event. Already dt based: cameras (shake, stun,
+  animated, cutscene, barter), most HUD and menu code. Physics uses fixed
+  steps (Verlet work interval, fphysics subdividing at 1/60 s); landing
+  velocity damping is per event.
+  Cosmetic leftovers: the tether tighten vibration (alternates sign every frame),
+  tether sparkles picked per frame,
   aim-assist velocity averaging over a frame-count window, camera vibration
   picking a random offset per frame. The Release build clamps frames longer
   than 1/15 s.
