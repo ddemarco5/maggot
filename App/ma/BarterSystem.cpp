@@ -47,6 +47,7 @@
 #include "fcheckpoint.h"
 #include "pausescreen.h"
 #include "ShadowedText.h"
+#include "buttonprompts.h"	// PC port
 //====================
 // private definitions
 
@@ -886,6 +887,18 @@ void _DrawUserInterface(void)
 
 	_textPurchase.PrintString(Game_apwszPhrases[ GAMEPHRASE_PURCHASE]);
 	_textNoThanks.PrintString(Game_apwszPhrases[ GAMEPHRASE_NO_THANKS]);
+
+	// PC port: on keyboard the keys' names stand in for the pad buttons
+	cwchar *pwszPurchaseKey = buttonprompts_GetKeyName( BUTTONPROMPT_A, BUTTONPROMPTS_GAMEPLAY );
+	cwchar *pwszLeaveKey = buttonprompts_GetKeyName( BUTTONPROMPT_B, BUTTONPROMPTS_GAMEPLAY );
+	if( pwszPurchaseKey ) {
+		buttonprompts_PrintKeyBeside( _textPurchase.GetShadowArea(), pwszPurchaseKey, TRUE );
+		buttonprompts_PrintKeyBeside( _textPurchase.GetMainArea(), pwszPurchaseKey );
+	}
+	if( pwszLeaveKey ) {
+		buttonprompts_PrintKeyBeside( _textNoThanks.GetShadowArea(), pwszLeaveKey, TRUE );
+		buttonprompts_PrintKeyBeside( _textNoThanks.GetMainArea(), pwszLeaveKey );
+	}
 	for(u32 m_nDrawDir = 0; m_nDrawDir < 4; ++m_nDrawDir)
 	{
 		for(u32 uCurIdx = 0; uCurIdx < 4; ++uCurIdx)
@@ -903,8 +916,12 @@ void _DrawUserInterface(void)
 	fdraw_Color_SetFunc(FDRAW_COLORFUNC_DIFFUSETEX_AIAT);
 	
 	fdraw_SetTexture(CHud2::GetTexControls());
-	fdraw_PrimList(FDRAW_PRIMTYPE_TRISTRIP, _avtxButtonPurchase, 4);
-	fdraw_PrimList(FDRAW_PRIMTYPE_TRISTRIP, _avtxButtonLeave, 4);
+	if( !pwszPurchaseKey ) {
+		fdraw_PrimList(FDRAW_PRIMTYPE_TRISTRIP, _avtxButtonPurchase, 4);
+	}
+	if( !pwszLeaveKey ) {
+		fdraw_PrimList(FDRAW_PRIMTYPE_TRISTRIP, _avtxButtonLeave, 4);
+	}
 
 	fdraw_SetTexture(CHud2::GetTexHud());
 	// selecting turn off unneeded arrows

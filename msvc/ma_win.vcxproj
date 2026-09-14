@@ -352,6 +352,7 @@
     <ClCompile Include="..\App\ma\wpr_levelcomplete.cpp" />
     <ClCompile Include="..\App\ma\wpr_startupoptions.cpp" />
     <ClCompile Include="..\App\ma\menumouse.cpp" />
+    <ClCompile Include="..\App\ma\buttonprompts.cpp" />
     <ClCompile Include="..\App\ma\wpr_system.cpp" />
     <ClCompile Include="..\App\ma\ZipLine.cpp" />
     <ClCompile Include="..\App\ma\zombiebossGame.cpp" />

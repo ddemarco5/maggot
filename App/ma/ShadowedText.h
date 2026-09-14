@@ -47,6 +47,10 @@ public:
 	void	Printf( cwchar *pwszFormat, ... );
 	void	Xform_PrintString( cwchar *pwszString );
 	void	Xform_Printf( cwchar *pwszFormat, ... );
+
+	// PC port: for buttonprompts_PrintKeyBeside
+	FTextAreaHandle_t GetMainArea( void ) const		{ return m_hMainArea; }
+	FTextAreaHandle_t GetShadowArea( void ) const	{ return m_hShadowArea; }
 };
 
 #endif	// _ShadowedText_H_

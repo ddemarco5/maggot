@@ -18,6 +18,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include "fang.h"
 #include "menumouse.h"	// PC port
+#include "buttonprompts.h"	// PC port
 #include "wpr_drawutils.h"
 #include "ftext.h"
 #include "fclib.h"
@@ -205,18 +206,31 @@ void wpr_drawutils_DrawButtonOverlay( Wpr_DataTypes_ScreenData_t *pScreen,
 		if( nDrawButtonMask & (1<<i) ) {
 			fUnitHeight = pButton->fPixelSize / (2.0f * fHalfYRes);
 
-			wpr_drawutils_DrawTextureToScreen( TRUE, 
+			f32 fTextX = ((pButton->fBiPolarUnitX + 1.0f) * 0.5f) + (fUnitHeight * 0.25f);
+			f32 fTextY = (((pButton->fBiPolarUnitY - 1.0f) * -0.5f) * 0.75f) - (fUnitHeight * 0.10f);
+			u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
+
+			// PC port: on keyboard and mouse the key's name stands in for the pad button
+			static const ButtonPrompt_e _aeMaskButtons[4] = { BUTTONPROMPT_A, BUTTONPROMPT_B, BUTTONPROMPT_Y, BUTTONPROMPT_X };
+			cwchar *pwszKey = ( i < 4 ) ? buttonprompts_GetKeyName( _aeMaskButtons[i], BUTTONPROMPTS_MENU ) : NULL;
+			if( pwszKey ) {
+				ftext_Printf( fTextX - (fUnitHeight * 0.20f), fTextY,
+					L"~f1~C%ls~w0~aR~s%.2f%ls",
+					WprDataTypes_pwszButtonKeyColor,
+					pButton->fFontScale,
+					pwszKey );
+			} else {
+			wpr_drawutils_DrawTextureToScreen( TRUE,
 				pButton->pTexture,
 				pButton->fBiPolarUnitX,
 				pButton->fBiPolarUnitY,
 				fUnitHeight,
-				fScaleMultiplier, fHalfXRes, fHalfYRes );	
-			
+				fScaleMultiplier, fHalfXRes, fHalfYRes );
+			}
+
 			// draw the button instructions
-			u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
-			ftext_Printf( ((pButton->fBiPolarUnitX + 1.0f) * 0.5f) + (fUnitHeight * 0.25f),
-				(((pButton->fBiPolarUnitY - 1.0f) * -0.5f) * 0.75f) - (fUnitHeight * 0.10f),
-				L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
+			ftext_Printf( fTextX, fTextY,
+				L"~f1~C%ls~w0~a%lc~s%.2f%ls",
 				WprDataTypes_pwszButtonTextColor,
 				L'L',
 				pButton->fFontScale,

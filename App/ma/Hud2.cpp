@@ -46,6 +46,7 @@
 #include "weapon.h"
 #include "pausescreen.h"
 #include "meshentity.h"
+#include "buttonprompts.h"	// PC port
 
 #if FANG_PLATFORM_GC
 #include <wchar.h> //for _vsnwprintf
@@ -4914,9 +4915,11 @@ void CHud2::Draw( CInventory *pInventory ) {
 	if( DrawFlagsEnabled(DRAW_SELFDESTRUCT) ) {
 		if(m_eSDState == SDSTATE_MESSAGE)
 		{
+			if( !buttonprompts_GetKeyName( BUTTONPROMPT_X, BUTTONPROMPTS_GAMEPLAY ) ) {	// PC port: on keyboard the key's name is printed instead
 			fdraw_Color_SetFunc(FDRAW_COLORFUNC_DECALTEX_AT);
 			fdraw_SetTexture(&_texControls);
 			fdraw_PrimList(FDRAW_PRIMTYPE_TRISTRIP, m_avtxButton, 4);
+			}
 		}
 	}
 
@@ -4947,6 +4950,10 @@ void CHud2::Draw( CInventory *pInventory ) {
 			{
 				Hud2_PrintString(m_hSDTextShadow, Game_apwszPhrases[ GAMEPHRASE_HOLD_TO_EXIT_BOT ] );
 				Hud2_PrintString(m_hSDText, Game_apwszPhrases[ GAMEPHRASE_HOLD_TO_EXIT_BOT ] );
+				if( cwchar *pwszKey = buttonprompts_GetKeyName( BUTTONPROMPT_X, BUTTONPROMPTS_GAMEPLAY ) ) {	// PC port
+					buttonprompts_PrintKeyBeside( m_hSDTextShadow, pwszKey, TRUE, Hud2_PrintString );
+					buttonprompts_PrintKeyBeside( m_hSDText, pwszKey, FALSE, Hud2_PrintString );
+				}
 				break;
 			}
 		case SDSTATE_COUNTINGDOWN:

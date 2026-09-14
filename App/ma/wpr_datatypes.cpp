@@ -20,6 +20,7 @@
 #include "wpr_datatypes.h"
 #include "fclib.h"
 #include "fresload.h"
+#include "buttonprompts.h"	// PC port
 
 
 // data used to construct each of the screens, filled in from data contained in the csv file
@@ -33,6 +34,7 @@ cwchar *WprDataTypes_pwszSubtitleTextColor = L"70707070";
 cwchar *WprDataTypes_pwszWhiteTextColor = L"70707070";
 cwchar *WprDataTypes_pwszMessageTextColor = L"70707070";
 cwchar *WprDataTypes_pwszButtonTextColor = L"70707070";
+cwchar *WprDataTypes_pwszButtonKeyColor = BUTTONPROMPTS_KEY_COLOR;	// PC port
 cwchar *WprDataTypes_pwszGrayTextColor = L"25253780";
 cwchar *WprDataTypes_pwszGrayTextColor2 = L"20203080";
 cwchar *WprDataTypes_pwszInstructionTextColor = L"80282985";//"77482970";

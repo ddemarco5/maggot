@@ -21,6 +21,7 @@
 #include "wpr_datatypes.h"
 #include "wpr_drawutils.h"
 #include "menumouse.h"	// PC port
+#include "buttonprompts.h"	// PC port
 #include "CamManual.h"
 #include "fmath.h"
 #include "fvis.h"
@@ -1998,6 +1999,7 @@ static BOOL _Init( void ) {
 				_apwszPhrases[i] = _pStringTable->AddString( pwszText );
 			}
 		}
+		buttonprompts_WatchPhrases( _apwszPhrases, WPR_DATATYPES_PHRASES_COUNT, BUTTONPROMPTS_MENU );	// PC port
 	}
 
 	/////////////////////////////////////////////

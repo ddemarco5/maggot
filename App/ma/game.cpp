@@ -128,6 +128,7 @@
 #include "fRenderSort.h"
 #include "difficulty.h"
 #include "AI/AiApi.h"
+#include "buttonprompts.h"	// PC port
 
 #define _USE_FDRAW_IN_SCENE_RENDER 1
 
@@ -2183,6 +2184,7 @@ BOOL _LoadPhraseTable( void ) {
 	}
 
 	FASSERT( nStringsAdded == GAMEPHRASE_COUNT );
+	buttonprompts_WatchPhrases( Game_apwszPhrases, GAMEPHRASE_COUNT, BUTTONPROMPTS_BOTH );	// PC port: "Press Y to ..." names the key on keyboard
 
 	////////////////////////////////
 	// done with the loaded csv file

@@ -428,6 +428,7 @@ extern cwchar *WprDataTypes_pwszSubtitleTextColor;
 extern cwchar *WprDataTypes_pwszWhiteTextColor;
 extern cwchar *WprDataTypes_pwszMessageTextColor;
 extern cwchar *WprDataTypes_pwszButtonTextColor;
+extern cwchar *WprDataTypes_pwszButtonKeyColor;	// PC port: key names standing in for pad buttons (buttonprompts.h)
 extern cwchar *WprDataTypes_pwszGrayTextColor;
 extern cwchar *WprDataTypes_pwszGrayTextColor2;
 extern cwchar *WprDataTypes_pwszInstructionTextColor;

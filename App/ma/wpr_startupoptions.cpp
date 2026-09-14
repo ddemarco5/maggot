@@ -32,6 +32,7 @@
 #include "gamepad.h"
 #include "game.h"
 #include "pausescreen.h"
+#include "buttonprompts.h"	// PC port
 
 //====================
 // private definitions
@@ -669,7 +670,14 @@ void _DrawButton( void ) {
 		aVtx[i].Pos_MS.y *= _pViewportOrtho3D->HalfRes.y;
 	}
 
-	fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 4 );
+	// PC port: on keyboard the key's name stands in for the pad button
+	cwchar *pwszKey = buttonprompts_GetKeyName( BUTTONPROMPT_A, BUTTONPROMPTS_MENU );
+	if( pwszKey ) {
+		ftext_Printf( _pButtonData->fButtonPosX + fButtonSizeX - 0.008f, _pButtonData->fButtonPosY + _pButtonData->fButtonYTextAdj,
+					  L"~f1~C" BUTTONPROMPTS_KEY_COLOR L"~w0~aR~s0.80%ls", pwszKey );
+	} else {
+		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 4 );
+	}
 
 	// Now draw the text
 	ftext_Printf( _pButtonData->fButtonPosX + fButtonSizeX, _pButtonData->fButtonPosY + _pButtonData->fButtonYTextAdj, _pButtonData->wszButtonTextStyle, L"Accept" );

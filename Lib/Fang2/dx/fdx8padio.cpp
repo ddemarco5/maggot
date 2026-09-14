@@ -1347,6 +1347,30 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 			}
 		}
 
+		// PC port: a controller input pushed past halfway tells button prompts to
+		// show the pad's buttons again (fkbm_IsKeyboardLastUsed). Only presses
+		// count, not held values, so an axis resting at an end changes nothing.
+		if( fkbm_IsInstalled() ) {
+			static u32 _auHeldInputs[ FPADIO_MAX_DEVICES ];
+			BOOL bPressed = FALSE;
+			for( uIndex = 0; uIndex < FPADIO_MAX_DEVICES; ++uIndex ) {
+				u32 uHeld = 0;
+				if( uIndex < uSlot ) {
+					const f32 *pafValues = _papaoCurrentSamples[ uIndex ][ _uValidSamples ].afInputValues;
+					for( u32 uInput = 0; uInput < FPADIO_MAX_INPUTS; ++uInput ) {
+						if( FMATH_FABS( pafValues[ uInput ] ) > 0.5f ) {
+							uHeld |= ( 1 << uInput );
+						}
+					}
+				}
+				bPressed |= ( ( uHeld & ~_auHeldInputs[ uIndex ] ) != 0 );
+				_auHeldInputs[ uIndex ] = uHeld;
+			}
+			if( bPressed ) {
+				fkbm_NoteGamepadInput();
+			}
+		}
+
 		// PC port: keyboard and mouse buttons act on port 0. With no controller
 		// they are port 0; with one they merge in, strongest input winning, so
 		// either can be used at any moment.

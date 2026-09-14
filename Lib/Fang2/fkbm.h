@@ -70,6 +70,22 @@ extern void fkbm_ConsumeMenuClicks( void );				// a menu that took this tick's c
 // select) call this each frame: a left click then presses the pad's A button.
 extern void fkbm_UseClickAsAccept( void );
 
+// Button prompts: TRUE while the keyboard or mouse was used more recently than
+// a controller (the default until a controller button is pressed). fpadio
+// reports controller presses with fkbm_NoteGamepadInput().
+extern BOOL fkbm_IsKeyboardLastUsed( void );
+extern void fkbm_NoteGamepadInput( void );
+
+// The key to name in a prompt for a pad input (FPADIO_INPUT_*, pressed the
+// positive way), spelled for the player ("Space", "Left Mouse"), or NULL when
+// no key produces it. nSets: the bindings the prompt is shown under; with both,
+// a key that works in both is preferred, then the gameplay one.
+#define FKBM_PROMPT_GAMEPLAY	0x1
+#define FKBM_PROMPT_MENU		0x2
+#define FKBM_PROMPT_BOTH		( FKBM_PROMPT_GAMEPLAY | FKBM_PROMPT_MENU )
+extern cwchar *fkbm_GetPromptKeyName( u32 nPadInput, u32 nSets );
+extern u32 fkbm_GetBindingsGeneration( void );	// changes whenever the bindings are (re)loaded
+
 // Binding table queries, for a remapping UI (the ma_win shell's Keyboard &
 // Mouse dialog). Work without fkbm_Install(). Codes are Windows virtual keys
 // below 0x100, then the mouse codes below.

@@ -39,6 +39,7 @@
 #include "game.h"
 #include "sas_user.h"
 #include "menumouse.h"	// PC port
+#include "buttonprompts.h"	// PC port
 
 // PC port: mouse targets of the message boxes at one level
 #define _MOUSE_CONTEXT( uLevel )	MENUMOUSE_CONTEXT( 0x4d42, uLevel )
@@ -48,6 +49,7 @@
 #define _BUTTONHEIGHT		( 0.077f )
 #define _BUTTONSPACE		( 0.000f )
 #define _BUTTON_TEXT_STYLE	( L"~f8~w0~aL~C99999999~s0.80~b0%ls" )
+#define _BUTTON_KEY_STYLE	( L"~f8~w0~aR~C" BUTTONPROMPTS_KEY_COLOR L"~s0.80~b0%ls" )	// PC port
 #define _BUTTON_Y_ADJ		( 0.01f )
 
 
@@ -676,12 +678,18 @@ void CMsgBox::_DrawButtons( void ) {
 			pVtxPool[i].Pos_MS.y *= FViewport_pDefaultOrtho->Res.y;
 		}
 
-		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
+		cwchar *pwszKey = buttonprompts_GetKeyName( BUTTONPROMPT_A, BUTTONPROMPTS_MENU );	// PC port: the key's name stands in for the pad button
+		if( !pwszKey ) {
+			fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
+		}
 
 
 		// draw the text
 		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 		ftext_Printf( m_Data.vAButtonPos.x + fButtonSizeX + _BUTTONSPACE, m_Data.vAButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_TEXT_STYLE, m_pwszAButton );
+		if( pwszKey ) {
+			ftext_Printf( m_Data.vAButtonPos.x + fButtonSizeX - 0.01f, m_Data.vAButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_KEY_STYLE, pwszKey );
+		}
 		_AddMouseTarget( pVtxPool[0].Pos_MS.x, pVtxPool[0].Pos_MS.y, pVtxPool[3].Pos_MS.x, pVtxPool[3].Pos_MS.y, nFirstLetter, MENUMOUSE_ACCEPT );
 	}
 
@@ -705,11 +713,17 @@ void CMsgBox::_DrawButtons( void ) {
 			pVtxPool[i].Pos_MS.y *= FViewport_pDefaultOrtho->Res.y;
 		}
 
-		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
+		cwchar *pwszKey = buttonprompts_GetKeyName( BUTTONPROMPT_B, BUTTONPROMPTS_MENU );	// PC port: the key's name stands in for the pad button
+		if( !pwszKey ) {
+			fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
+		}
 
 		// draw the text
 		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 		ftext_Printf( m_Data.vBButtonPos.x + fButtonSizeX + _BUTTONSPACE, m_Data.vBButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_TEXT_STYLE, m_pwszBButton );
+		if( pwszKey ) {
+			ftext_Printf( m_Data.vBButtonPos.x + fButtonSizeX - 0.01f, m_Data.vBButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_KEY_STYLE, pwszKey );
+		}
 		_AddMouseTarget( pVtxPool[0].Pos_MS.x, pVtxPool[0].Pos_MS.y, pVtxPool[3].Pos_MS.x, pVtxPool[3].Pos_MS.y, nFirstLetter, MENUMOUSE_BACK );
 
 	}
@@ -734,11 +748,17 @@ void CMsgBox::_DrawButtons( void ) {
 			pVtxPool[i].Pos_MS.y *= FViewport_pDefaultOrtho->Res.y;
 		}
 
-		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
+		cwchar *pwszKey = buttonprompts_GetKeyName( BUTTONPROMPT_Y, BUTTONPROMPTS_MENU );	// PC port: the key's name stands in for the pad button
+		if( !pwszKey ) {
+			fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, pVtxPool, 4 );
+		}
 
 		// draw the text
 		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 		ftext_Printf( m_Data.vCButtonPos.x + fButtonSizeX + _BUTTONSPACE, m_Data.vCButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_TEXT_STYLE, m_pwszCButton );
+		if( pwszKey ) {
+			ftext_Printf( m_Data.vCButtonPos.x + fButtonSizeX - 0.01f, m_Data.vCButtonPos.y * FViewport_pDefaultOrtho->fAspectHOW + _BUTTON_Y_ADJ, _BUTTON_KEY_STYLE, pwszKey );
+		}
 		_AddMouseTarget( pVtxPool[0].Pos_MS.x, pVtxPool[0].Pos_MS.y, pVtxPool[3].Pos_MS.x, pVtxPool[3].Pos_MS.y, nFirstLetter, MENUMOUSE_BUTTON_Y );
 
 	}

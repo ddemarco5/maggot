@@ -23,6 +23,7 @@
 #include "frenderer.h"
 #include "wpr_system.h"
 #include "msgbox.h"
+#include "buttonprompts.h"	// PC port
 
 #define _4_SCREEN_SETUP			FALSE// set to TRUE to have a 4 screen pause screen setup, otherwise only 2 (Options & Items)
 
@@ -1601,7 +1602,13 @@ void CPauseScreen::DrawFrame()
 					}
 				}
 
-				fdraw_PrimList( FDRAW_PRIMTYPE_TRILIST, &(m_avtxButton[6 * nButtonIndex]), 6 );
+				// PC port: on keyboard the key's name stands in for the pad button (Back leaves the pause screen, like Start)
+				cwchar *pwszKey = buttonprompts_GetKeyName( nButtonIndex ? BUTTONPROMPT_B : BUTTONPROMPT_A, BUTTONPROMPTS_MENU );
+				if( pwszKey ) {
+					buttonprompts_PrintKeyBeside( m_ahButtonDesc[uCurButton], pwszKey );
+				} else {
+					fdraw_PrimList( FDRAW_PRIMTYPE_TRILIST, &(m_avtxButton[6 * nButtonIndex]), 6 );
+				}
 			}
 		}
 
@@ -1616,7 +1623,17 @@ void CPauseScreen::DrawFrame()
 					m_avtxButton[12+i].ColorRGBA.fAlpha = fAlpha;
 				}
 
-				fdraw_PrimList(FDRAW_PRIMTYPE_TRILIST, &(m_avtxButton[6 * 2]), 6 * 2);
+				// PC port: on keyboard the page keys' names flash where the shoulder buttons would
+				cwchar *pwszPrevKey = buttonprompts_GetKeyName( BUTTONPROMPT_L, BUTTONPROMPTS_MENU );
+				cwchar *pwszNextKey = buttonprompts_GetKeyName( BUTTONPROMPT_R, BUTTONPROMPTS_MENU );
+				if( pwszPrevKey && pwszNextKey ) {
+					u32 nAlpha = (u32)( fAlpha * 99.0f );
+					FMATH_CLAMPMAX( nAlpha, 99 );
+					ftext_Printf( 0.13f, 0.06f, L"~f1~C999040%02u~w0~ac~s1.00%ls", nAlpha, pwszPrevKey );
+					ftext_Printf( 0.87f, 0.06f, L"~f1~C999040%02u~w0~ac~s1.00%ls", nAlpha, pwszNextKey );
+				} else {
+					fdraw_PrimList(FDRAW_PRIMTYPE_TRILIST, &(m_avtxButton[6 * 2]), 6 * 2);
+				}
 			}
 		}
 	}

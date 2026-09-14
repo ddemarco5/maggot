@@ -134,6 +134,14 @@ static volatile BOOL8 _bClickAcceptNoted;
 static volatile u32 _uClickAcceptNoteFrame;
 #define _CLICK_ACCEPT_SAMPLES	3
 
+// Button prompts (fkbm_IsKeyboardLastUsed): set by the raw input thread, cleared
+// by the pad sampling thread. A mouse counts once it has travelled a little, so
+// a bumped desk doesn't swap the prompts.
+static volatile LONG _lKeyboardLastUsed = 1;
+static volatile LONG _lMouseTravel;
+#define _PROMPT_MOUSE_TRAVEL	40
+static u32 _nBindingsGeneration;
+
 static HANDLE _hRawThread, _hRawReady;
 static HWND _hRawWnd;
 
@@ -326,6 +334,7 @@ static void _LoadSettings( void ) {
 
 	DEVPRINTF( "[ FKBM ] Keyboard and mouse bindings loaded from '%s' (mouse sensitivity %.2f%s).\n",
 			   szPath, _fSensitivity, _bInvertMouseY ? ", inverted" : "" );
+	++_nBindingsGeneration;
 }
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -352,9 +361,15 @@ static void _HandleRawInput( HRAWINPUT hRawInput ) {
 		if( !( pMouse->usFlags & MOUSE_MOVE_ABSOLUTE ) ) {
 			InterlockedExchangeAdd( &_lMouseDX, pMouse->lLastX );
 			InterlockedExchangeAdd( &_lMouseDY, pMouse->lLastY );
+
+			LONG lMove = labs( pMouse->lLastX ) + labs( pMouse->lLastY );
+			if( lMove && !_lKeyboardLastUsed && InterlockedExchangeAdd( &_lMouseTravel, lMove ) + lMove >= _PROMPT_MOUSE_TRAVEL ) {
+				InterlockedExchange( &_lKeyboardLastUsed, 1 );
+			}
 		}
 		for( u32 i = 0; i < 5; ++i ) {
 			if( pMouse->usButtonFlags & anDown[ i ] ) {
+				InterlockedExchange( &_lKeyboardLastUsed, 1 );
 				_abCodeDown[ _CODE_MOUSE_BUTTON_1 + i ] = TRUE;
 				if( i < 2 ) {
 					InterlockedIncrement( &_alMousePresses[ i ] );	// PC port: menu clicks
@@ -376,6 +391,9 @@ static void _HandleRawInput( HRAWINPUT hRawInput ) {
 		const RAWKEYBOARD *pKey = &oRaw.data.keyboard;
 		if( pKey->VKey < 255 ) {
 			_abCodeDown[ pKey->VKey ] = ( pKey->Flags & RI_KEY_BREAK ) ? FALSE : TRUE;
+			if( !( pKey->Flags & RI_KEY_BREAK ) ) {
+				InterlockedExchange( &_lKeyboardLastUsed, 1 );
+			}
 		}
 	}
 }
@@ -746,6 +764,93 @@ cchar *fkbm_GetCodeName( u32 nCode ) {
 		}
 	}
 	return NULL;
+}
+
+//-------------------------------------------------------------------------------------------------------------------
+// Button prompts (see fkbm.h)
+
+BOOL fkbm_IsKeyboardLastUsed( void ) {
+	return _bInstalled && _lKeyboardLastUsed;
+}
+
+void fkbm_NoteGamepadInput( void ) {
+	InterlockedExchange( &_lKeyboardLastUsed, 0 );
+	InterlockedExchange( &_lMouseTravel, 0 );
+}
+
+u32 fkbm_GetBindingsGeneration( void ) {
+	return _nBindingsGeneration;
+}
+
+// The first code bound to nPadInput (positive) in a set; with nAlsoInSet a
+// valid set, only a code that drives the same input there too.
+static u32 _PromptCode( u32 nSet, u32 nPadInput, u32 nAlsoInSet ) {
+	const _ActionSet_t *pSet = &_aSets[ nSet ];
+	u64 uBit = (u64)1 << ( ( nPadInput * 2 ) + 1 );
+	for( u32 i = 0; i < pSet->nActionCount; ++i ) {
+		if( (u32)pSet->paActions[ i ].nInput != nPadInput || pSet->paActions[ i ].nSign <= 0 ) {
+			continue;
+		}
+		for( u32 j = 0; j < _MAX_BINDINGS_PER_ACTION; ++j ) {
+			u32 nCode = pSet->paanBindings[ i ][ j ];
+			if( nCode && ( nAlsoInSet > _SET_MENU || ( _CodeOutputs( nAlsoInSet, nCode ) & uBit ) ) ) {
+				return nCode;
+			}
+		}
+	}
+	return 0;
+}
+
+cwchar *fkbm_GetPromptKeyName( u32 nPadInput, u32 nSets ) {
+	static const struct { cchar *pszName; cwchar *pwszPrompt; } _aPromptNames[] = {
+		{ "Mouse1", L"Left Mouse" }, { "Mouse2", L"Right Mouse" }, { "Mouse3", L"Middle Mouse" },
+		{ "Mouse4", L"Mouse 4" }, { "Mouse5", L"Mouse 5" }, { "WheelUp", L"Wheel Up" }, { "WheelDown", L"Wheel Down" },
+		{ "Escape", L"Esc" }, { "PageUp", L"Page Up" }, { "PageDown", L"Page Down" }, { "CapsLock", L"Caps Lock" },
+		{ "Minus", L"-" }, { "Equals", L"=" }, { "Comma", L"," }, { "Period", L"." }, { "Slash", L"/" },
+		{ "Semicolon", L";" }, { "Quote", L"'" }, { "LeftBracket", L"[" }, { "RightBracket", L"]" }, { "Backslash", L"\\" },
+	};
+	#define __MAX_PROMPT_NAME	16
+	static wchar _aawcNames[ _CODE_COUNT ][ __MAX_PROMPT_NAME ];
+
+	u32 nCode = 0;
+	if( nPadInput >= FPADIO_MAX_INPUTS + 1 ) {
+		return NULL;
+	}
+	if( nSets == FKBM_PROMPT_BOTH ) {
+		nCode = _PromptCode( _SET_GAMEPLAY, nPadInput, _SET_MENU );
+	}
+	if( !nCode && ( nSets & FKBM_PROMPT_GAMEPLAY ) ) {
+		nCode = _PromptCode( _SET_GAMEPLAY, nPadInput, (u32)-1 );
+	}
+	if( !nCode && ( nSets & FKBM_PROMPT_MENU ) ) {
+		nCode = _PromptCode( _SET_MENU, nPadInput, (u32)-1 );
+	}
+	cchar *pszName = nCode ? fkbm_GetCodeName( nCode ) : NULL;
+	if( !pszName ) {
+		return NULL;
+	}
+
+	wchar *pwszName = _aawcNames[ nCode ];
+	if( !pwszName[ 0 ] ) {
+		u32 i;
+		for( i = 0; i < sizeof( _aPromptNames ) / sizeof( _aPromptNames[ 0 ] ); ++i ) {
+			if( !fclib_stricmp( pszName, _aPromptNames[ i ].pszName ) ) {
+				fclib_wcsncpy( pwszName, _aPromptNames[ i ].pwszPrompt, __MAX_PROMPT_NAME - 1 );
+				break;
+			}
+		}
+		if( i == sizeof( _aPromptNames ) / sizeof( _aPromptNames[ 0 ] ) ) {
+			// "Numpad4" -> "Num 4"; anything else as controls.ini spells it
+			if( !strncmp( pszName, "Numpad", 6 ) ) {
+				_snwprintf( pwszName, __MAX_PROMPT_NAME - 1, L"Num %hs", pszName + 6 );
+			} else {
+				_snwprintf( pwszName, __MAX_PROMPT_NAME - 1, L"%hs", pszName );
+			}
+		}
+		pwszName[ __MAX_PROMPT_NAME - 1 ] = 0;
+	}
+	return pwszName;
+	#undef __MAX_PROMPT_NAME
 }
 
 u32 fkbm_ParseCodeName( cchar *pszName ) {
