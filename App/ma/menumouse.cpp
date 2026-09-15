@@ -127,10 +127,21 @@ BOOL menumouse_Poll( u32 nContext, MenuMouse_Input_t *pInput ) {
 		}
 		if( nBest < 0 || ( _aPublished[nBest].nKind == MENUMOUSE_ITEM && pTarget->nKind != MENUMOUSE_ITEM ) ) {
 			nBest = (s32)i;
+		} else if( ( _aPublished[nBest].nKind == MENUMOUSE_ITEM ) == ( pTarget->nKind == MENUMOUSE_ITEM ) ) {
+			// overlapping targets of the same priority (padded rows, mesh bounds): the nearer centre wins
+			f32 fBestDY = FMATH_FABS( fY - ( _aPublished[nBest].fY0 + _aPublished[nBest].fY1 ) * 0.5f );
+			f32 fDY = FMATH_FABS( fY - ( pTarget->fY0 + pTarget->fY1 ) * 0.5f );
+			if( fDY < fBestDY ) {
+				nBest = (s32)i;
+			}
 		}
 	}
 	if( nBest >= 0 ) {
 		pInput->bOverTarget = TRUE;
+		pInput->fPointerX = fX;
+		pInput->fPointerY = fY;
+		pInput->fTargetX0 = _aPublished[nBest].fX0;
+		pInput->fTargetX1 = _aPublished[nBest].fX1;
 		pInput->eKind = (MenuMouse_Kind_e)_aPublished[nBest].nKind;
 		pInput->nIndex = _aPublished[nBest].nIndex;
 	}

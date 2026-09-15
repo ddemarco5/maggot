@@ -28,6 +28,11 @@ typedef enum {
 	MENUMOUSE_BACK,			// a B button prompt
 	MENUMOUSE_BUTTON_X,
 	MENUMOUSE_BUTTON_Y,
+	MENUMOUSE_LEFT,			// steps a value or page left (nIndex: the item it belongs to, or -1)
+	MENUMOUSE_RIGHT,
+	MENUMOUSE_UP,			// scrolls a list
+	MENUMOUSE_DOWN,
+	MENUMOUSE_SLIDER,		// a bar set by where it is clicked (nIndex: the owner's slider slot)
 
 	MENUMOUSE_KIND_COUNT
 } MenuMouse_Kind_e;
@@ -39,6 +44,8 @@ typedef struct {
 	BOOL bMoved;			// the pointer moved since the previous tick
 	BOOL bLeftClick, bRightClick;
 	BOOL bContextHasItems;	// the context registered MENUMOUSE_ITEM targets last frame
+	f32 fPointerX, fPointerY;	// render pixels, when bOverTarget
+	f32 fTargetX0, fTargetX1;	// the hit target's horizontal extent
 } MenuMouse_Input_t;
 
 // Context numbers: build them from a tag and a screen number.

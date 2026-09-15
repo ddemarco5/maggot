@@ -32,11 +32,13 @@
 #include "wpr_drawutils.h"
 #include "gamepad.h"
 #include "game.h"
+#include "menumouse.h"	// PC port
 
 //====================
 // private definitions
 
 #define _NUM_CONTROLLERS				( 4 )
+#define _MOUSE_CONTEXT					MENUMOUSE_CONTEXT( 0x4c53, 0 )	// PC port: 'LS'
 #define _SAVE_OFF_CONTROLLER_MAPPINGS	FALSE
 #define _LANGUAGE_SELECT_CSVNAME		"langselect"
 #define _REFERENCE_CHAR_TABLE_NAME		"ReferenceChar"
@@ -253,6 +255,13 @@ static BOOL _MenuModeWork( void ) {
 
 	gamepad_Sample();
 
+	// PC port: pointing at a language selects it (a click then accepts it, fkbm_UseClickAsAccept)
+	MenuMouse_Input_t Mouse;
+	if( menumouse_Poll( _MOUSE_CONTEXT, &Mouse ) && Mouse.bOverTarget && ( Mouse.bMoved || Mouse.bLeftClick ) &&
+		Mouse.nIndex >= 0 && Mouse.nIndex < (s32)_pMenuLangData->nNumMenuItems ) {
+		_pMenuLangData->nCurrentSelection = (u32)Mouse.nIndex;
+	}
+
 	for( i=0; i<_NUM_CONTROLLERS; i++ ) {
 		if( Gamepad_aapSample[ i ][ GAMEPAD_MENU_ACCEPT ]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) {
 			// Set the language ID here...
@@ -421,6 +430,24 @@ static BOOL _Draw( void ) {
 	// Now, draw the highlight
 	FTexDef_t *pLanguagesTexDef = _pMenuLangData->pLanguagesTexInst->GetTexDef();
 	f32 fUX, fUY, fLX, fLY;
+
+	// PC port: every language is a mouse target, placed as the highlight is below
+	for( u32 nEntry = 0; nEntry < _pMenuLangData->nNumMenuItems; ++nEntry ) {
+		const _MenuLangEntry_t *pEntry = &_pMenuLangData->paLangEntries[ nEntry ];
+		wpr_drawutils_ConvertTextCoordsToOrthoCoords( pEntry->fUpperLeftX / pLanguagesTexDef->TexInfo.nTexelsAcross,
+													  pEntry->fUpperLeftY / pLanguagesTexDef->TexInfo.nTexelsDown,
+													  Upper.x, Upper.y, _pViewportOrtho3D->HalfRes.y, _pViewportOrtho3D->HalfRes.y );
+		wpr_drawutils_ConvertTextCoordsToOrthoCoords( pEntry->fLowerRightX / pLanguagesTexDef->TexInfo.nTexelsAcross,
+													  pEntry->fLowerRightY / pLanguagesTexDef->TexInfo.nTexelsDown,
+													  Lower.x, Lower.y, _pViewportOrtho3D->HalfRes.y, _pViewportOrtho3D->HalfRes.y );
+		Upper *= ( _pMenuLangData->fLanguagesTGATextureHeight * 0.5f * _pViewportOrtho3D->HalfRes.y );
+		Lower *= ( _pMenuLangData->fLanguagesTGATextureHeight * 0.5f * _pViewportOrtho3D->HalfRes.y );
+		menumouse_AddRect( _MOUSE_CONTEXT,
+						   _pViewportOrtho3D->HalfRes.x + Upper.x, _pViewportOrtho3D->HalfRes.y - Upper.y,
+						   _pViewportOrtho3D->HalfRes.x + Lower.x, _pViewportOrtho3D->HalfRes.y - Lower.y,
+						   MENUMOUSE_ITEM, (s32)nEntry );
+	}
+
 	fUX = _pMenuLangData->paLangEntries[ _pMenuLangData->nCurrentSelection ].fUpperLeftX / pLanguagesTexDef->TexInfo.nTexelsAcross;
 	fUY = _pMenuLangData->paLangEntries[ _pMenuLangData->nCurrentSelection ].fUpperLeftY / pLanguagesTexDef->TexInfo.nTexelsDown;
 	fLX = _pMenuLangData->paLangEntries[ _pMenuLangData->nCurrentSelection ].fLowerRightX / pLanguagesTexDef->TexInfo.nTexelsAcross;

@@ -575,6 +575,7 @@ void CMenuCursor::AddToVtxList(FDrawVtx_t *avtxList, u32 &uCurVtx) const
 
 BOOL CMenuMgr::m_bIsInitialized = FALSE;
 FSndFx_FxHandle_t CMenuMgr::m_hClickSnd;
+u32 (*CMenuMgr::m_pFcnPointerButtons)( f32 fMenuX, f32 fMenuY ) = NULL;	// PC port
 FSndFx_FxHandle_t CMenuMgr::m_hSelectSnd;
 FSndFx_FxHandle_t CMenuMgr::m_hChangeScreensSnd;
 
@@ -1106,6 +1107,9 @@ void CMenuMgr::GetControls()
 				if( bClick ) {
 					m_uButtons |= MMINPUT_BOTTOMBUTTON;
 				}
+			} else if( bClick && m_pFcnPointerButtons ) {
+				// not an item: maybe one of the frame's buttons
+				m_uButtons |= m_pFcnPointerButtons( fMenuX + m_vecCurScrollPos.x, fMenuY + m_vecCurScrollPos.y );
 			}
 		}
 		fkbm_ConsumeMenuClicks();

@@ -255,10 +255,39 @@ BOOL CPauseScreen::m_bPauseAudio=TRUE;
 
 // =============================================================================================================
 
+#if FANG_PLATFORM_WIN
+// PC port: a click on the flashing shoulder buttons in the frame's top corners
+// changes pages like the shoulders (positions from InitSystem's button quads).
+static u32 _PointerFrameButtons( f32 fMenuX, f32 fMenuY )
+{
+	if( _nActiveWrapperScreen != WPR_DATATYPES_SCREENS_NONE || CHud2::GetHudForPlayer(0)->m_eCurHudMode == HUDMODE_MIL ) {
+		return 0;	// the shoulder buttons aren't shown
+	}
+	const f32 fSlack = 0.04f;
+	const f32 fTop = 0.75f - 0.07f * 1.5f;
+	const f32 fBottom = fTop - 0.12f;
+	if( fMenuY > fTop + fSlack || fMenuY < fBottom - fSlack ) {
+		return 0;
+	}
+	const f32 fLeftX1 = -1.0f + 0.095f * 2.0f;
+	const f32 fLeftX2 = fLeftX1 + 0.14f;
+	if( fMenuX >= fLeftX1 - fSlack && fMenuX <= fLeftX2 + fSlack ) {
+		return MMINPUT_LEFTSHOULDER;
+	}
+	if( fMenuX >= fLeftX1 + 1.48f - fSlack && fMenuX <= fLeftX2 + 1.48f + fSlack ) {
+		return MMINPUT_RIGHTSHOULDER;
+	}
+	return 0;
+}
+#endif
+
 BOOL CPauseScreen::InitSystem()
 {
 	m_bIsEnabled = TRUE;
 	SetWSEnable(TRUE);
+#if FANG_PLATFORM_WIN
+	CMenuMgr::m_pFcnPointerButtons = _PointerFrameButtons;	// PC port
+#endif
 
 	//{ "Restart Level", "Sound Options", "Controller Map", "Advanced Settings", "Quit Game" };
 	CPauseScreen_apwszOptions[0] = Game_apwszPhrases[ GAMEPHRASE_ADVANCED_CONTROLLER_SETUP ];

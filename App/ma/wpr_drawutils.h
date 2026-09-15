@@ -27,6 +27,9 @@
 extern FDrawVtx_t Wpr_DrawUtils_aVtx[4];// used by all fdraw functions
 
 
+// PC port: arrows drawn while nContext is set register menumouse targets (0 = none)
+extern void wpr_drawutils_SetMouseContext( u32 nContext );
+
 extern void wpr_drawutils_DrawThickLine( f32 fX1, f32 fY1,
 										f32 fX2, f32 fY2,
 										f32 fPixelThickness,

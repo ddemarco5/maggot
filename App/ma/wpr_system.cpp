@@ -22,6 +22,7 @@
 #include "wpr_drawutils.h"
 #include "menumouse.h"	// PC port
 #include "buttonprompts.h"	// PC port
+#include "pctext.h"	// PC port
 #include "CamManual.h"
 #include "fmath.h"
 #include "fvis.h"
@@ -219,6 +220,9 @@ typedef enum {
 	_MENU_ITEMS_MM_SINGLE = 0,
 	_MENU_ITEMS_MM_MULTI,
 //	_MENU_ITEMS_MM_GAMEDEMOS,
+#if FANG_PLATFORM_WIN
+	_MENU_ITEMS_MM_QUIT,			// PC port: there's no dashboard button to leave by
+#endif
 	_MENU_ITEMS_MM_COUNT,
 
 	_MENU_ITEMS_MM_START_OFFSET = 1,
@@ -621,11 +625,29 @@ static void _DrawText( Wpr_DataTypes_TextLayout_t *pText,
 					BOOL bDrawSelectedArrows=FALSE );
 static void _DrawTextImpl( Wpr_DataTypes_TextLayout_t *pText, BOOL bSelected, f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfYRes,
 						   BOOL bDisabled, BOOL bDrawSelectedArrows );
-static void _WprMouse_BeginScreenDraw( void );
+static void _WprMouse_BeginScreenDraw( f32 fHalfXRes, f32 fHalfYRes );
 static void _WprMouse_EndScreenDraw( void );
 static void _WprMouse_Apply( void );
 static u32 _WprMouse_Context( void );
 static BOOL _bWprMouseAccept = FALSE, _bWprMouseBack = FALSE, _bWprMouseX = FALSE, _bWprMouseY = FALSE;	// PC port: clicks this tick (_WprMouse_Apply)
+static s32 _nWprMouseLeftRight = 0, _nWprMouseUpDown = 0;	// PC port: arrow and slider clicks still to deliver through the axis checks
+#define _WPR_MOUSE_CONTROLLER		0	// PC port: the mouse is controller port 0, like the keyboard
+
+// PC port: the mouse's share of the button checks - only for its own port, so a
+// click doesn't join all four players on the multiplayer join screen.
+FINLINE BOOL _WprMouse_IsMousePort( u32 nControllerID ) {
+	return nControllerID == _WPR_MOUSE_CONTROLLER;
+}
+
+// PC port: one pending mouse step for the axis checks
+FINLINE s32 _WprMouse_TakeStep( s32 &rnSteps, u32 nControllerID ) {
+	if( !rnSteps || !_WprMouse_IsMousePort( nControllerID ) ) {
+		return 0;
+	}
+	s32 nStep = ( rnSteps > 0 ) ? 1 : -1;
+	rnSteps -= nStep;
+	return nStep;
+}
 static void _DrawSelectingPlayerMsg( f32 fX=0.155f, f32 fY=0.215f );
 static void _DrawOnOffSelection( f32 fX, f32 fY, BOOL bActiveItem, f32 fScale, BOOL bSelected );
 static void _ResetSystem( void );
@@ -1996,7 +2018,7 @@ static BOOL _Init( void ) {
 			if( !pwszText || !fclib_wcscmp( pwszText, L"NULL_" ) ) {
 				_apwszPhrases[i] = _pStringTable->AddString( L"" );
 			} else {
-				_apwszPhrases[i] = _pStringTable->AddString( pwszText );
+				_apwszPhrases[i] = _pStringTable->AddString( pctext_ForPC( pwszText ) );	// PC port: pctext
 			}
 		}
 		buttonprompts_WatchPhrases( _apwszPhrases, WPR_DATATYPES_PHRASES_COUNT, BUTTONPROMPTS_MENU );	// PC port
@@ -2861,7 +2883,7 @@ void wpr_system_IG_Draw( void ) {
 
 	fmesh_Ambient_Set( 0.40f, 0.40f, 0.40f, 1.0f );
 
-	_WprMouse_BeginScreenDraw();	// PC port
+	_WprMouse_BeginScreenDraw( pViewport->HalfRes.x, pViewport->HalfRes.y );	// PC port
 
 	// draw our ortho objects
 	if( _aScreenFunctions[ _MenuState.nCurrentScreen ].pDrawOrtho ) {
@@ -3040,6 +3062,11 @@ BOOL wpr_system_CreateLoadHeading( u8 nLevelNum,
 // CONTROLLER ROUTINES
 ///////////////////////
 static _UpDown_e _CheckUpDownAxis( u32 nControllerID ) {
+	// PC port: a click on a list's arrows
+	if( s32 nMouseStep = _WprMouse_TakeStep( _nWprMouseUpDown, nControllerID ) ) {
+		return ( nMouseStep < 0 ) ? _UP : _DOWN;
+	}
+
 
 	if( Gamepad_aapSample[nControllerID][GAMEPAD_MENU_LEFT_ANALOG_Y]->uLatches & FPAD_LATCH_TURNED_ON_WITH_REPEAT_AND_WITH_INITIAL_DELAY ) {
 
@@ -3068,6 +3095,11 @@ static _UpDown_e _CheckUpDownAxis( u32 nControllerID ) {
 }
 
 static _LeftRight_e _CheckLeftRightAxis( u32 nControllerID ) {
+	// PC port: a click on an arrow, a value or a slider
+	if( s32 nMouseStep = _WprMouse_TakeStep( _nWprMouseLeftRight, nControllerID ) ) {
+		return ( nMouseStep < 0 ) ? _LEFT : _RIGHT;
+	}
+
 
 	if( Gamepad_aapSample[nControllerID][GAMEPAD_MENU_LEFT_ANALOG_X]->uLatches & FPAD_LATCH_TURNED_ON_WITH_REPEAT_AND_WITH_INITIAL_DELAY ) {
 
@@ -3098,7 +3130,7 @@ static _LeftRight_e _CheckLeftRightAxis( u32 nControllerID ) {
 // returns TRUE if "A" button is pressed
 static BOOL _CheckAcceptButtons( u32 nControllerID ) {
 
-	if( _bWprMouseAccept ) {
+	if( _bWprMouseAccept && _WprMouse_IsMousePort( nControllerID ) ) {
 		return TRUE;	// PC port: _WprMouse_Apply
 	}
 
@@ -3111,7 +3143,7 @@ static BOOL _CheckAcceptButtons( u32 nControllerID ) {
 
 // returns TRUE if "B" button is pressed
 static BOOL _CheckBackButtons( u32 nControllerID ) {
-	if( _bWprMouseBack ) {
+	if( _bWprMouseBack && _WprMouse_IsMousePort( nControllerID ) ) {
 		return TRUE;	// PC port: _WprMouse_Apply
 	}
 	if( Gamepad_aapSample[nControllerID][GAMEPAD_MENU_BACK]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ||
@@ -3123,7 +3155,7 @@ static BOOL _CheckBackButtons( u32 nControllerID ) {
 
 // returns TRUE if "Y" button is pressed
 static BOOL _CheckYButton( u32 nControllerID ) {
-	if( _bWprMouseY ) {
+	if( _bWprMouseY && _WprMouse_IsMousePort( nControllerID ) ) {
 		return TRUE;	// PC port: _WprMouse_Apply
 	}
 	if( Gamepad_aapSample[nControllerID][GAMEPAD_MENU_BUTTON_TOP]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) {
@@ -3134,7 +3166,7 @@ static BOOL _CheckYButton( u32 nControllerID ) {
 
 // returns TRUE if "X" button is pressed
 static BOOL _CheckXButton( u32 nControllerID ) {
-	if( _bWprMouseX ) {
+	if( _bWprMouseX && _WprMouse_IsMousePort( nControllerID ) ) {
 		return TRUE;	// PC port: _WprMouse_Apply
 	}
 	if( Gamepad_aapSample[nControllerID][GAMEPAD_MENU_BUTTON_SIDE]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) {
@@ -3354,18 +3386,19 @@ static BOOL _InitLevelSelectInfo( _LevelSelectInfo_t *pSelectInfo, FGameDataTabl
 ////////////////////////////////////////////////////////////////////////////////
 // PC port: mouse pointer for the wrapper and in-game option screens.
 //
-// Screens draw their items through _DrawText (directly or via
-// wpr_system_DrawBasicScreen), one text element per item, with the current item
-// drawn selected. While a screen draws, every _DrawText of one of its own text
-// elements is noted with the letters it queued. Afterwards the unbroken run of
-// regular (or keyboard) elements around the selected one becomes the item
-// targets, each selecting the item that sits as far from the current one as its
-// element does - which works whatever element offset a screen uses, without
-// per-screen tables. Button prompts register themselves (DrawButtonOverlay).
-// _WprMouse_Apply, before each screen's work, moves the selection when the
-// mouse moves over an item and turns clicks into the A/B/X/Y checks below.
+// While a screen draws, every _DrawText of one of its own text elements is
+// noted with the letters it queued, and arrows drawn by wpr_drawutils register
+// themselves. When the screen is done, _WprMouse_EndScreenDraw turns the noted
+// elements of the screen's item list (_aWprMouseLists: which elements are its
+// rows) into row targets. Screens whose items aren't csv text elements - the
+// main menu's meshes, the profile list, value selectors, sliders, the level
+// pictures - add their own targets while drawing (_WprMouse_AddLetters and
+// friends). _WprMouse_Apply, before each screen's work, moves the selection when
+// the mouse moves over a row and turns clicks into the button and axis checks
+// below. The mouse is controller port 0, where keyboard input goes too.
 
 #define _WPR_MOUSE_MAX_NOTES		96
+#define _WPR_MOUSE_MAX_SLIDERS		4
 
 typedef struct {
 	u16 nElement;
@@ -3375,12 +3408,56 @@ typedef struct {
 	u32 nFirstLetter, nEndLetter;
 } _WprMouseNote_t;
 
+// A screen whose rows are consecutive csv text elements.
+typedef struct {
+	u16 nScreen;
+	u8 nFirstElement;		// text element of item 0
+	u8 nCount;
+	BOOL8 bClickAccepts;	// clicking a row presses A (menus); FALSE for settings, where it only selects
+} _WprMouseList_t;
+
+static const _WprMouseList_t _aWprMouseLists[] = {
+	{ WPR_DATATYPES_SCREENS_SOUND_OPTIONS,		_MENU_ITEMS_SS_START_OFFSET,	_MENU_ITEMS_SS_COUNT,		FALSE },
+	{ WPR_DATATYPES_SCREENS_PROFILE_SETTINGS,	_MENU_ITEMS_PS_START_OFFSET,	_MENU_ITEMS_PS_COUNT,		TRUE },
+	{ WPR_DATATYPES_SCREENS_ADVANCED_SETTINGS,	_MENU_ITEMS_AS_START_OFFSET,	_MENU_ITEMS_AS_COUNT,		FALSE },
+	{ WPR_DATATYPES_SCREENS_LAUNCH,				_MENU_ITEMS_LM_START_OFFSET,	_MENU_ITEMS_LM_COUNT,		TRUE },
+	{ WPR_DATATYPES_SCREENS_PICK_COLOR,			_MENU_ITEMS_PC_START_OFFSET,	GAMESAVE_MP_COLORS_COUNT,	TRUE },
+	{ WPR_DATATYPES_SCREENS_MULTI_TYPE,			_MENU_ITEMS_MT_START_OFFSET,	_MENU_ITEMS_MT_COUNT,		FALSE },
+	{ WPR_DATATYPES_SCREENS_MULTI_EDIT_TYPES,	_MENU_ITEMS_ME_START_OFFSET,	_MENU_ITEMS_ME_COUNT,		FALSE },
+	{ WPR_DATATYPES_SCREENS_MULTI_RULES,		_MENU_ITEMS_MR_START_OFFSET,	_MENU_ITEMS_MR_COUNT,		FALSE },
+	{ WPR_DATATYPES_SCREENS_ERROR_LOAD,			_MENU_ITEMS_EL_START_OFFSET,	_MENU_ITEMS_EL_COUNT,		TRUE },
+	{ WPR_DATATYPES_SCREENS_WARNING_FORMATCARD,	_MENU_ITEMS_FC_START_OFFSET,	_MENU_ITEMS_FC_COUNT,		TRUE },
+	{ WPR_DATATYPES_SCREENS_DIFFICULTY_LEVEL,	_MENU_ITEMS_DL_START_OFFSET,	_MENU_ITEMS_DL_COUNT,		TRUE },
+};
+
+// A tick bar: clicking sets it to the tick under the pointer.
+typedef struct {
+	s32 nItem;
+	s32 nCurTicks, nMaxTicks;
+	f32 fX0, fTickWidth;	// render pixels
+} _WprMouseSlider_t;
+
 static BOOL _bWprMouseDrawing = FALSE;
 static u32 _nWprMouseNotes = 0;
 static _WprMouseNote_t _aWprMouseNotes[ _WPR_MOUSE_MAX_NOTES ];
+static f32 _fWprMouseHalfXRes = 320.0f, _fWprMouseHalfYRes = 240.0f;	// the screen being drawn's ortho viewport
+
+static u32 _nWprMouseSliders = 0, _nWprMouseSlidersDrawn = 0;
+static _WprMouseSlider_t _aWprMouseSliders[ _WPR_MOUSE_MAX_SLIDERS ], _aWprMouseSlidersDrawn[ _WPR_MOUSE_MAX_SLIDERS ];
+
+static u16 _nWprMouseStepsScreen = 0;
 
 static u32 _WprMouse_Context( void ) {
 	return MENUMOUSE_CONTEXT( 'W' + ( _bInGame ? 1 : 0 ), _MenuState.nCurrentScreen );
+}
+
+static const _WprMouseList_t *_WprMouse_FindList( u32 nScreen ) {
+	for( u32 i = 0; i < sizeof( _aWprMouseLists ) / sizeof( _aWprMouseLists[0] ); ++i ) {
+		if( _aWprMouseLists[i].nScreen == nScreen ) {
+			return &_aWprMouseLists[i];
+		}
+	}
+	return NULL;
 }
 
 static void _DrawText( Wpr_DataTypes_TextLayout_t *pText,
@@ -3393,7 +3470,9 @@ static void _DrawText( Wpr_DataTypes_TextLayout_t *pText,
 	_DrawTextImpl( pText, bSelected, fScaleMultiplier, fHalfXRes, fHalfYRes, bDisabled, bDrawSelectedArrows );
 
 	if( _bWprMouseDrawing && _nWprMouseNotes < _WPR_MOUSE_MAX_NOTES ) {
-		const Wpr_DataTypes_ScreenData_t *pScreen = &Wpr_DataTypes_paScreenData[ _MenuState.nCurrentScreen ];
+		// (naming a multiplayer game type draws the profile name screen)
+		u32 nDataScreen = ( _MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_MULTI_NEW_TYPE ) ? WPR_DATATYPES_SCREENS_EDIT_PROFILE_NAME : _MenuState.nCurrentScreen;
+		const Wpr_DataTypes_ScreenData_t *pScreen = &Wpr_DataTypes_paScreenData[ nDataScreen ];
 		if( pScreen->pText && pText >= pScreen->pText && pText < ( pScreen->pText + pScreen->nNumTextElements ) ) {
 			_WprMouseNote_t *pNote = &_aWprMouseNotes[ _nWprMouseNotes++ ];
 			pNote->nElement = (u16)( pText - pScreen->pText );
@@ -3406,9 +3485,13 @@ static void _DrawText( Wpr_DataTypes_TextLayout_t *pText,
 	}
 }
 
-static void _WprMouse_BeginScreenDraw( void ) {
+static void _WprMouse_BeginScreenDraw( f32 fHalfXRes, f32 fHalfYRes ) {
 	_bWprMouseDrawing = TRUE;
 	_nWprMouseNotes = 0;
+	_nWprMouseSliders = 0;
+	_fWprMouseHalfXRes = fHalfXRes;
+	_fWprMouseHalfYRes = fHalfYRes;
+	wpr_drawutils_SetMouseContext( _WprMouse_Context() );
 }
 
 static const _WprMouseNote_t *_WprMouse_FindNote( u32 nElement ) {
@@ -3420,71 +3503,136 @@ static const _WprMouseNote_t *_WprMouse_FindNote( u32 nElement ) {
 	return NULL;
 }
 
-static BOOL _WprMouse_IsItemNote( const _WprMouseNote_t *pNote ) {
-	return pNote && !pNote->bDisabled &&
-		   ( pNote->nType == WPR_DATATYPES_REGULAR || pNote->nType == WPR_DATATYPES_KEYBOARD );
+// A target around the letters queued from nFirstLetter to nEndLetter.
+static BOOL _WprMouse_AddLetterRange( u32 nFirstLetter, u32 nEndLetter, MenuMouse_Kind_e eKind, s32 nIndex ) {
+	f32 fX0, fY0, fX1, fY1;
+	if( !_bWprMouseDrawing || !ftext_GetQueuedLetterBounds( nFirstLetter, nEndLetter, &fX0, &fY0, &fX1, &fY1 ) ) {
+		return FALSE;
+	}
+	f32 fPad = ( fY1 - fY0 ) * 0.2f;
+	menumouse_AddRect( _WprMouse_Context(), fX0 - fPad, fY0 - fPad, fX1 + fPad, fY1 + fPad, eKind, nIndex );
+	return TRUE;
+}
+
+// A target around everything printed since nFirstLetter.
+static BOOL _WprMouse_AddLetters( u32 nFirstLetter, MenuMouse_Kind_e eKind, s32 nIndex ) {
+	return _WprMouse_AddLetterRange( nFirstLetter, ftext_GetQueuedLetterCount(), eKind, nIndex );
+}
+
+// A value printed since nFirstLetter for row nItem: its left half steps left,
+// its right half steps right, like the "< value >" selectors of PC games.
+static void _WprMouse_AddValue( u32 nFirstLetter, s32 nItem ) {
+	f32 fX0, fY0, fX1, fY1;
+	if( !_bWprMouseDrawing || !ftext_GetQueuedLetterBounds( nFirstLetter, ftext_GetQueuedLetterCount(), &fX0, &fY0, &fX1, &fY1 ) ) {
+		return;
+	}
+	f32 fPadY = ( fY1 - fY0 ) * 0.2f, fPadX = ( fY1 - fY0 ) * 1.0f;
+	f32 fMid = ( fX0 + fX1 ) * 0.5f;
+	menumouse_AddRect( _WprMouse_Context(), fX0 - fPadX, fY0 - fPadY, fMid, fY1 + fPadY, MENUMOUSE_LEFT, nItem );
+	menumouse_AddRect( _WprMouse_Context(), fMid, fY0 - fPadY, fX1 + fPadX, fY1 + fPadY, MENUMOUSE_RIGHT, nItem );
+}
+
+// A rectangle in ortho viewport units (origin at the centre, y up).
+static void _WprMouse_AddOrthoRect( f32 fX0, f32 fY0, f32 fX1, f32 fY1, MenuMouse_Kind_e eKind, s32 nIndex ) {
+	if( _bWprMouseDrawing ) {
+		menumouse_AddRect( _WprMouse_Context(),
+						   _fWprMouseHalfXRes + fX0, _fWprMouseHalfYRes - fY0,
+						   _fWprMouseHalfXRes + fX1, _fWprMouseHalfYRes - fY1, eKind, nIndex );
+	}
+}
+
+// The picture wpr_drawutils_DrawTextureToScreen draws with the same arguments.
+static void _WprMouse_AddTexture( f32 fCenterX, f32 fCenterY, f32 fHeight, MenuMouse_Kind_e eKind, s32 nIndex ) {
+	f32 fHalfX = 0.5f * ( fHeight * _fWprMouseHalfYRes / _fWprMouseHalfXRes );
+	f32 fHalfY = 0.5f * fHeight;
+	_WprMouse_AddOrthoRect( ( fCenterX - fHalfX ) * _fWprMouseHalfXRes, ( fCenterY + fHalfY ) * _fWprMouseHalfYRes,
+							( fCenterX + fHalfX ) * _fWprMouseHalfXRes, ( fCenterY - fHalfY ) * _fWprMouseHalfYRes, eKind, nIndex );
+}
+
+// A mesh drawn by wpr_drawutils_DrawMesh_XlatOnly, from its bounding box.
+static void _WprMouse_AddMesh( const Wpr_DataTypes_MeshLayout_t *pLayout, f32 fScaleMultiplier, MenuMouse_Kind_e eKind, s32 nIndex ) {
+	if( !pLayout->pMeshInst || !pLayout->pMeshInst->m_pMesh ) {
+		return;
+	}
+	const FMesh_t *pMesh = pLayout->pMeshInst->m_pMesh;
+	f32 fScale = pLayout->fScale * fScaleMultiplier;
+	f32 fX = pLayout->fBiPolarUnitX * _fWprMouseHalfXRes;
+	f32 fY = pLayout->fBiPolarUnitY * _fWprMouseHalfYRes;
+	f32 fMinX = pMesh->vBoundBoxMin_MS.x, fMaxX = pMesh->vBoundBoxMax_MS.x;
+	f32 fMinY = pMesh->vBoundBoxMin_MS.y, fMaxY = pMesh->vBoundBoxMax_MS.y;
+	if( fMaxX - fMinX < 0.001f || fMaxY - fMinY < 0.001f ) {
+		// no usable box: the bounding sphere
+		f32 fR = pMesh->BoundSphere_MS.m_fRadius;
+		fMinX = pMesh->BoundSphere_MS.m_Pos.x - fR;	fMaxX = pMesh->BoundSphere_MS.m_Pos.x + fR;
+		fMinY = pMesh->BoundSphere_MS.m_Pos.y - fR;	fMaxY = pMesh->BoundSphere_MS.m_Pos.y + fR;
+	}
+	_WprMouse_AddOrthoRect( fX + fMinX * fScale, fY + fMaxY * fScale, fX + fMaxX * fScale, fY + fMinY * fScale, eKind, nIndex );
+}
+
+// A wpr_drawutils_DrawTickMarks bar (same arguments) for row nItem.
+static void _WprMouse_AddSlider( s32 nItem, u32 nCurTicks, u32 nMaxTicks, f32 fLowerX, f32 fLowerY, f32 fHeight, f32 fSpaceBetweenTicks ) {
+	if( !_bWprMouseDrawing || _nWprMouseSliders >= _WPR_MOUSE_MAX_SLIDERS || !nMaxTicks ) {
+		return;
+	}
+	f32 fDeltaX = fSpaceBetweenTicks * _fWprMouseHalfXRes;
+	f32 fX0 = fLowerX * _fWprMouseHalfXRes;
+	f32 fY0 = fLowerY * _fWprMouseHalfYRes;
+	f32 fY1 = fY0 + fHeight * _fWprMouseHalfYRes;
+	f32 fPadY = ( fY1 - fY0 ) * 0.25f;
+
+	_WprMouseSlider_t *pSlider = &_aWprMouseSliders[ _nWprMouseSliders ];
+	pSlider->nItem = nItem;
+	pSlider->nCurTicks = (s32)nCurTicks;
+	pSlider->nMaxTicks = (s32)nMaxTicks;
+	pSlider->fX0 = _fWprMouseHalfXRes + fX0;
+	pSlider->fTickWidth = fDeltaX;
+	_WprMouse_AddOrthoRect( fX0 - fDeltaX, fY1 + fPadY, fX0 + fDeltaX * ( nMaxTicks + 1 ), fY0 - fPadY, MENUMOUSE_SLIDER, (s32)_nWprMouseSliders );
+	++_nWprMouseSliders;
 }
 
 static void _WprMouse_AddNoteTarget( const _WprMouseNote_t *pNote, s32 nItemIndex ) {
-	f32 fX0, fY0, fX1, fY1;
-	if( ftext_GetQueuedLetterBounds( pNote->nFirstLetter, pNote->nEndLetter, &fX0, &fY0, &fX1, &fY1 ) ) {
-		f32 fPad = ( fY1 - fY0 ) * 0.2f;
-		menumouse_AddRect( _WprMouse_Context(), fX0 - fPad, fY0 - fPad, fX1 + fPad, fY1 + fPad, MENUMOUSE_ITEM, nItemIndex );
-	}
+	_WprMouse_AddLetterRange( pNote->nFirstLetter, pNote->nEndLetter, MENUMOUSE_ITEM, nItemIndex );
 }
 
 static void _WprMouse_EndScreenDraw( void ) {
 	if( !_bWprMouseDrawing ) {
 		return;
 	}
-	_bWprMouseDrawing = FALSE;
 
-	if( _MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_EDIT_PROFILE_NAME ) {
+	fang_MemCopy( _aWprMouseSlidersDrawn, _aWprMouseSliders, sizeof( _aWprMouseSliders ) );
+	_nWprMouseSlidersDrawn = _nWprMouseSliders;
+
+	if( _MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_EDIT_PROFILE_NAME ||
+		_MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_MULTI_NEW_TYPE ) {
 		// the on-screen keyboard: every key, whichever is selected
 		for( u32 i = 0; i < _nWprMouseNotes; ++i ) {
 			if( _aWprMouseNotes[i].nType == WPR_DATATYPES_KEYBOARD && _aWprMouseNotes[i].nElement >= _MENU_ITEMS_PN_START_OFFSET ) {
 				_WprMouse_AddNoteTarget( &_aWprMouseNotes[i], (s32)_aWprMouseNotes[i].nElement - _MENU_ITEMS_PN_START_OFFSET );
 			}
 		}
-		return;
-	}
-
-	// exactly one element drawn selected anchors the item run
-	const _WprMouseNote_t *pSelected = NULL;
-	for( u32 i = 0; i < _nWprMouseNotes; ++i ) {
-		if( _aWprMouseNotes[i].bSelected && _WprMouse_IsItemNote( &_aWprMouseNotes[i] ) ) {
-			if( pSelected ) {
-				return;
+	} else {
+		const _WprMouseList_t *pList = _WprMouse_FindList( _MenuState.nCurrentScreen );
+		if( pList ) {
+			for( s32 nItem = 0; nItem < (s32)pList->nCount; ++nItem ) {
+				const _WprMouseNote_t *pNote = _WprMouse_FindNote( pList->nFirstElement + nItem );
+				if( pNote && !pNote->bDisabled && pNote->nType == WPR_DATATYPES_REGULAR ) {
+					_WprMouse_AddNoteTarget( pNote, nItem );
+				}
 			}
-			pSelected = &_aWprMouseNotes[i];
+			menumouse_WidenItemRows( _WprMouse_Context() );
 		}
-	}
-	if( !pSelected ) {
-		return;
 	}
 
-	s32 nSelectedElement = pSelected->nElement;
-	s32 nFirst = nSelectedElement, nLast = nSelectedElement;
-	while( nFirst > 0 && _WprMouse_IsItemNote( _WprMouse_FindNote( nFirst - 1 ) ) ) {
-		--nFirst;
-	}
-	while( _WprMouse_IsItemNote( _WprMouse_FindNote( nLast + 1 ) ) ) {
-		++nLast;
-	}
-	for( s32 nElement = nFirst; nElement <= nLast; ++nElement ) {
-		s32 nItem = (s32)_MenuState.nCurItemIndex + ( nElement - nSelectedElement );
-		if( nItem >= 0 ) {
-			_WprMouse_AddNoteTarget( _WprMouse_FindNote( nElement ), nItem );
-		}
-	}
-	menumouse_WidenItemRows( _WprMouse_Context() );
+	_bWprMouseDrawing = FALSE;
+	wpr_drawutils_SetMouseContext( 0 );
 }
 
 // Makes nItemIndex current as keyboard navigation would.
 static void _WprMouse_SelectItem( s32 nItemIndex ) {
 	_MenuState.nCurItemIndex = (s8)nItemIndex;
 
-	if( _MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_EDIT_PROFILE_NAME ) {
+	if( _MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_EDIT_PROFILE_NAME ||
+		_MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_MULTI_NEW_TYPE ) {
 		// the keyboard screen also tracks the row and column
 		s32 nRemaining = nItemIndex;
 		for( u32 nRow = 0; nRow < _MenuState.nPNNumRows; ++nRow ) {
@@ -3504,27 +3652,64 @@ static void _WprMouse_SelectItem( s32 nItemIndex ) {
 static void _WprMouse_Apply( void ) {
 	_bWprMouseAccept = _bWprMouseBack = _bWprMouseX = _bWprMouseY = FALSE;
 
+	if( _nWprMouseStepsScreen != _MenuState.nCurrentScreen ) {
+		// steps never outlive the screen they were clicked on
+		_nWprMouseLeftRight = _nWprMouseUpDown = 0;
+		_nWprMouseStepsScreen = _MenuState.nCurrentScreen;
+	}
+
 	MenuMouse_Input_t Input;
 	if( CMsgBox::IsActive() || !menumouse_Poll( _WprMouse_Context(), &Input ) ) {
 		return;	// a message box owns the mouse (CMsgBox::_Work)
 	}
 
-	if( Input.bOverTarget && Input.eKind == MENUMOUSE_ITEM && ( Input.bMoved || Input.bLeftClick ) &&
-		Input.nIndex != _MenuState.nCurItemIndex ) {
-		_WprMouse_SelectItem( Input.nIndex );
+	if( Input.bMoved && _MenuState.nCurrentScreen == WPR_DATATYPES_SCREENS_MAIN_MENU && !_MenuState.bFadeScreen ) {
+		_MenuState.fModeTimer = 0.0f;	// a moving mouse is someone at the menu: no attract demo
+	}
+
+	// hovering (or clicking) anything that belongs to a row selects the row
+	if( Input.bOverTarget && ( Input.bMoved || Input.bLeftClick ) ) {
+		s32 nRow = -1;
+		if( Input.eKind == MENUMOUSE_ITEM || Input.eKind == MENUMOUSE_LEFT || Input.eKind == MENUMOUSE_RIGHT ) {
+			nRow = Input.nIndex;
+		} else if( Input.eKind == MENUMOUSE_SLIDER && Input.nIndex < (s32)_nWprMouseSlidersDrawn ) {
+			nRow = _aWprMouseSlidersDrawn[ Input.nIndex ].nItem;
+		}
+		if( nRow >= 0 && nRow != _MenuState.nCurItemIndex ) {
+			_WprMouse_SelectItem( nRow );
+		}
 	}
 
 	if( Input.bLeftClick ) {
 		if( Input.bOverTarget ) {
+			const _WprMouseList_t *pList = _WprMouse_FindList( _MenuState.nCurrentScreen );
 			switch( Input.eKind ) {
 			case MENUMOUSE_ITEM:
+				// settings rows only select; menu rows (and lists without a table: main menu, profiles) accept
+				_bWprMouseAccept = !pList || pList->bClickAccepts;
+				break;
 			case MENUMOUSE_ACCEPT:		_bWprMouseAccept = TRUE;	break;
 			case MENUMOUSE_BACK:		_bWprMouseBack = TRUE;		break;
 			case MENUMOUSE_BUTTON_X:	_bWprMouseX = TRUE;			break;
 			case MENUMOUSE_BUTTON_Y:	_bWprMouseY = TRUE;			break;
+			case MENUMOUSE_LEFT:		_nWprMouseLeftRight = -1;	break;
+			case MENUMOUSE_RIGHT:		_nWprMouseLeftRight = +1;	break;
+			case MENUMOUSE_UP:			_nWprMouseUpDown = -1;		break;
+			case MENUMOUSE_DOWN:		_nWprMouseUpDown = +1;		break;
+			case MENUMOUSE_SLIDER:
+				if( Input.nIndex < (s32)_nWprMouseSlidersDrawn ) {
+					const _WprMouseSlider_t *pSlider = &_aWprMouseSlidersDrawn[ Input.nIndex ];
+					s32 nTicks = (s32)( ( Input.fPointerX - pSlider->fX0 ) / pSlider->fTickWidth + 1.0f );
+					FMATH_CLAMP( nTicks, 0, pSlider->nMaxTicks );
+					_nWprMouseLeftRight = nTicks - pSlider->nCurTicks;
+				}
+				break;
+			default:
+				break;
 			}
-		} else if( !Input.bContextHasItems ) {
-			// a screen with nothing to point at (a message, "press A"): any click continues
+		} else if( !Input.bContextHasItems && !( _MenuState.nButtonDrawMask & WPR_DATATYPES_DRAW_B_BUTTON_ONLY ) ) {
+			// a message with only "continue" (or no prompt at all): any click continues. Where
+			// Back is offered too, a stray click must not answer a question such as "delete?".
 			_bWprMouseAccept = TRUE;
 		}
 	}
@@ -3535,9 +3720,10 @@ static void _WprMouse_Apply( void ) {
 		fkbm_ConsumeMenuClicks();
 	}
 
-	if( ( _bWprMouseAccept || _bWprMouseBack || _bWprMouseX || _bWprMouseY ) && _MenuState.nControllerIndex < 0 ) {
+	if( ( _bWprMouseAccept || _bWprMouseBack || _bWprMouseX || _bWprMouseY || _nWprMouseLeftRight || _nWprMouseUpDown ) &&
+		_MenuState.nControllerIndex < 0 ) {
 		// screens that wait for a controller to claim them: keyboard and mouse are port 0
-		_MenuState.nControllerIndex = 0;
+		_MenuState.nControllerIndex = _WPR_MOUSE_CONTROLLER;
 	}
 }
 
@@ -3955,8 +4141,17 @@ static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 	// draw the highlight behind the selected world
 	Wpr_DataTypes_MeshLayout_t Layout, *pCurrent;
 	Layout.pMeshInst = wpr_datatypes_FindMeshInst( "gfh_logo05", _nNumMeshes, _paMeshInsts );
+#if FANG_PLATFORM_WIN
+	// PC port: "Quit Game" sits one row below Multiplayer, which has a mesh; it doesn't
+	Wpr_DataTypes_MeshLayout_t QuitLayout = pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_MULTI];
+	QuitLayout.fBiPolarUnitY += QuitLayout.fBiPolarUnitY - pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_SINGLE].fBiPolarUnitY;
+#endif
 	if( Layout.pMeshInst ) {
+#if FANG_PLATFORM_WIN
+		pCurrent = ( _MenuState.nCurItemIndex == _MENU_ITEMS_MM_QUIT ) ? &QuitLayout : &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MenuState.nCurItemIndex];
+#else
 		pCurrent = &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MenuState.nCurItemIndex];
+#endif
 
 		Layout.fBiPolarUnitX = pCurrent->fBiPolarUnitX;
 		Layout.fBiPolarUnitY = pCurrent->fBiPolarUnitY;
@@ -3973,6 +4168,24 @@ static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 		_MENU_ITEMS_MM_START_OFFSET + _MenuState.nCurItemIndex,
 		FALSE,
         fScaleMultiplier, fHalfXRes, fHalfYRes );
+
+#if FANG_PLATFORM_WIN
+	// PC port: the menu entries are meshes - point at them with the mouse by their bounds
+	_WprMouse_AddMesh( &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_SINGLE], fScaleMultiplier, MENUMOUSE_ITEM, _MENU_ITEMS_MM_SINGLE );
+	_WprMouse_AddMesh( &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_MULTI], fScaleMultiplier, MENUMOUSE_ITEM, _MENU_ITEMS_MM_MULTI );
+
+	// PC port: "Quit Game", as text (there's no mesh for it), placed like the entries above
+	{
+		BOOL bSelected = ( _MenuState.nCurItemIndex == _MENU_ITEMS_MM_QUIT );
+		u32 nFirstLetter = ftext_GetQueuedLetterCount();
+		ftext_Printf( ( QuitLayout.fBiPolarUnitX + 1.0f ) * 0.5f, ( 1.0f - QuitLayout.fBiPolarUnitY ) * 0.375f - 0.022f,
+					  L"%ls~f1~C%ls~w0~aC~s1.35%ls",
+					  bSelected ? WprDataTypes_pwszHiLightedBlink : L"",
+					  bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszBlueTextColor,
+					  L"Quit Game" );
+		_WprMouse_AddLetters( nFirstLetter, MENUMOUSE_ITEM, _MENU_ITEMS_MM_QUIT );
+	}
+#endif
         
 	if( _MenuState.bFadeScreen ) {
 		f32 fUnitPercent = _MenuState.fModeTimer * (1.0f/_TOTAL_FADE_IN_TIME);
@@ -4031,6 +4244,14 @@ static void _MainMenu_ExitDecisions( Wpr_DataTypes_NavCode_e nNavCode ) {
 #endif
 			fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_SUCCESS] );
 			break;
+
+#if FANG_PLATFORM_WIN
+		case _MENU_ITEMS_MM_QUIT:
+			// PC port: leave the game (the launcher closes with it)
+			fsndfx_Play2D( _ahSounds[WPR_DATATYPES_SOUNDS_SUCCESS] );
+			gameloop_ScheduleExit();
+			break;
+#endif
 
 		case _MENU_ITEMS_MM_MULTI:
 			_MenuState.nMode = WPR_DATATYPES_MODES_MULTIPLAYER;
@@ -4144,6 +4365,12 @@ static void _SoundSettings_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 f
 						  fScaleMultiplier, fHalfXRes, fHalfYRes );
 
 	
+	// PC port: the level bars can be clicked
+	_WprMouse_AddSlider( _MENU_ITEMS_SS_SOUND, _MenuState.nSSNumSoundTicks, (_MENU_ITEMS_SS_NUM_TICKS-1),
+						 -0.55802816f, -0.0060718199238181114f, 0.19267919100821018f, 0.063015616498887539f );
+	_WprMouse_AddSlider( _MENU_ITEMS_SS_MUSIC, _MenuState.nSSNumMusicTicks, (_MENU_ITEMS_SS_NUM_TICKS-1),
+						 -0.55802816f, -0.45566194737330079f, 0.19267919100821018f, 0.063015616498887539f );
+
 	// draw the tick marks for the 2 level boxes
 	wpr_drawutils_DrawTickMarks( _MenuState.nSSNumSoundTicks,
 					(_MENU_ITEMS_SS_NUM_TICKS-1),
@@ -4656,6 +4883,7 @@ static void _AdvSettings_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHa
 
 		if( i >= _MENU_ITEMS_AS_START_OFFSET ) {
 			nItem = i - _MENU_ITEMS_AS_START_OFFSET;
+			u32 nValueFirstLetter = ftext_GetQueuedLetterCount();	// PC port: the value is clickable
 			switch( nItem  ) {
 
 			// draw on / off text
@@ -4707,10 +4935,11 @@ static void _AdvSettings_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHa
 							L'C',
 							pScreen->pText[i].fScale, 
 							_MenuState.bASFourWayQuickSelect ? _apwszPhrases[WPR_DATATYPES_PHRASES_4WAY] : _apwszPhrases[WPR_DATATYPES_PHRASES_2WAY] );
-				break;		
+				break;
 			}
+			_WprMouse_AddValue( nValueFirstLetter, (s32)nItem );	// PC port
 		}
-	}	
+	}
 }
 
 static void _AdvSettings_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfYRes ) {
@@ -4721,6 +4950,14 @@ static void _AdvSettings_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHa
 						  &_paTexInsts[WPR_DATATYPES_TEXTURES_ARROW],
 						  fScaleMultiplier, fHalfXRes, fHalfYRes );
 	
+	// PC port: the bars can be clicked
+#if WPR_DATATYPES_XBOX_GRAPHICS_ON
+	_WprMouse_AddSlider( _MENU_ITEMS_AS_VIBRATION, _MenuState.nASVibrationTicks, (_MENU_ITEMS_AS_NUM_TICKS-1),
+						 _ADV_SETTINGS_TICK_X, _ADV_SETTINGS_FFB_TICK_Y, _ADV_SETTINGS_TICK_HEIGHT, _ADV_SETTINGS_TICK_SPACE );
+#endif
+	_WprMouse_AddSlider( _MENU_ITEMS_AS_LOOK_SENSITIVITY, _MenuState.nASLookSensitivity, (_MENU_ITEMS_AS_NUM_TICKS-1),
+						 _ADV_SETTINGS_TICK_X, _ADV_SETTINGS_LOOK_TICK_Y, _ADV_SETTINGS_TICK_HEIGHT, _ADV_SETTINGS_TICK_SPACE );
+
 	// draw the tick marks for the 2 boxes
 #if WPR_DATATYPES_XBOX_GRAPHICS_ON
 	wpr_drawutils_DrawTickMarks( _MenuState.nASVibrationTicks,
@@ -5932,6 +6169,7 @@ static void _PickLevel_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 					 -0.0f, -0.10f,
 					 0.65f,
                      fScaleMultiplier, fHalfXRes, fHalfYRes );
+	_WprMouse_AddTexture( -0.0f, -0.10f, 0.65f, MENUMOUSE_ACCEPT, -1 );	// PC port: click the level to play it
 	// draw the inactive screenshots
 	if( pProfile->nCurrentLevel > 1 ) {
 		s32 nLeftIndex = _MenuState.nCurItemIndex - 1;
@@ -5944,6 +6182,7 @@ static void _PickLevel_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 						 -0.45f, -0.475f,
 						 0.35f,
 						 fScaleMultiplier, fHalfXRes, fHalfYRes );
+		_WprMouse_AddTexture( -0.45f, -0.475f, 0.35f, MENUMOUSE_LEFT, -1 );	// PC port
 
 		s32 nRightIndex = _MenuState.nCurItemIndex + 1;
 		if( nRightIndex >= pProfile->nCurrentLevel ) {
@@ -5955,6 +6194,7 @@ static void _PickLevel_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 							 0.45f, -0.475f,
 							 0.35f,
 							 fScaleMultiplier, fHalfXRes, fHalfYRes );
+			_WprMouse_AddTexture( 0.45f, -0.475f, 0.35f, MENUMOUSE_RIGHT, -1 );	// PC port
 		}		
 	}
 
@@ -6246,12 +6486,14 @@ static void _SelectMU_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 		FALSE,
         fScaleMultiplier, fHalfXRes, fHalfYRes );
 
+	u32 nNameFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 	ftext_Printf( _MU_SELECT_DISPLAY_NAME_X, _MU_SELECT_DISPLAY_NAME_Y,
-			L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
+			L"~f1~C%ls~w0~a%lc~s%.2f%ls",
 			pEntry->bDeviceUnusable ? WprDataTypes_pwszGrayTextColor2 : WprDataTypes_pwszWhiteTextColor,
 			L'C',
-			_MU_SELECT_DISPLAY_NAME_SCALE, 
+			_MU_SELECT_DISPLAY_NAME_SCALE,
 			pEntry->pwszDisplayName );
+	_WprMouse_AddLetters( nNameFirstLetter, MENUMOUSE_ACCEPT, -1 );	// PC port: clicking the location picks it
 	
 	if( pEntry->pDeviceInfo ) {		
 #if WPR_DATATYPES_XBOX_GRAPHICS_ON
@@ -6736,7 +6978,9 @@ static void _SelectProfile_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 f
 			TempTextLayout.pwszText = _apwszPhrases[WPR_DATATYPES_PHRASES_CREATE_NEW_PROFILE];
 
 			bSelected = (_MenuState.nCurItemIndex == 0);
+			u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 			_DrawText( &TempTextLayout, bSelected, fScaleMultiplier, fHalfXRes, fHalfYRes );
+			_WprMouse_AddLetters( nFirstLetter, MENUMOUSE_ITEM, 0 );	// PC port
 
 			if( bSelected ) {
 				wpr_drawutils_DrawSelectionArrows( &TempTextLayout,
@@ -6778,9 +7022,11 @@ static void _SelectProfile_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 f
 	for( i=nStartOffset; i < nLastEntry; i++ ) {
 		_SafeCopyFStorageName( Wpr_DataTypes_wszTempString, _MenuState.aPPProfileInfos[nIndex].wszName );
 		bSelected = ( _MenuState.bPPRoomForNewProfiles ? (_MenuState.nCurItemIndex == (i+1)) : (_MenuState.nCurItemIndex == i) );
-		_DrawText( &TempTextLayout, 
+		u32 nFirstLetter = ftext_GetQueuedLetterCount();	// PC port
+		_DrawText( &TempTextLayout,
 			bSelected,
 			fScaleMultiplier, fHalfXRes, fHalfYRes );
+		_WprMouse_AddLetters( nFirstLetter, MENUMOUSE_ITEM, _MenuState.bPPRoomForNewProfiles ? (s32)(i+1) : (s32)i );	// PC port
 
 		if( bSelected ) {
 			nLen = fclib_wcslen( Wpr_DataTypes_wszTempString );
@@ -7095,6 +7341,7 @@ static void _MultiJoin_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 	// draw the state specific text
 	for( i=0; i < MAX_PLAYERS; i++ ) {
 		pTextLayout = &pScreen->pText[i + _MENU_ITEMS_MJ_PLAYER_HEADING_OFFSET];
+		u32 nSectionFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 
 		switch( _MenuState.aMJSections[i].nState ) {
 
@@ -7120,14 +7367,19 @@ static void _MultiJoin_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 
 			// print the profile name
 			_SafeCopyFStorageName( Wpr_DataTypes_wszTempString, _MenuState.aMJSections[i].pProfile->m_SaveInfo.wszProfileName, _MAX_MU_NAME_DISPLAY_LEN );
+			nSectionFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 			ftext_Printf( pTextLayout->fUnitX,
-				pTextLayout->fUnitY + 0.07f, 
+				pTextLayout->fUnitY + 0.07f,
 				L"~f1~w0~ac~s%.2f~C%ls{ ~C%ls~B7%ls~B0 ~C%ls}",
 				( fclib_wcslen( Wpr_DataTypes_wszTempString ) < 10 ) ? pTextLayout->fScale : pTextLayout->fScale * 0.94f,
 				WprDataTypes_pwszBlueTextColor,
 				WprDataTypes_pwszWhiteTextColor,
-				Wpr_DataTypes_wszTempString, 
+				Wpr_DataTypes_wszTempString,
 				WprDataTypes_pwszBlueTextColor );
+			if( i == _WPR_MOUSE_CONTROLLER ) {
+				_WprMouse_AddValue( nSectionFirstLetter, -1 );	// PC port: "{ profile }" steps through the profiles
+			}
+			nSectionFirstLetter = ftext_GetQueuedLetterCount();
 
 			// print the location heading and name
 			nDeviceIndex = _GET_JOIN_DEVICE_INDEX( _MenuState.aMJSections[i].nProfileKey );
@@ -7204,6 +7456,11 @@ static void _MultiJoin_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 		default:
 			FASSERT_NOW;
 			break;
+		}
+
+		// PC port: the rest of the mouse's own section - "press A to join / accept / proceed / continue" - presses A
+		if( i == _WPR_MOUSE_CONTROLLER ) {
+			_WprMouse_AddLetters( nSectionFirstLetter, MENUMOUSE_ACCEPT, -1 );
 		}
 	}
 }
@@ -7644,13 +7901,15 @@ static void _MultiType_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 			nItem = i - _MENU_ITEMS_MT_START_OFFSET;
 
 			if( nItem == _MENU_ITEMS_MT_TYPE ) {
+				u32 nValueFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 				ftext_Printf( _MULTIPLAYER_TYPES_X,
-							pScreen->pText[i].fUnitY,
-							L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
-							bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszGrayTextColor,
-							L'C',
-							pScreen->pText[i].fScale * 0.8f,
-							_MT_GetTypeName( _MenuState.nMTType ) );
+					pScreen->pText[i].fUnitY,
+					L"~f1~C%ls~w0~a%lc~s%.2f%ls",
+					bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszGrayTextColor,
+					L'C',
+					pScreen->pText[i].fScale * 0.8f,
+					_MT_GetTypeName( _MenuState.nMTType ) );
+				_WprMouse_AddValue( nValueFirstLetter, (s32)nItem );	// PC port
 
 				// If this type comes from a user profile, print the location info
 				s32 nRuleIndex = 0;
@@ -7690,13 +7949,15 @@ static void _MultiType_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalf
 				}
 			} else {
 				// Play Mode
+				u32 nValueFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 				ftext_Printf( _MULTIPLAYER_TYPES_X,
 							pScreen->pText[i].fUnitY,
-							L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
+							L"~f1~C%ls~w0~a%lc~s%.2f%ls",
 							bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszGrayTextColor,
 							L'C',
-							pScreen->pText[i].fScale * 0.8f, 
+							pScreen->pText[i].fScale * 0.8f,
 							_MenuState.nMTMode ? _apwszPhrases[WPR_DATATYPES_PHRASES_TEAM] : _apwszPhrases[WPR_DATATYPES_PHRASES_INDIVIDUAL] );
+				_WprMouse_AddValue( nValueFirstLetter, (s32)nItem );	// PC port
 			}
 		}
 	}
@@ -8133,13 +8394,15 @@ static void _MultiEditType_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 f
 
 			if( nItem == _MENU_ITEMS_ME_PROFILE ) {
 				_SafeCopyString( wszBuf, pProfile->m_SaveInfo.wszProfileName, 24, 11 );
+				u32 nValueFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 				ftext_Printf( _MULTIPLAYER_TYPES_X,
 					pScreen->pText[i].fUnitY,
-					L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
+					L"~f1~C%ls~w0~a%lc~s%.2f%ls",
 					bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszGrayTextColor,
 					L'C',
 					pScreen->pText[i].fScale * 0.8f,
 					wszBuf );
+				_WprMouse_AddValue( nValueFirstLetter, (s32)nItem );	// PC port
 
 				// print the location heading & location
 				_SafeCopyString( wszBuf, pProfile->m_SaveInfo.wszCardName, 24, 15 );
@@ -8161,13 +8424,15 @@ static void _MultiEditType_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 f
 				else
 					pwszName = pProfile->m_Data.aMultiPlayerRules[_MenuState.nMEType].wszGameName;
 
+				u32 nValueFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 				ftext_Printf( _MULTIPLAYER_TYPES_X,
 					pScreen->pText[i].fUnitY,
-					L"~f1~C%ls~w0~a%lc~s%.2f%ls", 
+					L"~f1~C%ls~w0~a%lc~s%.2f%ls",
 					bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszGrayTextColor,
 					L'C',
-					pScreen->pText[i].fScale * 0.8f, 
+					pScreen->pText[i].fScale * 0.8f,
 					pwszName );
+				_WprMouse_AddValue( nValueFirstLetter, (s32)nItem );	// PC port
 
 				// Print the game type
 				if ( pProfile->m_Data.nMPRulesCount > 0 ) {
@@ -8720,6 +8985,7 @@ static void _MultiRules_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHal
 		// draw the options
 		if( i >= _MENU_ITEMS_MR_START_OFFSET ) {
 			nItem = i - _MENU_ITEMS_MR_START_OFFSET;
+			u32 nValueFirstLetter = ftext_GetQueuedLetterCount();	// PC port: the value is clickable
 
 			switch( nItem ) {
 
@@ -8865,6 +9131,9 @@ static void _MultiRules_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHal
 					pScreen->pText[i].fScale,
 					_MenuState.MR_WorkingRules.nFlags & GAMESAVE_RULE_FLAGS_BOTS_ON_WHEN_NOT_TETHERED );
 				break;
+			}
+			if( !bDisabled ) {
+				_WprMouse_AddValue( nValueFirstLetter, (s32)nItem );	// PC port
 			}
 		}
 	}
@@ -9189,7 +9458,8 @@ static void _MultiLevel_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHal
 					 &pLevelSelect->paTexInsts[_MenuState.nCurItemIndex],
 					 -0.0f, -0.12f,
 					 0.70f,
-                     fScaleMultiplier, fHalfXRes, fHalfYRes );	
+                     fScaleMultiplier, fHalfXRes, fHalfYRes );
+	_WprMouse_AddTexture( -0.0f, -0.12f, 0.70f, MENUMOUSE_ACCEPT, -1 );	// PC port: click the level to play it
 
 	// draw the inactive screenshots
 	if( pLevelSelect->nNumLevels > 1 ) {
@@ -9203,6 +9473,7 @@ static void _MultiLevel_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHal
 						 -0.45f, -0.12f,
 						 0.40f,
 						 fScaleMultiplier, fHalfXRes, fHalfYRes );
+		_WprMouse_AddTexture( -0.45f, -0.12f, 0.40f, MENUMOUSE_LEFT, -1 );	// PC port
 
 		s32 nRightIndex = _MenuState.nCurItemIndex + 1;
 		if( nRightIndex >= (s32)pLevelSelect->nNumLevels ) {
@@ -9214,6 +9485,7 @@ static void _MultiLevel_DrawFDraw( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHal
 							 0.45f, -0.12f,
 							 0.40f,
 							 fScaleMultiplier, fHalfXRes, fHalfYRes );
+			_WprMouse_AddTexture( 0.45f, -0.12f, 0.40f, MENUMOUSE_RIGHT, -1 );	// PC port
 		}		
 	}
 

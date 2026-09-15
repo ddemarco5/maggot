@@ -33,11 +33,13 @@
 #include "game.h"
 #include "pausescreen.h"
 #include "buttonprompts.h"	// PC port
+#include "menumouse.h"	// PC port
 
 //====================
 // private definitions
 
 #define _NUM_CONTROLLERS				( 4 )
+#define _MOUSE_CONTEXT					MENUMOUSE_CONTEXT( 0x534f, 0 )	// PC port: 'SO'
 #define _SAVE_OFF_CONTROLLER_MAPPINGS	FALSE
 #define _NUM_MENU_ITEMS					2
 #define _STARTUP_OPTIONS_CSVNAME		"startopts$"
@@ -304,7 +306,6 @@ static void _SwitchToMode( _StartupOptionsMode_e eNewMode ) {
 static BOOL _Work( void ) {
 	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
 #if FANG_PLATFORM_WIN
-	fkbm_UseClickAsAccept();	// PC port
 #endif
 
 	FASSERT( _bSystemInitialized );
@@ -341,8 +342,28 @@ static void _SelectionModeWork( void ) {
 	// Gamecube needs some special technology
 	gamepad_Sample();
 
+	// PC port: the mouse - pointing at a question selects it, clicking its answer
+	// changes it, clicking Accept (or anywhere, when there is nothing to answer) accepts
+	BOOL bMouseAccept = FALSE, bMouseToggle = FALSE;
+	MenuMouse_Input_t Mouse;
+	if( menumouse_Poll( _MOUSE_CONTEXT, &Mouse ) ) {
+		if( Mouse.bOverTarget && ( Mouse.bMoved || Mouse.bLeftClick ) && Mouse.nIndex >= 0 && Mouse.nIndex < _NUM_MENU_ITEMS &&
+			_aMenuItems[ Mouse.nIndex ].bDisplayItem ) {
+			_nCurrentSelection = (u32)Mouse.nIndex;
+		}
+		if( Mouse.bLeftClick ) {
+			if( Mouse.bOverTarget ) {
+				bMouseAccept = ( Mouse.eKind == MENUMOUSE_ACCEPT );
+				bMouseToggle = ( Mouse.eKind == MENUMOUSE_RIGHT );
+			} else {
+				bMouseAccept = !Mouse.bContextHasItems;
+			}
+			fkbm_ConsumeMenuClicks();
+		}
+	}
+
 	for( i=0; i<_NUM_CONTROLLERS; i++ ) {
-		if( Gamepad_aapSample[ i ][ GAMEPAD_MENU_ACCEPT ]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) {
+		if( ( bMouseAccept && i == 0 ) || ( Gamepad_aapSample[ i ][ GAMEPAD_MENU_ACCEPT ]->uLatches & GAMEPAD_BUTTON_1ST_PRESS_MASK ) ) {
 			// Selections are done -- Apply them
 #if FANG_PLATFORM_GC
 			// See if we should apply the PAL 60 mode
@@ -405,7 +426,7 @@ static void _SelectionModeWork( void ) {
 		_nCurrentSelection++;
 	}
 
-	if( bSelectionLeftRight ) {
+	if( bSelectionLeftRight || bMouseToggle ) {
 		_aMenuItems[ _nCurrentSelection ].nSelectedOptionID = !_aMenuItems[ _nCurrentSelection ].nSelectedOptionID;
 	}
 }
@@ -492,6 +513,19 @@ static void _SelectionModeDraw( void ) {
 	// Now, run through the menu items here and draw the appropriate text...
 	for( i = 0; i < _NUM_MENU_ITEMS; i++ ) {
 		if( _aMenuItems[ i ].bDisplayItem ) {
+			// PC port: the item's region is a mouse target, as _DrawBackgroundAndHighlight places it
+			{
+				CFVec2 MouseUpper, MouseLower;
+				wpr_drawutils_ConvertTextCoordsToOrthoCoords( 0.5f - _fRegionWidth * 0.5f, _aMenuItems[ i ].fYRegionTopPos,
+															  MouseUpper.x, MouseUpper.y, _pViewportOrtho3D->HalfRes.x, _pViewportOrtho3D->HalfRes.y );
+				wpr_drawutils_ConvertTextCoordsToOrthoCoords( 0.5f + _fRegionWidth * 0.5f, _aMenuItems[ i ].fYRegionTopPos + _fRegionHeight,
+															  MouseLower.x, MouseLower.y, _pViewportOrtho3D->HalfRes.x, _pViewportOrtho3D->HalfRes.y );
+				menumouse_AddRect( _MOUSE_CONTEXT,
+								   _pViewportOrtho3D->HalfRes.x * ( 1.0f + MouseUpper.x ), _pViewportOrtho3D->HalfRes.y * ( 1.0f - MouseUpper.y ),
+								   _pViewportOrtho3D->HalfRes.x * ( 1.0f + MouseLower.x ), _pViewportOrtho3D->HalfRes.y * ( 1.0f - MouseLower.y ),
+								   MENUMOUSE_ITEM, (s32)i );
+			}
+
 			// Draw the question here....
 			ftext_Printf( 0.5f, _aMenuItems[ i ].fYRegionTopPos + _aMenuItems[ i ].fYQuestionPos,
 				L"~f1~C%ls~w0~aC~s1.50%ls\n%ls",
@@ -499,6 +533,7 @@ static void _SelectionModeDraw( void ) {
 				_aMenuItems[ i ].awszQuestion[ 0 ],
 				_aMenuItems[ i ].awszQuestion[ 1 ]);
 
+			u32 nOptionFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 			if( i != _nCurrentSelection ) {
 				// Draw the current selection here....
 				ftext_Printf( 0.5f, _aMenuItems[ i ].fYRegionTopPos + _aMenuItems[ i ].fYOptionPos,
@@ -525,6 +560,7 @@ static void _SelectionModeDraw( void ) {
 					_aMenuItems[ i ].awszOptions[ _aMenuItems[ i ].nSelectedOptionID ],
 					WprDataTypes_pwszBlueTextColor );
 			}
+			menumouse_AddLetters( _MOUSE_CONTEXT, nOptionFirstLetter, MENUMOUSE_RIGHT, (s32)i );	// PC port: click the answer to change it
 		}
 	}
 
@@ -680,7 +716,11 @@ void _DrawButton( void ) {
 	}
 
 	// Now draw the text
+	u32 nButtonFirstLetter = ftext_GetQueuedLetterCount();	// PC port
 	ftext_Printf( _pButtonData->fButtonPosX + fButtonSizeX, _pButtonData->fButtonPosY + _pButtonData->fButtonYTextAdj, _pButtonData->wszButtonTextStyle, L"Accept" );
+	menumouse_AddRect( _MOUSE_CONTEXT, _pViewportOrtho3D->HalfRes.x * ( 1.0f + Upper.x ), _pViewportOrtho3D->HalfRes.y * ( 1.0f - Upper.y ),
+					   _pViewportOrtho3D->HalfRes.x * ( 1.0f + Lower.x ), _pViewportOrtho3D->HalfRes.y * ( 1.0f - Lower.y ), MENUMOUSE_ACCEPT, -1 );	// PC port: the icon (Upper/Lower are bipolar units)
+	menumouse_AddLetters( _MOUSE_CONTEXT, nButtonFirstLetter, MENUMOUSE_ACCEPT, -1 );	// PC port: and its label
 }
 
 

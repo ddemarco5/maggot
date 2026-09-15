@@ -253,7 +253,12 @@ public:
 	static FSndFx_FxHandle_t m_hClickSnd;
 	static FSndFx_FxHandle_t m_hSelectSnd;
 	static FSndFx_FxHandle_t m_hChangeScreensSnd;
-	
+
+	// PC port: the MMINPUT_ buttons a left click that hits no item presses, from
+	// its position in unscrolled menu units - the owner's frame buttons (pause
+	// screen page shoulders). NULL: none.
+	static u32 (*m_pFcnPointerButtons)( f32 fMenuX, f32 fMenuY );
+
 	CMenuScreen *m_pCurMS;
 
 	static BOOL InitSystem();

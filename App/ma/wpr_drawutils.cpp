@@ -25,6 +25,20 @@
 
 FDrawVtx_t Wpr_DrawUtils_aVtx[4];// used by all fdraw functions
 
+// PC port: while a wrapper screen draws, its arrows are mouse targets too
+static u32 _nMouseContext = 0;
+
+void wpr_drawutils_SetMouseContext( u32 nContext ) {
+	_nMouseContext = nContext;
+}
+
+// ortho viewport units (origin at the centre, y up) to a render pixel target
+static void _AddOrthoMouseRect( f32 fX0, f32 fY0, f32 fX1, f32 fY1, MenuMouse_Kind_e eKind, f32 fHalfXRes, f32 fHalfYRes ) {
+	if( _nMouseContext ) {
+		menumouse_AddRect( _nMouseContext, fHalfXRes + fX0, fHalfYRes - fY0, fHalfXRes + fX1, fHalfYRes - fY1, eKind, -1 );
+	}
+}
+
 
 
 // assumes all draw modes are setup and either no texture or the desired texture has been set.
@@ -93,6 +107,11 @@ void wpr_drawutils_DrawLeftRightArrow( f32 fLeftX,
 		CFColorRGBA Color( 0.0f, 0.47f, 0.75f, 0.70f ); 
 		fdraw_SolidTriangle( &Pt1, &Pt2, &Pt3, &Color );
 
+		// PC port: clicking an arrow steps left or right (generous, the arrows are small)
+		f32 fPad = fPixelHeight * fYMultiplier * 0.6f;
+		_AddOrthoMouseRect( FMATH_MIN( Pt1.x, Pt2.x ) - fPad, Pt3.y + fPad, FMATH_MAX( Pt1.x, Pt2.x ) + fPad, Pt1.y - fPad,
+							i ? MENUMOUSE_RIGHT : MENUMOUSE_LEFT, fHalfXRes, fHalfYRes );
+
 		fX = fRightX;// draw the right side 2nd
 		fWidthMultiplier = 1.0f;
 	}
@@ -123,6 +142,7 @@ void wpr_drawutils_DrawUpDownArrow( f32 fX,
 	Pt3.y += fHalfHeight;
 
 	fdraw_SolidTriangle( &Pt1, &Pt2, &Pt3, &Color );
+	_AddOrthoMouseRect( Pt2.x - fHalfWidth, Pt3.y + fHalfHeight, Pt1.x + fHalfWidth, Pt1.y - fHalfHeight, MENUMOUSE_UP, fHalfXRes, fHalfYRes );	// PC port
 
 	// draw the lower arrow
 	Pt1.Set( fX * fHalfXRes, fLowerY * fHalfYRes, 1.0f );
@@ -136,6 +156,7 @@ void wpr_drawutils_DrawUpDownArrow( f32 fX,
 	Pt3.x -= fPixelWidth;
 	
 	fdraw_SolidTriangle( &Pt1, &Pt2, &Pt3, &Color );
+	_AddOrthoMouseRect( Pt3.x - fHalfWidth, Pt1.y + fHalfHeight, Pt1.x + fHalfWidth, Pt2.y - fHalfHeight, MENUMOUSE_DOWN, fHalfXRes, fHalfYRes );	// PC port
 }
 
 void wpr_drawutils_DrawTextureToScreen( BOOL bColor,
