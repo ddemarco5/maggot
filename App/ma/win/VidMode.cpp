@@ -123,6 +123,8 @@ static const struct {
 	{ "Xbox (256)", 1 },
 	{ "High (512)", 2 },
 	{ "Very high (1024)", 4 },
+	{ "Ultra (2048)", 8 },		// PC port: big maps sharpen shadow edges; the small ones grow too (to 1024 and 2048)
+	{ "Extreme (4096)", 16 },
 };
 
 void CVidMode::FillQualityCombos( void ) {

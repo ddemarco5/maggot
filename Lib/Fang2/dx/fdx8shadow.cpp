@@ -131,6 +131,7 @@ Shadow_Light_t _aShadowSubmit[100];
 u32 _nLightSubmit=0;
 u32 _nShadowBufUsed=0;
 u32 _nShadowLOD=0;
+static u32 _nShadowBuffersCreated=0;	// PC port: how many of _pShadowBuffers exist (big maps can run out of video memory)
 
 u32 fdx8shadow_nNumVertexShaders=4;
 u32 fdx8shadow_nNumPixelShaders=4;
@@ -448,71 +449,64 @@ void fshadow_CreateShadowBuffers()
 
 	// PC port: the Xbox used 256x256 maps for its three high-priority shadows (the
 	// NUM_512 group) and 128x128 for the rest. Fang_ConfigDefs.nShadow_ResolutionScale
-	// (ma_win.ini [VIDEO] SHADOW RESOLUTION SCALE) multiplies both by 1, 2 or 4.
+	// (ma_win.ini [VIDEO] SHADOW RESOLUTION SCALE) multiplies both by 1, 2, 4, 8 or
+	// 16 - up to 4096x4096 and 2048x2048 - within the card's largest texture.
 	u32 nScale = Fang_ConfigDefs.nShadow_ResolutionScale;
-	if( nScale != 2 && nScale != 4 ) {
+	if( nScale != 2 && nScale != 4 && nScale != 8 && nScale != 16 ) {
 		nScale = 1;
+	}
+	while( nScale > 1 && ( 256 * nScale > FTex_nMaxTextureWidth || 256 * nScale > FTex_nMaxTextureHeight ) ) {
+		nScale >>= 1;
 	}
 	u32 nLargeSize = 256 * nScale;
 	u32 nSmallSize = 128 * nScale;
 	char szName[16];
 	FTexData_t *pTexDef;
 
-	DEVPRINTF( "fshadow_CreateShadowBuffers(): shadow maps %ux%u and %ux%u (scale %u).\n", nLargeSize, nLargeSize, nSmallSize, nSmallSize, nScale );
+	DEVPRINTF( "fshadow_CreateShadowBuffers(): shadow maps %ux%u and %ux%u (scale %u of %u requested).\n",
+			   nLargeSize, nLargeSize, nSmallSize, nSmallSize, nScale, Fang_ConfigDefs.nShadow_ResolutionScale );
 
-	ftex_CreateSharedDepthBuffer(16, nLargeSize, nLargeSize);
-	for (i=0; i<NUM_512; i++, n++)
+	// the three size groups: first buffer index, count, size (each group shares one depth surface)
+	const u32 anGroupCount[3] = { NUM_512, NUM_256, NUM_128 };
+	const u32 anGroupSize[3] = { nLargeSize, nLargeSize, nSmallSize };
+
+	_nShadowBuffersCreated = 0;
+	for (i=0; i<NUM_SHADOW_BUFFERS; i++)
 	{
-		sprintf(szName, "SBuf_%d", n);
-		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, nLargeSize, nLargeSize, FTEX_2D, FALSE);
-         
-		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
-
-		if (!_pShadowBuffers[n]) return;
-
-		//Store DX interfaces so I can release them later.
-		pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
-		_pDXTexResource[n] = pTexDef->pD3DTexture;
-
-		if (i == 0)
-		{
-			_pDXSurfResource[0] = pTexDef->pD3DDepthStencil;
-		}
+		_pShadowBuffers[i] = NULL;
+		_pDXTexResource[i] = NULL;
+	}
+	for (i=0; i<3; i++)
+	{
+		_pDXSurfResource[i] = NULL;
 	}
 
-	ftex_CreateSharedDepthBuffer(16, nLargeSize, nLargeSize);
-	for (i=0; i<NUM_256; i++, n++)
+	for( u32 nGroup = 0; nGroup < 3; nGroup++ )
 	{
-		sprintf(szName, "SBuf_%d", n);
-		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, nLargeSize, nLargeSize, FTEX_2D, FALSE);
-
-		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
-
-		//Store DX interfaces so I can release them later.
-		pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
-		_pDXTexResource[n] = pTexDef->pD3DTexture;
-
-		if (i == 0)
+		ftex_CreateSharedDepthBuffer(16, anGroupSize[nGroup], anGroupSize[nGroup]);
+		for (i=0; i<(int)anGroupCount[nGroup]; i++, n++)
 		{
-			_pDXSurfResource[1] = pTexDef->pD3DDepthStencil;
-		}
-	}
-	
-	ftex_CreateSharedDepthBuffer(16, nSmallSize, nSmallSize);
-	for (i=0; i<NUM_128; i++, n++)
-	{
-		sprintf(szName, "SBuf_%d", n);
-		_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, nSmallSize, nSmallSize, FTEX_2D, FALSE);
+			sprintf(szName, "SBuf_%d", n);
+			_pShadowBuffers[n] = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C16_D16, szName, FALSE, FRES_NULLHANDLE, NULL, anGroupSize[nGroup], anGroupSize[nGroup], FTEX_2D, FALSE);
 
-		_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
+			// PC port: check before use - big maps can run out of video memory
+			if (!_pShadowBuffers[n])
+			{
+				DEVPRINTF( "fshadow_CreateShadowBuffers(): could not create %ux%u shadow map %d - lower the shadow detail.\n", anGroupSize[nGroup], anGroupSize[nGroup], n );
+				ftex_ClearSharedDepthBuffer();
+				return;
+			}
+			_pShadowBuffers[n]->SetFlag(CFTexInst::FLAG_NORELEASE);
+			_nShadowBuffersCreated = n + 1;
 
-		//Store DX interfaces so I can release them later.
-		pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
-		_pDXTexResource[n] = pTexDef->pD3DTexture;
+			//Store DX interfaces so I can release them later.
+			pTexDef = _pShadowBuffers[n]->GetTexDef()->pTexData;
+			_pDXTexResource[n] = pTexDef->pD3DTexture;
 
-		if (i == 0)
-		{
-			_pDXSurfResource[2] = pTexDef->pD3DDepthStencil;
+			if (i == 0)
+			{
+				_pDXSurfResource[nGroup] = pTexDef->pD3DDepthStencil;
+			}
 		}
 	}
 
@@ -582,7 +576,7 @@ void fshadow_ResetShadowBuffers()
 {
 	int i;
 	
-	for (i=0; i<NUM_SHADOW_BUFFERS; i++)
+	for (i=0; i<(int)_nShadowBuffersCreated; i++)	// PC port: only the maps that exist
 	{
 		ftex_AddRenderTarget(_pShadowBuffers[i], fshadow_ShadowCallback, TRUE, 0, FALSE, TRUE, (void*)i, FALSE, TRUE);
 	}
@@ -1267,7 +1261,7 @@ void fshadow_EndSubmit()
 		f32 fShadowFade;
 		f32 fFade2;
 		s32 nHighestIdx = -1;
-		nBuf = NUM_SHADOW_BUFFERS;
+		nBuf = _nShadowBuffersCreated;	// PC port: NUM_SHADOW_BUFFERS unless video memory ran out
 		
 		for (j=0; j<_nLightSubmit; j++)
 		{

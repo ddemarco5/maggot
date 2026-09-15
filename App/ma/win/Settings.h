@@ -129,7 +129,7 @@ private:
 	u32 m_nModePixelsDown;
 	u32 m_nSwapInterval;
 	f32 m_fUnitFSAA;
-	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4 times the Xbox shadow map sizes
+	u32 m_nShadowResolutionScale;	// PC port: 1, 2, 4, 8 or 16 times the Xbox shadow map sizes (256 up to 4096)
 	BOOL m_bWidescreenHorPlus;		// PC port: widen the horizontal FOV on displays wider than 4:3
 	BOOL m_bBorderlessWindow;		// PC port: windowed modes cover the monitor without a frame
 	u32 m_nRenderScale;				// PC port: 1, or 2 = supersampling

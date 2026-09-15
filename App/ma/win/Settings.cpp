@@ -144,7 +144,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "MODE PIXELS DOWN",	m_nModePixelsDown );
 	WriteCustomInt(		"VIDEO", "MODE SWAP INTERVAL",	m_nSwapInterval );
 	WriteCustomFloat(	"VIDEO", "UNIT FSAA",			m_fUnitFSAA );	
-	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2 or 4 times the Xbox shadow maps
+	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2, 4, 8 or 16 times the Xbox shadow maps
 	WriteCustomInt(		"VIDEO", "BRIGHTNESS",			m_nBrightness );	// PC port: -3..+3 gamma steps, exclusive fullscreen only
 	WriteCustomInt(		"VIDEO", "GAME TIMING",			m_nGameTiming );	// PC port: 0 smooth, 1 60 Hz, 2 variable step
 	WriteCustomInt(		"VIDEO", "ANISOTROPY",			m_nAnisotropy );	// PC port: 1 = trilinear (Xbox), 2/4/8/16 = anisotropic filtering

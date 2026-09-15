@@ -254,6 +254,19 @@ HUD or menus (a stage left projected would do that). If shadows are still
 missing, next suspects: the R5G6B5 render targets, `D3DCMP_EQUAL` depth
 matching between passes, the shadow render target callback.
 
+Shadow detail (owner asked for 2048 and 4096): Video Settings "Shadows" now
+goes Xbox (256) / High (512) / Very high (1024) / Ultra (2048) / Extreme
+(4096) - the size of the three high-priority maps; the eight lower-priority
+maps are half that. Scale 16 costs roughly 200 MB of video memory (R5G6B5
+colour + 16-bit depth). The scale steps down to fit the card's largest
+texture, and a map that can't be created (out of video memory) now leaves
+fewer shadow maps instead of crashing (`_nShadowBuffersCreated`; the log
+says which). Check: the log line
+`fshadow_CreateShadowBuffers(): shadow maps 4096x4096 and 2048x2048`, frame
+rate at Extreme, and whether distant shadows shimmer (the maps have no
+mipmaps, so a big map seen small can sparkle - if so, a lower setting or a
+mip/blur pass for far shadows).
+
 Also in the 2026-09-14 log: two `[ FSTORAGE ] Error 173: _wfopen() failed`
 lines just before the level loaded (reading a profile that couldn't be
 opened); the message now names the file and errno - check whether saves
@@ -316,7 +329,8 @@ Look at `build\Release\ma_win.log` and play level 1:
     closes the game window.)
 12. **Video dialog: anti-aliasing, vertical sync, shadow detail** - the shell's
     Video button now has Anti-aliasing (Off/2x/4x/8x MSAA), Shadows (Xbox 256 px,
-    512, 1024; stored as `[VIDEO] SHADOW RESOLUTION SCALE` 1/2/4) and Vertical
+    512, 1024, 2048, 4096; stored as `[VIDEO] SHADOW RESOLUTION SCALE`
+    1/2/4/8/16 - see the Shadows section) and Vertical
     sync. Log lines `fvid: multisample type N` (2, 4 or 8 when AA is on) and
     `fshadow_CreateShadowBuffers(): shadow maps ...`. With AA on, check F12
     screenshots still save and edges look smoothed.

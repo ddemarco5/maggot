@@ -70,7 +70,7 @@ protected:
 	BOOL m_bModeSelected;
 
 	BOOL m_bAutoSelectBestMode;
-	u32 m_nShadowResolutionScale;	// PC port: 1, 2 or 4
+	u32 m_nShadowResolutionScale;	// PC port: 1, 2, 4, 8 or 16
 	BOOL m_bWidescreenHorPlus;		// PC port
 	BOOL m_bBorderlessWindow;		// PC port
 	u32 m_nRenderScale;				// PC port: 1 or 2
