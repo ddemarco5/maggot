@@ -183,18 +183,33 @@ keyboard key ("if A is jump and it's Space on keyboard, say Space").
   focus. Arrows/Escape and the on-screen keyboard still work.
 - **Mouse pointer** (`App/ma/menumouse`, fkbm pointer API, arrow drawn last by
   ftext): menus register click targets while drawing and read them in work.
-  - Front end and in-game option screens (wpr_system): hovering a row selects
-    it, left click accepts, right click is Back, the A/B/X/Y prompts are
-    clickable, and the name screen's letters and Caps/Space/Delete/Done too.
-    Rows are found from the selected text element's contiguous run, so a
-    screen whose rows aren't consecutive text entries may map wrongly - look
-    for hover selecting the wrong row.
+  - Front end and in-game option screens (wpr_system, reworked 2026-09-15
+    after the owner found main menu entries that didn't highlight): hovering
+    a row selects it, right click is Back, the A/B/X/Y prompts are clickable.
+    Clicking a menu row accepts; clicking a settings row (sound, advanced,
+    multiplayer type/edit/rules) only selects it. Rows come from
+    `_aWprMouseLists` (each list screen's first text element and count);
+    everything else registers itself while drawing: main menu meshes (by
+    bounding box), the profile list, storage location name, level pictures
+    (centre plays, sides step), the join screen's port 0 section, "< value >"
+    selectors (left half steps left, right half right), tick bars (click sets
+    the level), drawutils arrows. Steps are delivered one per tick through
+    `_CheckLeftRightAxis`/`_CheckUpDownAxis`, so screens' own logic runs.
+    Mouse input counts for controller port 0 only; a click on nothing accepts
+    only where no Back is offered; overlapping targets go to the nearer
+    centre. Look for: mesh bounds too big/small on the main menu, sliders
+    landing a tick off, rows that still don't highlight.
+  - Main menu (PC only): a "Quit Game" entry below Multiplayer, drawn as text
+    (no mesh exists); quits via `gameloop_ScheduleExit` and the launcher closes.
   - Pause screen (CMenuMgr): hover/click on items reachable from the current
     one; pointer converted with the pause window transform (y spans height).
+    The flashing page shoulder buttons are clickable
+    (`CMenuMgr::m_pFcnPointerButtons`).
   - Message boxes: click A/B/Y prompts, right click cancels. Modal: a click
     is consumed (`fkbm_ConsumeMenuClicks`) so the menu behind can't act on it.
-  - Logos, attract demo, language select, startup options, level complete:
-    any left click continues (`fkbm_UseClickAsAccept`).
+  - Language select: entries hover/click. Startup options: question selects,
+    answer toggles, Accept accepts. Logos, attract demo, level complete: any
+    left click continues (`fkbm_UseClickAsAccept`).
   - Windows' cursor shows only over a windowed game with no capture and no
     pointer.
 - **Key prompts** (`App/ma/buttonprompts`): while the keyboard/mouse was used
@@ -215,6 +230,34 @@ keyboard key ("if A is jump and it's Space on keyboard, say Space").
     and prompts flipping when a controller rests with a drifting stick.
   - Split screen: phrases are global, so other players' prompts follow player
     one's device.
+- **PC wording** (`App/ma/pctext`): Xbox-only retail strings are swapped as
+  text tables load - the save screen's "Xbox console." -> "PC.", "Your Xbox
+  doesn't have enough" -> "Your PC ...", dashboard buttons -> "Quit Game"
+  (they quit on PC), "hard disk" -> "Hard Disk", "Memory Unit:" ->
+  "Location:", the in-level save message -> "Saving your progress. Do not
+  turn off your PC." Exact English matches only; extend the table for more.
+
+## Shadows (2026-09-15, untested in game)
+
+Owner: no shadows at any shadow resolution. The shadow (and per-pixel spot
+light) vertex shaders put the distance along the light into `oTn.w` and rely
+on the rasterizer dividing by it - the Xbox always did that for vertex shader
+texture coordinates (the texkill coordinates set `oT.w = 1` for exactly that
+reason). PC Direct3D divides only in stages flagged
+`D3DTTFF_PROJECTED`, so every lookup landed in the black border: no shadow
+ever drawn. `fshadow_SetupShadowPass` now flags the shadow map stages
+`COUNT4|PROJECTED` (reset in `fshadow_EndShadowRender`), and the per-pixel
+spot texture stage likewise (reset where fdx8sh restores clamping). Check:
+shadows under Glitch and bots, spot light pools (which may also appear for
+the first time - they used the same projection), no shadow smears on the
+HUD or menus (a stage left projected would do that). If shadows are still
+missing, next suspects: the R5G6B5 render targets, `D3DCMP_EQUAL` depth
+matching between passes, the shadow render target callback.
+
+Also in the 2026-09-14 log: two `[ FSTORAGE ] Error 173: _wfopen() failed`
+lines just before the level loaded (reading a profile that couldn't be
+opened); the message now names the file and errno - check whether saves
+still work.
 
 ## Done but NOT yet seen in game (check on the next run)
 

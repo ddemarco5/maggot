@@ -170,7 +170,7 @@ FStorage_Error_e _fstorage_ReadWriteProfile( BOOL bRead, FStorage_DeviceID_e oeI
 	FILE *pFile = _wfopen( wszPath, L"rb+" );
 	if( ! pFile )
 	{
-		DEVPRINTF( "[ FSTORAGE ] Error %u: _wfopen() failed for device #%u !!!\n", __LINE__, 0 );
+		DEVPRINTF( "[ FSTORAGE ] Error %u: _wfopen() failed for device #%u ('%ls', errno %d) !!!\n", __LINE__, 0, wszPath, errno );	// PC port: which file
 		return FSTORAGE_ERROR;
 	}
 	//
@@ -484,7 +484,7 @@ FStorage_Error_e fstorage_CreateProfile( FStorage_DeviceID_e oeID, const u16 *pw
 	FILE *pFile = _wfopen( wszPath, L"wb" );
 	if( ! pFile )
 	{
-		DEVPRINTF( "[ FSTORAGE ] Error %u: _wfopen() failed for device #%u !!!\n", __LINE__, 0 );
+		DEVPRINTF( "[ FSTORAGE ] Error %u: _wfopen() failed for device #%u ('%ls', errno %d) !!!\n", __LINE__, 0, wszPath, errno );	// PC port: which file
 		return FSTORAGE_ERROR;
 	}
 	//
