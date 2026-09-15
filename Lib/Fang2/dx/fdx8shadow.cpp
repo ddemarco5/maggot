@@ -1054,6 +1054,7 @@ void fshadow_EndShadowRender()
 		{
 			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
 			fdx9_SetTextureStageState( FDX8_pDev,i, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( i, D3DTTFF_DISABLE );	// PC port: see fshadow_SetupShadowPass
 		}
 	#endif
 }
@@ -1093,6 +1094,19 @@ BOOL fshadow_SetupShadowPass(u32 nPass, BOOL bWorldGeo)
 
 	ftex_SetTexAddress((nEnd-nStart), FALSE, FALSE);
 	ftex_SetTexAddress((nEnd-nStart)+1, FALSE, FALSE);
+
+#if !FANG_PLATFORM_XB
+	// PC port: the shadow vertex shaders write the light-space distance into
+	// oTn.w of the shadow map coordinates (see fdx8VShadows*.nvv), relying on
+	// the Xbox, which always divided vertex shader texture coordinates by w.
+	// PC Direct3D divides only in stages flagged projected, so without this
+	// every coordinate landed far outside the map, in the black border, and no
+	// shadow was ever drawn. The texkill stages that follow are not projective.
+	for (i=0; i<4; i++)
+	{
+		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( i, (i < nEnd-nStart) ? (D3DTTFF_COUNT4 | D3DTTFF_PROJECTED) : D3DTTFF_DISABLE );
+	}
+#endif
 
 	for (i=nStart; i<nEnd; i++)
 	{

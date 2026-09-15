@@ -3669,6 +3669,11 @@ void _SetRenderStates()
 		ftex_SetTexAddress(1, TRUE, TRUE);
 		ftex_SetTexAddress(2, TRUE, TRUE);
 		ftex_SetTexAddress(3, TRUE, TRUE);
+		#if !FANG_PLATFORM_XB
+		// PC port: undo the per-pixel spot light's projected stages
+		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( 0, D3DTTFF_DISABLE );
+		fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( 2, D3DTTFF_DISABLE );
+		#endif
 	}
 
     if (FSh_bShadowRender)
@@ -4208,7 +4213,14 @@ FSTATIC void _HandleLightingPass( void )
 			//Spot texture and TexKill texture must be clamped to work correctly.
 			ftex_SetTexAddress(s, FALSE, FALSE);
 
+			#if FANG_PLATFORM_XB
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( s, D3DTTFF_DISABLE);
+			#else
+			// PC port: the spot texture coordinates are projective (oT.w holds the
+			// distance along the light, see fdx8PerPixelSpot*.nvv); the Xbox always
+			// divided by w, PC Direct3D only in stages flagged projected.
+			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( s, D3DTTFF_COUNT4 | D3DTTFF_PROJECTED);
+			#endif
 			fdx8_SetTextureState_TEXTURETRANSFORMFLAGS( s+1, D3DTTFF_DISABLE);
 			ftex_SetTexAddress(s+1, FALSE, FALSE);
 
