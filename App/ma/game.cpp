@@ -129,6 +129,7 @@
 #include "difficulty.h"
 #include "AI/AiApi.h"
 #include "buttonprompts.h"	// PC port
+#include "pctext.h"	// PC port
 
 #define _USE_FDRAW_IN_SCENE_RENDER 1
 
@@ -2170,7 +2171,7 @@ BOOL _LoadPhraseTable( void ) {
 			DEVPRINTF("game::_LoadPhrasesTable() : Field %d in phrases table %s is not a WIDESTRING format!\n", nIndex & 0x7fff, ( nIndex & 0x8000 ) ? _pszPlatformPhrasesTableName : _pszGamePhrasesTableName );
 			goto _EXIT_WITH_ERROR;
 		}
-		Game_apwszPhrases[nStringsAdded++] = gstring_Main.AddString( pwszText );
+		Game_apwszPhrases[nStringsAdded++] = gstring_Main.AddString( pctext_ForPC( pwszText ) );	// PC port: pctext
 	}
 
 	// the platform specific phrases keep their order in both layouts
@@ -2180,7 +2181,7 @@ BOOL _LoadPhraseTable( void ) {
 			DEVPRINTF("game::_LoadPhrasesTable() : Field %d in phrases table %s is not a WIDESTRING format!\n", i, _pszPlatformPhrasesTableName );
 			goto _EXIT_WITH_ERROR;
 		}
-		Game_apwszPhrases[nStringsAdded++] = gstring_Main.AddString( pwszText );
+		Game_apwszPhrases[nStringsAdded++] = gstring_Main.AddString( pctext_ForPC( pwszText ) );	// PC port: pctext
 	}
 
 	FASSERT( nStringsAdded == GAMEPHRASE_COUNT );

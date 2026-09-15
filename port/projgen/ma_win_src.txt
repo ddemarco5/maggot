@@ -274,6 +274,7 @@
 ../App/ma/wpr_startupoptions.cpp
 ../App/ma/menumouse.cpp
 ../App/ma/buttonprompts.cpp
+../App/ma/pctext.cpp
 ../App/ma/wpr_system.cpp
 ../App/ma/ZipLine.cpp
 ../App/ma/zombiebossGame.cpp

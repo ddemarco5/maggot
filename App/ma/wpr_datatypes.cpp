@@ -21,6 +21,7 @@
 #include "fclib.h"
 #include "fresload.h"
 #include "buttonprompts.h"	// PC port
+#include "pctext.h"	// PC port
 
 
 // data used to construct each of the screens, filled in from data contained in the csv file
@@ -181,7 +182,7 @@ BOOL wpr_datatypes_InitScreenTextLayoutArray( FGameDataFileHandle_t hFile,
 
 		FASSERT( nDataType != FGAMEDATA_VAR_TYPE_STRING );
 		if( nDataType == FGAMEDATA_VAR_TYPE_WIDESTRING ) {
-			rScreen.pText[i].pwszText = rStringTable.AddString( pwszText );
+			rScreen.pText[i].pwszText = rStringTable.AddString( pctext_ForPC( pwszText ) );	// PC port: pctext
 		} else if( nDataType == FGAMEDATA_VAR_TYPE_FLOAT ) {
 			// turn the float into a string
 			_snwprintf( Wpr_DataTypes_wszTempString, WPR_DATATYPES_TEMPSTRING_LENGTH, L"%d", (u32)( *(f32 *)pwszText ) );
@@ -260,7 +261,7 @@ BOOL wpr_datatypes_InitScreenButtonLayoutArray( FGameDataFileHandle_t hFile,
 	nIndex = 0;
 	for( i=0; i < rScreen.nNumButtons; i++ ) {
 		pwszText = (cwchar *)fgamedata_GetPtrToFieldData( hTable, nIndex, nDataType );
-		rScreen.paButtons[i].pwszInstructions = rStringTable.AddString( pwszText );
+		rScreen.paButtons[i].pwszInstructions = rStringTable.AddString( pctext_ForPC( pwszText ) );	// PC port: pctext
 		
 		pszChar = (cchar *)fgamedata_GetPtrToFieldData( hTable, nIndex + 1, nDataType );
 		switch( pszChar[0] ) {
