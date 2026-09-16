@@ -437,6 +437,11 @@ static void _TrackEmittersProgress( FLinkRoot_t *poVirtualEmittersListActive );
 static void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive );
 static void _InvokeEmittersEndofplayCallbacks( FLinkRoot_t *poVirtualEmittersListActive );
 static void _DestroyAllEmittersFromABank( FAudio_BankHandle_t hBank );
+#if !FANG_PRODUCTION_BUILD
+	static void _ReportEmitterPoolExhausted( cchar *pszWho );	// PC port: see below
+#else
+	#define _ReportEmitterPoolExhausted( pszWho )
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -2524,6 +2529,8 @@ CFAudioEmitter *CFAudioEmitter::Create2D( FAudio_WaveHandle_t oWaveHandle, u8 uP
 	}
 	else
 	{
+		_ReportEmitterPoolExhausted( "CFAudioEmitter::Create2D()" );	// PC port: say what is holding them
+
 		if( _uEmittersCreateErrors2D )
 		{
 			DEVPRINTF( "[ FAUDIO ] Error %u: CFAudioEmitter::Create2D() failed !!!\n", __LINE__ );
@@ -2631,6 +2638,8 @@ CFAudioEmitter *CFAudioEmitter::Create3D( FAudio_WaveHandle_t oWaveHandle, u8 uP
 	}
 	else
 	{
+		_ReportEmitterPoolExhausted( "CFAudioEmitter::Create3D()" );	// PC port: say what is holding them
+
 		if( _uEmittersCreateErrors3D )
 		{
 			DEVPRINTF( "[ FAUDIO ] Error %u: CFAudioEmitter::Create3D() failed !!!\n", __LINE__ );
@@ -3752,6 +3761,88 @@ void _AutoDestroyEmitterEndOfPlayCallback( CFAudioEmitter *poAudioEmitter )
 	poAudioEmitter->Destroy();
 
 } // _AutoDestroyEmitterEndOfPlayCallback
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+#if !FANG_PRODUCTION_BUILD
+
+// PC port: when the emitters run out (game.cpp asks for 80), every new sound
+// is dropped, and all the log said was "Create3D() failed" five times. Say what
+// is holding them instead: a sound the game forgot to destroy shows up here as
+// the same wave over and over, a busy fight as a spread of different ones.
+static void _ReportEmitterPoolExhausted( cchar *pszWho )
+{
+	static u32 _uReportsLeft = 3;
+
+	FLinkRoot_t *poList;
+	_VirtualEmitter_t *poVirtualEmitter;
+	FDataWvbFile_Wave_t *poWave;
+	u32 uPass, uList, uIndex;
+	u32 uPlaying = 0, uPaused = 0, uStopped = 0, uLooping = 0, uFireAndForget = 0, uHeldByGame = 0;
+
+	struct {
+		cchar *pszName;
+		u32 uCount;
+	} aWaves[ 12 ];
+	u32 uNumWaves = 0;
+
+	if( !_uReportsLeft ) {
+		return;
+	}
+	--_uReportsLeft;
+
+	for( uPass = 0; uPass < 2; ++uPass ) {
+		for( uList = 0; uList < _uMaxPriorityLevels; ++uList ) {
+			poList = uPass ? &( _paoVirtualEmittersListActive3D[ uList ] ) : &( _paoVirtualEmittersListActive2D[ uList ] );
+
+			for( poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetHead( poList );
+				 poVirtualEmitter;
+				 poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poList, poVirtualEmitter ) ) {
+
+				switch( poVirtualEmitter->oeState ) {
+				case FAUDIO_EMITTER_STATE_PLAYING:	++uPlaying;	break;
+				case FAUDIO_EMITTER_STATE_PAUSED:	++uPaused;	break;
+				default:							++uStopped;	break;
+				}
+
+				if( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_LOOPING ) {
+					++uLooping;
+				}
+				if( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_FIRENFORGET ) {
+					++uFireAndForget;
+				}
+				if( poVirtualEmitter->ppUserAudioEmitter ) {
+					// the game kept a pointer to this one, so only the game can end it
+					++uHeldByGame;
+				}
+
+				poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
+				if( poWave ) {
+					for( uIndex = 0; uIndex < uNumWaves; ++uIndex ) {
+						if( !fclib_stricmp( aWaves[ uIndex ].pszName, poWave->szName ) ) {
+							++aWaves[ uIndex ].uCount;
+							break;
+						}
+					}
+					if( ( uIndex == uNumWaves ) && ( uNumWaves < ( sizeof( aWaves ) / sizeof( aWaves[0] ) ) ) ) {
+						aWaves[ uNumWaves ].pszName = poWave->szName;
+						aWaves[ uNumWaves ].uCount  = 1;
+						++uNumWaves;
+					}
+				}
+			}
+		}
+	}
+
+	DEVPRINTF( "[ FAUDIO ] %s: all %u emitters are in use - playing %u, paused %u, stopped %u; %u looping, %u fire and forget, %u held by the game.\n",
+			   pszWho, _uMaxVirtualEmitters, uPlaying, uPaused, uStopped, uLooping, uFireAndForget, uHeldByGame );
+
+	for( uIndex = 0; uIndex < uNumWaves; ++uIndex ) {
+		DEVPRINTF( "[ FAUDIO ]     %2u x '%s'\n", aWaves[ uIndex ].uCount, aWaves[ uIndex ].pszName );
+	}
+}
+
+#endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
