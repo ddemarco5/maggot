@@ -87,12 +87,12 @@ cutscene_Handle_t cutscene_AcquireHandle( cchar* pszMovieFilename, BOOL bPrepend
 
 	//next, determine if this filename even exists...
 	if( !fmovie2_MovieExists( szFullFilename ) ) {
-		DEVPRINTF("[ cutscene_AcquireHandle ] -- Movie %s does not exist", szFullFilename);
+		DEVPRINTF("[ cutscene_AcquireHandle ] -- Movie %s does not exist\n", szFullFilename);
 		return CUTSCENE_INVALID_HANDLE;
 	}
 
 	if( fclib_strlen( szFullFilename ) > 31 ) {
-		DEVPRINTF("[ cutscene_AcquireHandle ] -- Movie name too large!");
+		DEVPRINTF("[ cutscene_AcquireHandle ] -- Movie name too large!\n");
 		return CUTSCENE_INVALID_HANDLE;
 	}
 

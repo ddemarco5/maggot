@@ -299,7 +299,6 @@ static const _SystemFunctions_t _aSystemFunctionArray[] = {
 	CShadyAnim::InitSystem,				CShadyAnim::UninitSystem,				_NAME_TO_STRING( ShadyAnim )
 	bartersystem_InitSystem,			bartersystem_UninitSystem,				_NAME_TO_STRING( bartersystem )
 	CWeapon::InitSystem,				CWeapon::UninitSystem,					_NAME_TO_STRING( Weapon )
-	CWeaponFlamer::InitSystem,			CWeaponFlamer::UninitSystem,			_NAME_TO_STRING( WeaponFlamer )
 	CEProj_Saw::InitSystem,				CEProj_Saw::UninitSystem,				_NAME_TO_STRING( EProj_Saw )
 //	CBlinkShell::InitSystem,			CBlinkShell::UninitSystem,				_NAME_TO_STRING( BlinkShell )
 	CLightningBoltGroup::InitSystem,	CLightningBoltGroup::UninitSystem,		_NAME_TO_STRING( LightningBoltGroup )
@@ -369,6 +368,10 @@ static const _SystemFunctions_t _aLocalizedSystemFunctionArray[] = {
 	CReticle::InitSystem,				CReticle::UninitSystem,					_NAME_TO_STRING( Reticle )
 	CLaserBeam::InitSystem,				CLaserBeam::UninitSystem,				_NAME_TO_STRING( LaserBeam )
 	CWeaponRocket::InitSystem,			CWeaponRocket::UninitSystem,			_NAME_TO_STRING( WeaponRocket )
+	// PC port: was in _aSystemFunctionArray, where no sound bank is loaded yet - w_flamer.csv
+	// names seven sound groups, so the Toaster registered every one of them with no sound
+	// (28 "Bank may not be loaded" lines at boot) and fired, ran dry and reloaded in silence.
+	CWeaponFlamer::InitSystem,			CWeaponFlamer::UninitSystem,			_NAME_TO_STRING( WeaponFlamer )
 	CWeaponRivet::InitSystem,			CWeaponRivet::UninitSystem,				_NAME_TO_STRING( WeaponRivet )
 	CWeaponLaser::InitSystem,			CWeaponLaser::UninitSystem,				_NAME_TO_STRING( WeaponLaser )
 	CWeaponBlaster::InitSystem,			CWeaponBlaster::UninitSystem,			_NAME_TO_STRING( WeaponBlaster )

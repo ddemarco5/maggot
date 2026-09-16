@@ -740,8 +740,20 @@ static BOOL _FormPathName( char **ppDestPathName, cchar *psResType, cchar *pszRe
 	fclib_strcat( pszPathName, pszResName );
 
 	if( pszExtension[0] ) {
-		fclib_strcat( pszPathName, "." );
-		fclib_strcat( pszPathName, pszExtension );
+		// PC port: retail data sometimes names a resource with its extension
+		// already on (a liquid in the second mines level asks for texture
+		// "tedm_rust.tga"), which became "tedm_rust.tga.tga" and failed as too
+		// long. Don't add the extension twice.
+		u32 nNameLen = fclib_strlen( pszResName );
+		u32 nExtLen = fclib_strlen( pszExtension );
+		BOOL bHasExtension = ( nNameLen > nExtLen + 1 ) &&
+							 ( pszResName[ nNameLen - nExtLen - 1 ] == '.' ) &&
+							 !fclib_stricmp( &pszResName[ nNameLen - nExtLen ], pszExtension );
+
+		if( !bHasExtension ) {
+			fclib_strcat( pszPathName, "." );
+			fclib_strcat( pszPathName, pszExtension );
+		}
 	}
 
 	*ppDestPathName = pszPathName;

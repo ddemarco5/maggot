@@ -14,16 +14,22 @@ die "usage: csvdump.pl <mst> <file.csv> [TableName]\n" unless $mst && $name;
 open(my $F, "<:raw", $mst) or die "open $mst: $!";
 my $d = do { local $/; <$F> }; close($F);
 
-# Whole directory names only: "wrappers$.csv" is also the tail of "igwrappers$.csv".
-my $p = -1;
-for (my $s = 0; ($s = index($d, "$name\0", $s)) >= 0; $s++) {
-    if ($s == 0 || substr($d, $s-1, 1) eq "\0" || $s % 4 == 0) {
-        my $prev = $s > 0 ? substr($d, $s-1, 1) : "\0";
-        if ($prev eq "\0" || $prev !~ /[A-Za-z0-9_\$]/) { $p = $s; last; }
+# The FANG header's entry count is at +12 and the directory is a table of
+# 36-byte records from +108 (name[20], offset, size, x, crc). Searching the file
+# for the name instead missed entries whose previous record ended in a printable
+# byte (xset_lev.csv, for one) and could match the tail of a longer name.
+my ($off, $size) = (-1, 0);
+my $nEntries = unpack("V", substr($d, 12, 4));
+for my $i (0 .. $nEntries - 1) {
+    my $rec = 108 + $i * 36;
+    my $nm = substr($d, $rec, 20);
+    $nm =~ s/\0.*$//s;
+    if (lc($nm) eq lc($name)) {
+        ($off, $size) = unpack("V2", substr($d, $rec + 20, 8));
+        last;
     }
 }
-die "'$name' not in master file\n" if $p < 0;
-my ($off, $size) = unpack("V2", substr($d, $p+20, 8));
+die "'$name' not in master file\n" if $off < 0;
 my $f = substr($d, $off, $size);
 
 my ($bytes, $nTables, $tabOfs) = unpack("V3", $f);

@@ -446,6 +446,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	}
 	Fang_ConfigDefs.pFang_FcnPrintf = _DevPrintf;
 	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 256 * 1024));	// PC port: was 36MB, sized for the Xbox 64MB budget
+	Fang_ConfigDefs.nColl_MaxImpacts = 1000;	// PC port: the engine's 250 overflowed in the mines ("exceeded limit by 25 impacts"), dropping collision results
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();	// PC port: [VIDEO] SHADOW RESOLUTION SCALE
 	Fang_ConfigDefs.fShadow_DistanceScale = 0.01f * (f32)CSettings::GetCurrent().GetShadowDistanceScale();	// PC port: [VIDEO] SHADOW DISTANCE SCALE
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();	// PC port: [VIDEO] WIDESCREEN HOR PLUS

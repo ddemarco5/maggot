@@ -345,7 +345,9 @@ CFSoundGroup *CFSoundGroup::RegisterGroup( cchar *pszGroupName ) {
 	for( i=0; i<pGroup->m_nSoundInfoCount; ++i ) {
 		pSoundInfoArray[i].m_hSound = fsndfx_GetFxHandle( pSoundInfoArray[i].m_pszSoundTagName );
 
-		if( pSoundInfoArray[i].m_hSound == 0 ) {
+		// PC port: retail's sound tables say "None" for a deliberately silent entry
+		if( pSoundInfoArray[i].m_hSound == 0 &&
+			( pSoundInfoArray[i].m_pszSoundTagName == NULL || fclib_stricmp( pSoundInfoArray[i].m_pszSoundTagName, "None" ) ) ) {
 			DEVPRINTF( "CFSoundGroup::RegisterGroup(): Warning! Sound '%s' not found. Bank may not be loaded.\n", pSoundInfoArray[i].m_pszSoundTagName );
 		}
 	}
