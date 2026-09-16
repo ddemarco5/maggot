@@ -583,6 +583,9 @@ static cwchar *_apwszPhrases[WPR_DATATYPES_PHRASES_COUNT];
 static CFAudioStream *_pAudioStream;
 static CSkyBox *_pSkyBox;
 static FViewport_t *_pViewportOrtho3D = NULL;
+#if FANG_PLATFORM_WIN
+static FTextAreaHandle_t _hMMQuitText = 0;	// PC port: the main menu's "Quit Game" row (the others are meshes)
+#endif
 static CCamManualInfo _CamInfo;
 static CFMtx43A _CamMtx;
 static CFCamAnimInst *_pCamAnimInst;
@@ -1954,6 +1957,23 @@ static BOOL _Init( void ) {
 			goto _EXIT_WITH_ERROR;
 		}
 		fviewport_InitOrtho3D( _pViewportOrtho3D, 0.1f, 100.0f );
+
+#if FANG_PLATFORM_WIN
+		// PC port: the main menu's "Quit Game" row. A text area sizes its letters
+		// from its own height, so laying it into the row the entry meshes use keeps
+		// it the same size as them at any resolution (see _MainMenu_DrawOrtho).
+		{
+			FTextArea_t QuitArea;
+			ftext_SetToDefaults( &QuitArea );
+			QuitArea.fNumberOfLines = 1.0f;
+			QuitArea.ohFont = '1';
+			QuitArea.oHorzAlign = FTEXT_HORZ_ALIGN_LEFT;
+			QuitArea.oColorBackground.Transparent();
+			QuitArea.oColorForeground.Set( 0.97f, 0.78f, 0.13f, 1.0f );	// the gold of the entry meshes
+			QuitArea.bVisible = FALSE;
+			_hMMQuitText = ftext_Create( &QuitArea );
+		}
+#endif
 
 		/////////////////////////////
 		// create and init a sky box
@@ -3549,10 +3569,12 @@ static void _WprMouse_AddTexture( f32 fCenterX, f32 fCenterY, f32 fHeight, MenuM
 							( fCenterX + fHalfX ) * _fWprMouseHalfXRes, ( fCenterY - fHalfY ) * _fWprMouseHalfYRes, eKind, nIndex );
 }
 
-// A mesh drawn by wpr_drawutils_DrawMesh_XlatOnly, from its bounding box.
-static void _WprMouse_AddMesh( const Wpr_DataTypes_MeshLayout_t *pLayout, f32 fScaleMultiplier, MenuMouse_Kind_e eKind, s32 nIndex ) {
+// Where wpr_drawutils_DrawMesh_XlatOnly puts a mesh, in ortho viewport units
+// (origin at the centre, y up), from its bounding box.
+static BOOL _WprMesh_GetOrthoRect( const Wpr_DataTypes_MeshLayout_t *pLayout, f32 fScaleMultiplier,
+								   f32 *pfLeft, f32 *pfTop, f32 *pfRight, f32 *pfBottom ) {
 	if( !pLayout->pMeshInst || !pLayout->pMeshInst->m_pMesh ) {
-		return;
+		return FALSE;
 	}
 	const FMesh_t *pMesh = pLayout->pMeshInst->m_pMesh;
 	f32 fScale = pLayout->fScale * fScaleMultiplier;
@@ -3566,7 +3588,19 @@ static void _WprMouse_AddMesh( const Wpr_DataTypes_MeshLayout_t *pLayout, f32 fS
 		fMinX = pMesh->BoundSphere_MS.m_Pos.x - fR;	fMaxX = pMesh->BoundSphere_MS.m_Pos.x + fR;
 		fMinY = pMesh->BoundSphere_MS.m_Pos.y - fR;	fMaxY = pMesh->BoundSphere_MS.m_Pos.y + fR;
 	}
-	_WprMouse_AddOrthoRect( fX + fMinX * fScale, fY + fMaxY * fScale, fX + fMaxX * fScale, fY + fMinY * fScale, eKind, nIndex );
+	*pfLeft = fX + fMinX * fScale;
+	*pfTop = fY + fMaxY * fScale;
+	*pfRight = fX + fMaxX * fScale;
+	*pfBottom = fY + fMinY * fScale;
+	return TRUE;
+}
+
+// A mesh drawn by wpr_drawutils_DrawMesh_XlatOnly, from its bounding box.
+static void _WprMouse_AddMesh( const Wpr_DataTypes_MeshLayout_t *pLayout, f32 fScaleMultiplier, MenuMouse_Kind_e eKind, s32 nIndex ) {
+	f32 fLeft, fTop, fRight, fBottom;
+	if( _WprMesh_GetOrthoRect( pLayout, fScaleMultiplier, &fLeft, &fTop, &fRight, &fBottom ) ) {
+		_WprMouse_AddOrthoRect( fLeft, fTop, fRight, fBottom, eKind, nIndex );
+	}
 }
 
 // A wpr_drawutils_DrawTickMarks bar (same arguments) for row nItem.
@@ -3878,6 +3912,9 @@ static void _ResetSystem( void ) {
 	_pStringTable = NULL;
 	Wpr_DataTypes_paScreenData = NULL;
 	_pSkyBox = NULL;
+#if FANG_PLATFORM_WIN
+	_hMMQuitText = 0;	// PC port: released with the wrapper's resource frame
+#endif
 
 	for( i=0; i < WPR_DATATYPES_SOUNDS_COUNT; i++ ) {
 		_ahSounds[i] = FSNDFX_INVALID_FX_HANDLE;
@@ -4174,16 +4211,26 @@ static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 	_WprMouse_AddMesh( &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_SINGLE], fScaleMultiplier, MENUMOUSE_ITEM, _MENU_ITEMS_MM_SINGLE );
 	_WprMouse_AddMesh( &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_MULTI], fScaleMultiplier, MENUMOUSE_ITEM, _MENU_ITEMS_MM_MULTI );
 
-	// PC port: "Quit Game", as text (there's no mesh for it), placed like the entries above
-	{
-		BOOL bSelected = ( _MenuState.nCurItemIndex == _MENU_ITEMS_MM_QUIT );
-		u32 nFirstLetter = ftext_GetQueuedLetterCount();
-		ftext_Printf( ( QuitLayout.fBiPolarUnitX + 1.0f ) * 0.5f, ( 1.0f - QuitLayout.fBiPolarUnitY ) * 0.375f - 0.022f,
-					  L"%ls~f1~C%ls~w0~aC~s1.35%ls",
-					  bSelected ? WprDataTypes_pwszHiLightedBlink : L"",
-					  bSelected ? WprDataTypes_pwszWhiteTextColor : WprDataTypes_pwszBlueTextColor,
-					  L"Quit Game" );
-		_WprMouse_AddLetters( nFirstLetter, MENUMOUSE_ITEM, _MENU_ITEMS_MM_QUIT );
+	// PC port: "Quit Game". The entries above are one mesh per word and there is no
+	// mesh for this one, so it is drawn as text laid into the row that mesh would
+	// occupy - a text area sizes its letters from its height, so it matches them
+	// at any resolution and the selection highlight fits it like the others.
+	f32 fQuitLeft, fQuitTop, fQuitRight, fQuitBottom;
+	if( _hMMQuitText &&
+		_WprMesh_GetOrthoRect( &QuitLayout, fScaleMultiplier, &fQuitLeft, &fQuitTop, &fQuitRight, &fQuitBottom ) ) {
+		FTextArea_t *pQuitArea = ftext_GetAttributes( _hMMQuitText );
+		if( pQuitArea ) {
+			// letters a little shorter than the row, as the word meshes are
+			f32 fCentreY = ( fQuitTop + fQuitBottom ) * 0.5f;
+			f32 fHalfHeight = ( fQuitTop - fQuitBottom ) * 0.5f * 0.62f;
+
+			pQuitArea->fUpperLeftX = 0.5f + fQuitLeft / ( 2.0f * fHalfXRes );
+			pQuitArea->fLowerRightX = 0.5f + fQuitRight / ( 2.0f * fHalfXRes );
+			pQuitArea->fUpperLeftY = ( 0.5f - ( fCentreY + fHalfHeight ) / ( 2.0f * fHalfYRes ) ) * 0.75f;
+			pQuitArea->fLowerRightY = ( 0.5f - ( fCentreY - fHalfHeight ) / ( 2.0f * fHalfYRes ) ) * 0.75f;
+			ftext_PrintString( _hMMQuitText, L"Quit Game" );
+		}
+		_WprMouse_AddOrthoRect( fQuitLeft, fQuitTop, fQuitRight, fQuitBottom, MENUMOUSE_ITEM, _MENU_ITEMS_MM_QUIT );
 	}
 #endif
         
