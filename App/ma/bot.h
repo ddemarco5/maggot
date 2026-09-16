@@ -556,6 +556,7 @@ protected:
 		BOTFLAG2_CONSOLE_POSSESSED			= 0x00002000,	// TRUE if this bot is being possessed via a console
 		BOTFLAG2_NO_POSSESSION_EXIT			= 0x00004000,	// TRUE if player cannot exit this bot after possessing it
 		BOTFLAG2_BABBLE						= 0x00008000,	// TRUE if the bot should babble (distorted voice) all the time
+		BOTFLAG2_NO_VELOCITY_IMPULSES		= 0x00010000,	// retail data "disablevelocityimpulses": nothing shoves this bot around
 
 		BOTFLAG2_NONE						= 0x00000000
 	};
@@ -2546,6 +2547,7 @@ public:
 	NPCWeapon_e m_anNPCWeaponType[2];		// what will weapon 0 be?
 	u32 m_uFlags;							// See BOT_BUILDER_FLAG_* for info
 	BOOL m_bBabble;							// TRUE if the bot should babble (voice distorted) all the time
+	BOOL m_bDisableVelocityImpulses;		// retail data "disablevelocityimpulses"
 
 	u32 m_nInvincibleLimbCodeBitMask;		// Bit mask of CBot::LimbCode_e bits, set to indicate which limbs are invincible
 

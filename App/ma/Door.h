@@ -231,6 +231,7 @@ private:
 	// TODO: Make these a bitfield.
 	BOOL m_bUseAccelMap;			// Whether or not unit position get mapped to something else.
 	BOOL m_bIgnoreSteam;
+	BOOL m_bNoLiftBlockChecking;	// retail data: "noliftblockchecking" - this lift never reverses for what is under it
 	BOOL m_bIsPortal;
 	FVisPortal_t *m_pPortal;
 

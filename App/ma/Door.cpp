@@ -71,6 +71,7 @@ public:
 	// Various flags.
 	BOOL m_bUseAccelMap;
 	BOOL m_bIgnoreSteam;
+	BOOL m_bNoLiftBlockChecking;
 	BOOL m_bStartLocked;
 	BOOL m_bAIAccess;
 	BOOL m_bPlayerAccess;
@@ -730,6 +731,7 @@ BOOL CDoorEntity::ClassHierarchyBuild()
 		// Get various flags set up.
 		m_bUseAccelMap = pBuilder->m_bUseAccelMap;
 		m_bIgnoreSteam = pBuilder->m_bIgnoreSteam;
+		m_bNoLiftBlockChecking = pBuilder->m_bNoLiftBlockChecking;
 
 		if(!m_bIgnoreSteam)
 		{
@@ -1542,7 +1544,7 @@ void CDoorEntity::StateWork()
 			{
 				case DOORMOVETYPE_LINE:
 				{
-					bPathBlocked = _UpdateLineDoorPosition(DO_COLLISION_TEST);
+					bPathBlocked = _UpdateLineDoorPosition( m_bNoLiftBlockChecking ? NO_COLLISION_TEST : DO_COLLISION_TEST );
 					break;
 				}
 				case DOORMOVETYPE_VECOBJ:
@@ -1565,7 +1567,7 @@ void CDoorEntity::StateWork()
 			{
 				case DOORMOVETYPE_LINE:
 				{
-					bPathBlocked = _UpdateLineDoorPosition(DO_COLLISION_TEST);
+					bPathBlocked = _UpdateLineDoorPosition( m_bNoLiftBlockChecking ? NO_COLLISION_TEST : DO_COLLISION_TEST );
 					break;
 				}
 				case DOORMOVETYPE_VECOBJ:
@@ -2525,6 +2527,7 @@ void CEDoorBuilder::SetDefaults(u64 nEntityTypeBits, u64 nEntityLeafTypeBit, cch
 
 	m_bUseAccelMap = TRUE;
 	m_bIgnoreSteam = FALSE;
+	m_bNoLiftBlockChecking = FALSE;
 	m_bAIAccess = TRUE;
 	m_bPlayerAccess = TRUE;
 	m_bStartLocked = FALSE;
@@ -2686,6 +2689,31 @@ BOOL CEDoorBuilder::InterpretTable()
 		else
 		{
 			DEVPRINTF("CEDoorBuilder::InterpretTable() : Invalid value '%s' for 'ignoresteam' table.\n", pszValue);
+			return(TRUE);
+		}
+		return(TRUE);
+	}
+	else if(!fclib_stricmp(CEntityParser::m_pszTableName, "noliftblockchecking"))
+	{
+		// Retail data only - this source never had the command, so the log said
+		// "Unknown command 'noliftblockchecking'" for the mines elevators and
+		// their block checking stayed on: anything under a moving lift sends it
+		// back where it came from (see CDoorEntity::Work()), and a player who
+		// jumps stops counting as a rider. Both of the level 1 lifts are marked
+		// "true" in retail's world file.
+		cchar *pszValue;
+		CEntityParser::Interpret_String(&pszValue);
+		if(!fclib_stricmp(pszValue, "true"))
+		{
+			m_bNoLiftBlockChecking = TRUE;
+		}
+		else if(!fclib_stricmp(pszValue, "false"))
+		{
+			m_bNoLiftBlockChecking = FALSE;
+		}
+		else
+		{
+			DEVPRINTF("CEDoorBuilder::InterpretTable() : Invalid value '%s' for 'noliftblockchecking' table.\n", pszValue);
 			return(TRUE);
 		}
 		return(TRUE);

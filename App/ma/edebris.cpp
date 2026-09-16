@@ -51,7 +51,7 @@ void CEDebrisBuilder::SetDefaults( u64 nEntityTypeBits, u64 nEntityLeafTypeBit, 
 	m_fMinDuration = 2.0f;
 	m_fMaxDuration = 2.0f;
 	m_fFadeOutSecs = 1.0f;
-	m_fSpawnsPerSec = 5.0f;
+	m_fSpawnsPerSecMin = m_fSpawnsPerSecMax = 5.0f;
 	m_fMinSpeed = 0.0f;
 	m_fMaxSpeed = 0.0f;
 	m_fUnitDirSpread = 0.0f;
@@ -138,7 +138,23 @@ BOOL CEDebrisBuilder::InterpretTable( void ) {
 		return TRUE;
 
 	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "DebrisShakesPerSec" ) ) {
-		CEntityParser::Interpret_F32( &m_fSpawnsPerSec, 0.01f, 1000.0f, TRUE );
+		// Retail data gives this as a range, like the values around it
+		// (mn_rocks.csv says 0.5 to 2). Reading only a single value, this threw
+		// the whole line out as a bad parameter count and left the default of
+		// five shakes a second - far more debris than the level asked for.
+		if( CEntityParser::m_nFieldCount == 1 ) {
+			CEntityParser::Interpret_F32( &fVal, 0.01f, 1000.0f, TRUE );
+			m_fSpawnsPerSecMin = m_fSpawnsPerSecMax = fVal;
+		} else {
+			if( CEntityParser::Interpret_F32Array( afMinMax, 2, 0.01f, 1000.0f, TRUE ) ) {
+				m_fSpawnsPerSecMin = afMinMax[0];
+				m_fSpawnsPerSecMax = afMinMax[1];
+				if( m_fSpawnsPerSecMin > m_fSpawnsPerSecMax ) {
+					FMATH_FSWAP( m_fSpawnsPerSecMin, m_fSpawnsPerSecMax );
+				}
+			}
+		}
+
 		return TRUE;
 
 	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "DebrisFadeSecs" ) ) {
@@ -351,7 +367,9 @@ BOOL CEDebris::ClassHierarchyBuild( void ) {
 		m_aDebrisSpawner[i].m_nMinDebrisCount = pBuilder->m_nMinDebrisCount;
 		m_aDebrisSpawner[i].m_nMaxDebrisCount = pBuilder->m_nMaxDebrisCount;
 		m_aDebrisSpawner[i].m_fSpawnerFadeSecs = pBuilder->m_fFadeOutSecs;
-		m_aDebrisSpawner[i].m_fSecsBetweenSpawns = fmath_Inv( pBuilder->m_fSpawnsPerSec );
+		// each spawner gets its own rate out of the range, so the pieces of a
+		// shaking rock face don't all fall in step
+		m_aDebrisSpawner[i].m_fSecsBetweenSpawns = fmath_Inv( fmath_RandomFloatRange( pBuilder->m_fSpawnsPerSecMin, pBuilder->m_fSpawnsPerSecMax ) );
 		m_aDebrisSpawner[i].m_fMinSpeed = pBuilder->m_fMinSpeed;
 		m_aDebrisSpawner[i].m_fMaxSpeed = pBuilder->m_fMaxSpeed;
 		m_aDebrisSpawner[i].m_fUnitDirSpread = pBuilder->m_fUnitDirSpread;

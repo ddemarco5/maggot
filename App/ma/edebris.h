@@ -174,7 +174,7 @@ public:
 	f32 m_fMinDuration;							// Minimum duration at full intensity
 	f32 m_fMaxDuration;							// Maximum duration at full intensity
 	f32 m_fFadeOutSecs;							// Fade-out duration
-	f32 m_fSpawnsPerSec;						// Number of spawns per second
+	f32 m_fSpawnsPerSecMin, m_fSpawnsPerSecMax;	// Number of spawns per second (retail data gives a range)
 	f32 m_fMinSpeed;							// Minimum debris chunk speed when spawned
 	f32 m_fMaxSpeed;							// Maximum debris chunk speed when spawned
 	f32 m_fUnitDirSpread;						// 0=spawned along Z axis, 1=maximum direction spread

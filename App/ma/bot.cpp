@@ -187,6 +187,7 @@ void CBotBuilder::SetDefaults( u64 nEntityTypeBits, u64 nEntityLeafTypeBit, ccha
 	m_bSetBotFlag_PowerDownUntilPosessed = FALSE;
 	m_fRunMultiplier = 1.0f;
 	m_bBabble = FALSE;
+	m_bDisableVelocityImpulses = FALSE;
 
 	m_pszTalkDataFileName = NULL;
 	m_pBuilderTalkInst = NULL;
@@ -478,6 +479,17 @@ BOOL CBotBuilder::InterpretTable( void ) {
 
 		return TRUE;
 	
+	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "DisableVelocityImpulses" ) ) {
+
+		// Retail data only - this source never had the command, so the log said
+		// "Unknown command 'disablevelocityimpulses'". Hosed and Screwed carry
+		// it in level 1: a buddy on a scripted walk shouldn't be shoved off it
+		// by a blast or a stomp.
+		u32 uFlag = 0;
+		CEntityParser::Interpret_Flag( &uFlag, 1 );
+		m_bDisableVelocityImpulses = ( uFlag != 0 );
+		return TRUE;
+
 	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "Babble" ) ) {
 		cchar *pszValue;
 		CEntityParser::Interpret_String(&pszValue);
@@ -1766,6 +1778,10 @@ BOOL CBot::ClassHierarchyBuild( void ) {
 		m_nBotFlags2 |= BOTFLAG2_BABBLE;
 	}
 
+	if( pBuilder->m_bDisableVelocityImpulses ) {
+		m_nBotFlags2 |= BOTFLAG2_NO_VELOCITY_IMPULSES;
+	}
+
 	m_pPartMgr = fnew CBotPartMgr;
 	if( m_pPartMgr == NULL ) {
 		DEVPRINTF( "CBot::ClassHierarchyBuild(): Not enough memory to allocate m_pPartMgr.\n" );
@@ -2924,6 +2940,11 @@ void CBot::Unrecruit( void ) {
 
 // Applies a velocity impulse in model space. The impulse will be applied first thing next frame.
 void CBot::ApplyVelocityImpulse_MS( const CFVec3A &rVelocityImpulseVec_MS ) {
+	if( m_nBotFlags2 & BOTFLAG2_NO_VELOCITY_IMPULSES ) {
+		// the level asked for this bot to stay where it is put
+		return;
+	}
+
 	// if we're out of body, ignore  (ME:  I added this so the titan's stomp rings wouldn't stack up impulses while glitch possessed them)
 	if( !IsPlayerOutOfBody() ) {
 		CFVec3A VelocityImpulseVec_WS;
@@ -2937,6 +2958,11 @@ void CBot::ApplyVelocityImpulse_MS( const CFVec3A &rVelocityImpulseVec_MS ) {
 
 // Applies a velocity impulse in world space. The impulse will be applied first thing next frame.
 void CBot::ApplyVelocityImpulse_WS( const CFVec3A &rVelocityImpulseVec_WS ) {
+	if( m_nBotFlags2 & BOTFLAG2_NO_VELOCITY_IMPULSES ) {
+		// the level asked for this bot to stay where it is put
+		return;
+	}
+
 	// Apply velocity impulse vector to our world space velocity...
 
 	// if we're out of body, ignore  (ME:  I added this so the titan's stomp rings wouldn't stack up impulses while glitch possessed them)
