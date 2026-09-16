@@ -407,6 +407,52 @@ them were the game throwing its own data away:
   shooty3), `AI_RACE "good"`, and a stray `goodie1 = goodiebag=1, one`
   line next to the real one. Retail's parsers reject those too.
 
+### Log sweep, second pass (2026-09-16, untested in game)
+
+Every distinct error in both logs was chased to a cause. Fixed:
+
+- **Script native argument counts.** `scriptnatives.pl` now decodes all
+  200 compiled scripts (compact encoding) and checks the argument count
+  at all 11706 native calls against `SCRIPT_CHECK_NUM_PARAMS` - which
+  only prints, so a mismatch runs the native with the wrong arguments.
+  Four turned up: `Bot_LoadTalk` (retail passes 5; the two this source
+  reads match every call, the rest have no counterpart, both forms
+  accepted now), and three of my own guesses from the natives fix:
+  `Misc_GetValue()` / `Misc_SetValue(n)` take no key (one value, reset
+  per level, saved in checkpoints - the arena script uses it as a state
+  flag), `Bot_Recruit(hRecruiter, hBot)`, and `Checkpoint_Save2(hSphere)`
+  (the sphere `checkpoint_Save` always accepted for where buddies go on a
+  restore). The checker now reports nothing.
+- **The Toaster (flamethrower) had no sound at all.** Its system init ran
+  in the boot array, before any bank loads, and sound groups resolve
+  their sounds once when registered - firing, empty and clip sounds all
+  stayed silent for the session. Now in the localized array with the
+  other weapons.
+- `tedm_rust.tga.tga`: a mines 2 liquid names its texture with the
+  extension; fresload no longer doubles an extension.
+- Collision impact buffer 250 -> 1000 (it overflowed in the mines,
+  dropping collision results).
+- Quieter log: sound groups' deliberate `None`, levels without an intro
+  movie, two cutscene messages missing newlines.
+
+Chased and left, because retail's data or code does the same (details in
+the commit): default door sounds (`SOM_M*`, in a bank the droid levels
+don't load - retail's defaults are identical), switch sounds `Door
+Locked`/`Door Chip` (in no retail bank), explosions `rocket`/`Geode`/
+`FieryImpulseBlast2` (defined nowhere), duplicate `laserl3` decal,
+missing speech lines (in banks those levels' retail CSVs don't list, or
+nowhere), `gp_1battery` and `tfa1sawstr4` (not in retail), the
+`BotDie`/`Tripwire` event lookups before a level's event table exists
+(harmless), liquid meshes' `dropfreq` (this engine's waterfalls have no
+drops), and the camera's near/far plane lookups in the wrapper world.
+
+**Tooling trap:** the master file's directory is a table - entry count
+at +12, 36-byte records (name[20], offset, size, x, crc) from +108.
+Finding a file by searching for its name missed 1869 of 7622 entries
+(any whose previous record ends in a printable byte); `csvdump.pl` reads
+the table now. `scriptnatives.pl` and `entityprops.pl` never depended on
+it.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:
