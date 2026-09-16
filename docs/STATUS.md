@@ -126,6 +126,10 @@ the frame rate; no more per-system framerate patches should be needed.
 - `FVid_nFrameCounter` advances per tick (not per `fvid_Begin`) with the fixed
   tick: game code uses it as the game frame (AI alternate-frame work, verlet
   and liquid once-per-frame guards, damage/collision stamps).
+  `FVid_nRenderFrameCounter` counts rendered frames instead, for questions
+  about drawing: the mesh drawn stamps (`WasDrawnThisFrame()`) and the
+  animation LOD test. Getting that wrong froze every bot (see the
+  2026-09-15 run).
 - `finterp` (Lib/Fang2/finterp.cpp): with Smooth timing, frames between ticks
   draw world meshes (xfm + bone palette) and cameras blended between the last
   two ticks (the image trails the game by one tick), restored after drawing.
