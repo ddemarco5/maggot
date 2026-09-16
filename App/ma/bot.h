@@ -1444,6 +1444,8 @@ protected:
 	CFVec3A m_LastStickyEntityPos;			// This is the last position of the entity I'm sticking to (meaningless if m_pStickyEntity=NULL)
 	CEntity *m_pStickyEntity;				// This is a thing that I stick to and move with automatically
 	cchar *m_pszStickyEntityBoneName;		// This the name on the thing that I stick to and move with automatically
+	CEntity *m_pRecentStickyEntity;			// PC port: the last thing I stood on, kept after a jump lets go of it
+	u32 m_nRecentStickyTickStamp;			// PC port: FLoop_nTickStamp when I last stood on it
 
 
 	// Animation:
@@ -1959,6 +1961,18 @@ public:
 	FINLINE void SetStickModifier_MS( const CFVec3A *pStick_MS ) { FASSERT( IsCreated() ); m_pStickModifier_MS = pStick_MS; }
 
 	FINLINE CEntity *GetStickyEntity( void ) const { FASSERT( IsCreated() ); return m_pStickyEntity; }
+
+	// PC port: TRUE while riding pEntity or within nTicks of last standing on it.
+	// Jumping detaches a bot from what it stands on, and a lift treats anyone who
+	// isn't stuck to it as something in its way (CDoorEntity::LiftPathBlockedCallback),
+	// so a hop on a descending lift used to send it back up.
+	FINLINE BOOL IsRidingEntity( const CEntity *pEntity, u32 nTicks ) const {
+		FASSERT( IsCreated() );
+		if( m_pStickyEntity == pEntity ) {
+			return TRUE;
+		}
+		return ( m_pRecentStickyEntity == pEntity ) && ( ( FLoop_nTickStamp - m_nRecentStickyTickStamp ) <= nTicks );
+	}
 
 	BOOL EyesDamaged( void ) const;
 	BOOL EyesDestroyed( void ) const;

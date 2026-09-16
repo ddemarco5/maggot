@@ -2283,6 +2283,8 @@ void CBot::_ClearDataMembers( void ) {
 	m_LastStickyEntityPos.Zero();
 	m_pStickyEntity = NULL;
 	m_pszStickyEntityBoneName = NULL;
+	m_pRecentStickyEntity = NULL;	// PC port
+	m_nRecentStickyTickStamp = 0;
 
 	m_fUnitTorsoTwistBlend = 0.0f;
 	m_fUnitReloadSingleBlend = 0.0f;
@@ -4629,6 +4631,10 @@ void CBot::HandleCollision( void ) {
 		// Force state+ground when we are standing on an entity (our sticky parent)...
 		m_nState = STATE_GROUND;
 		m_LastStickyEntityPos = m_pStickyEntity->MtxToWorld()->m_vPos;
+
+		// PC port: remember it, so a jump doesn't make a lift think we're in its way
+		m_pRecentStickyEntity = m_pStickyEntity;
+		m_nRecentStickyTickStamp = FLoop_nTickStamp;
 	}
 	if( m_nBotFlags&BOTFLAG_GLUED_TO_PARENT ) {
 		// If we are Glitch and are panicking, this is multiplayer, and we want

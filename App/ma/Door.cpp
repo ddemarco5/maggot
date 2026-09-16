@@ -2254,6 +2254,9 @@ BOOL CDoorEntity::BotCheckCallback(CFWorldTracker *pTracker, FVisVolume_t *pVolu
 }
 
 
+// PC port: how long a bot that let go of a lift still counts as riding it (ticks)
+#define _LIFT_RIDER_TICKS		( 2 * 60 )
+
 BOOL CDoorEntity::LiftPathBlockedCallback(CFWorldTracker *pTracker, FVisVolume_t *pVolume )
 {
 	FASSERT(m_bSystemInitialized);
@@ -2291,7 +2294,12 @@ BOOL CDoorEntity::LiftPathBlockedCallback(CFWorldTracker *pTracker, FVisVolume_t
 		//
 		// Is that bot blocking my way
 		//
-		if (pBot->GetStickyEntity() != s_pCollLift)
+		// PC port: was GetStickyEntity() != s_pCollLift. Jumping detaches a bot from
+		// what it stands on, so a hop while riding a descending lift made the rider
+		// look like an obstruction: the lift reversed to the top and the level's
+		// script never sent it down again. A rider counts as riding for a moment
+		// after letting go (_LIFT_RIDER_TICKS at 60 Hz).
+		if (!pBot->IsRidingEntity( s_pCollLift, _LIFT_RIDER_TICKS ))
 		{
 			CFVec3A LiftPos_WS = s_pCollLift->GetBoundingSphere_WS().m_Pos;
 			CFVec3A DeltaToBot;
