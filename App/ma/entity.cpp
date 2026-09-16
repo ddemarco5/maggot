@@ -595,7 +595,8 @@ BOOL CEntityBuilder::InterpretTable( void ) {
 		CEntityParser::Interpret_Flag( &m_nEC_Flags, CEntity::ENTITY_FLAG_TRIPWIRE_ARMED );
 		
 		return TRUE;
-	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "Targetable" ) ) {
+	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "Targetable" ) ||
+			   !fclib_stricmp( CEntityParser::m_pszTableName, "IsTargetable" ) ) {	// retail data's spelling
 		CEntityParser::Interpret_Flag( &m_nEC_Flags, CEntity::ENTITY_FLAG_TARGETABLE );
 
 		return TRUE;

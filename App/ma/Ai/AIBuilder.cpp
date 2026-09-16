@@ -883,6 +883,40 @@ BOOL CAIBuilder::InterpretTable( CEntityBuilder* pBuilder )
 				}
 				bDidInterpret = TRUE;
 			}
+			//
+			// Retail data only: the levels set these shorter names, which this
+			// source never had, so every bot carrying them kept its class
+			// defaults instead (port/xbevocab/entityprops.pl lists the rest).
+			// They don't say which weapon, so they set both; accuracy arrives as
+			// a percentage where the source keeps a unit float.
+			//
+			else if ( !fclib_stricmp( CEntityParser::m_pszTableName, "AI_WEAPONACCURACY" ) )
+			{
+				f32 fPercent;
+				if( CEntityParser::Interpret_F32( &fPercent, 0.0f, 100.0f, TRUE ) )
+				{
+					m_fAccuracy = m_fAccuracy2 = fPercent * 0.01f;
+				}
+				bDidInterpret = TRUE;
+			}
+			else if ( !fclib_stricmp( CEntityParser::m_pszTableName, "AI_WEAPONBURSTCOUNT" ) )
+			{
+				u32 uCount;
+				if( CEntityParser::Interpret_U32( &uCount, 0, 100, TRUE ) )
+				{
+					m_uNumFiresPerBurst = m_uNumFiresPerBurst2 = uCount;
+				}
+				bDidInterpret = TRUE;
+			}
+			else if ( !fclib_stricmp( CEntityParser::m_pszTableName, "AI_WEAPONBURSTDELAY" ) )
+			{
+				f32 fDelay;
+				if( CEntityParser::Interpret_F32( &fDelay, 0.0f, 100.0f, TRUE ) )
+				{
+					m_fBurstDelay = m_fBurstDelay2 = fDelay;
+				}
+				bDidInterpret = TRUE;
+			}
 		}
 	}
 

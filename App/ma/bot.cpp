@@ -479,6 +479,14 @@ BOOL CBotBuilder::InterpretTable( void ) {
 
 		return TRUE;
 	
+	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "CanBeRecruitedWithoutDataPort" ) ) {
+
+		// Retail data only: jumpers, predators and probes are marked this way in
+		// the levels. The class flag of the same meaning is set in code for a
+		// few bot types; this is the per-instance version the levels use.
+		CEntityParser::Interpret_Flag( &m_uFlags, BOT_BUILDER_DPORT_NOT_NEEDED_FOR_RECRUITMENT );
+		return TRUE;
+
 	} else if( !fclib_stricmp( CEntityParser::m_pszTableName, "DisableVelocityImpulses" ) ) {
 
 		// Retail data only - this source never had the command, so the log said
