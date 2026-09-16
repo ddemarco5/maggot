@@ -49,6 +49,7 @@ CVidMode::CVidMode( BOOL bAutoSelectBestMode/*=FALSE*/, CWnd* pParent /*=NULL*/)
 		m_CurrentVidWin.nSwapInterval = 0;
 	}
 	m_nShadowResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
+	m_nShadowDistanceScale = CSettings::GetCurrent().GetShadowDistanceScale();
 	m_bWidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 	m_bBorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
 	m_nRenderScale = CSettings::GetCurrent().GetRenderScale();
@@ -81,6 +82,7 @@ void CVidMode::DoDataExchange(CDataExchange* pDX)
 	//}}AFX_DATA_MAP
 	DDX_Control(pDX, IDC_COMBO_FSAA, m_ComboFSAA);
 	DDX_Control(pDX, IDC_COMBO_SHADOWS, m_ComboShadows);
+	DDX_Control(pDX, IDC_COMBO_SHADOWDIST, m_ComboShadowDist);
 	DDX_Control(pDX, IDC_COMBO_RENDERSCALE, m_ComboRenderScale);
 	DDX_Control(pDX, IDC_COMBO_FRAMECAP, m_ComboFrameCap);
 	DDX_Control(pDX, IDC_COMBO_ANISO, m_ComboAniso);
@@ -127,6 +129,18 @@ static const struct {
 	{ "Extreme (4096)", 16 },
 };
 
+// PC port: shadow distance, as a percentage of the Xbox distances (40 feet for
+// the detailed shadows, 75 for the round ones that replace them further out).
+static const struct {
+	cchar *pszName;
+	u32 nPercent;
+} _aShadowDistChoices[] = {
+	{ "Xbox (40 ft)", 100 },
+	{ "Far (60 ft)", 150 },
+	{ "Very far (80 ft)", 200 },
+	{ "Extreme (120 ft)", 300 },
+};
+
 void CVidMode::FillQualityCombos( void ) {
 	int nItem, nSelect;
 	u32 i, nSamples;
@@ -153,6 +167,20 @@ void CVidMode::FillQualityCombos( void ) {
 		}
 	}
 	m_ComboShadows.SetCurSel( nSelect );
+
+	// How far from the camera a shadow is kept. The Xbox stopped drawing the
+	// detailed ones at 40 feet, which on a monitor is close enough to watch
+	// them appear.
+	m_ComboShadowDist.ResetContent();
+	nSelect = 0;
+	for( i=0; i<sizeof(_aShadowDistChoices)/sizeof(_aShadowDistChoices[0]); i++ ) {
+		nItem = m_ComboShadowDist.AddString( _aShadowDistChoices[i].pszName );
+		m_ComboShadowDist.SetItemData( nItem, _aShadowDistChoices[i].nPercent );
+		if( _aShadowDistChoices[i].nPercent <= m_nShadowDistanceScale ) {
+			nSelect = nItem;
+		}
+	}
+	m_ComboShadowDist.SetCurSel( nSelect );
 
 	// Supersampling draws at twice the mode's width and height and scales the
 	// frame down, which also replaces multisampling.
@@ -233,6 +261,9 @@ void CVidMode::ReadQualityControls( void ) {
 
 	nItem = m_ComboShadows.GetCurSel();
 	m_nShadowResolutionScale = ( nItem == CB_ERR ) ? 1 : (u32)m_ComboShadows.GetItemData( nItem );
+
+	nItem = m_ComboShadowDist.GetCurSel();
+	m_nShadowDistanceScale = ( nItem == CB_ERR ) ? 100 : (u32)m_ComboShadowDist.GetItemData( nItem );
 
 	m_CurrentVidWin.nSwapInterval = ( IsDlgButtonChecked( IDC_CHECK_VSYNC ) == BST_CHECKED ) ? 1 : 0;
 	m_bWidescreenHorPlus = ( IsDlgButtonChecked( IDC_CHECK_HORPLUS ) == BST_CHECKED );
@@ -341,6 +372,7 @@ BOOL CVidMode::StoreVidModeIntoRegistry( const FVidWin_t *pVidWin ) {
 	Settings.m_nSwapInterval = pVidWin->nSwapInterval;
 	Settings.m_fUnitFSAA = pVidWin->fUnitFSAA;
 	Settings.m_nShadowResolutionScale = m_nShadowResolutionScale;	// PC port
+	Settings.m_nShadowDistanceScale = m_nShadowDistanceScale;	// PC port
 	Settings.m_bWidescreenHorPlus = m_bWidescreenHorPlus;	// PC port
 	Settings.m_bBorderlessWindow = m_bBorderlessWindow;	// PC port
 	Settings.m_nRenderScale = m_nRenderScale;	// PC port

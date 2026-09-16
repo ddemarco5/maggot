@@ -66,6 +66,7 @@ public:
 	u32 GetSwapInterval()		{ return m_nSwapInterval; }
 	f32 GetUnitFSAA()			{ return m_fUnitFSAA; }
 	u32 GetShadowResolutionScale()	{ return m_nShadowResolutionScale; }	// PC port
+	u32 GetShadowDistanceScale()	{ return m_nShadowDistanceScale; }		// PC port: percent
 	BOOL GetWidescreenHorPlus()		{ return m_bWidescreenHorPlus; }		// PC port
 	BOOL GetBorderlessWindow()		{ return m_bBorderlessWindow; }			// PC port
 	u32 GetRenderScale()			{ return m_nRenderScale; }				// PC port
@@ -130,6 +131,7 @@ private:
 	u32 m_nSwapInterval;
 	f32 m_fUnitFSAA;
 	u32 m_nShadowResolutionScale;	// PC port: 1, 2, 4, 8 or 16 times the Xbox shadow map sizes (256 up to 4096)
+	u32 m_nShadowDistanceScale;		// PC port: percent of the Xbox shadow distances (100 = Xbox, 40 feet)
 	BOOL m_bWidescreenHorPlus;		// PC port: widen the horizontal FOV on displays wider than 4:3
 	BOOL m_bBorderlessWindow;		// PC port: windowed modes cover the monitor without a frame
 	u32 m_nRenderScale;				// PC port: 1, or 2 = supersampling

@@ -125,6 +125,13 @@ CFTexInst *_pShadowBuffers[NUM_SHADOW_BUFFERS];
 LPDIRECT3DTEXTURE8 _pDXTexResource[NUM_SHADOW_BUFFERS];
 LPDIRECT3DSURFACE8 _pDXSurfResource[3];
 //
+// PC port: a long shadow distance puts many more casters in range, and both of
+// these lists were filled without a bound check. The round LOD shadows also
+// cost a pass over the world geometry each, so they stop at a number that still
+// looks right rather than at the size of the array.
+#define _MAX_SHADOW_LOD			16
+#define _MAX_SHADOW_CASTERS		256
+
 Shadow_Buffer_Data_t aShadowData[NUM_SHADOW_BUFFERS];
 Shadow_Buffer_Data_t aShadowLOD[100];
 Shadow_Light_t _aShadowSubmit[100];
@@ -753,7 +760,9 @@ f32 fshadow_GetShadowMtx(CFLight *pLight, CFVec3 *pPos, CFVec3* pDir, CFVec3* pU
 	return 0;
 }
 
-Shadow_Buffer_Data_t *pShadowLights[50];
+#define _MAX_SHADOW_LIGHTS		50		// PC port: named, and now actually enforced below
+
+Shadow_Buffer_Data_t *pShadowLights[_MAX_SHADOW_LIGHTS];
 u32 nShadowLights;
 
 f32 _CheckRangeFromCurCamera(CFMeshInst *pMesh)
@@ -870,7 +879,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 					for (i=0; i<_nShadowBufUsed; i++)
 					{
 						nBufIdx = _FindShadowBuffer(aShadowData[0].pLight, nMeshIdx);
-						if (nBufIdx > -1)
+						if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS)
 						{
 							nPasses++;
 							pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -884,7 +893,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 					do
 					{
 						nBufIdx = _FindShadowBuffer(aShadowData[0].pLight, nMeshIdx);
-						if (nBufIdx > -1)
+						if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS)
 						{
 							nPasses++;
 							pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -903,7 +912,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 				do
 				{
 					nBufIdx = _FindShadowBuffer_LOD(aShadowLOD[0].pLight, nMeshIdx);
-					if (nBufIdx > -1)
+					if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS)
 					{
 						nPasses++;
 						pShadowLights[nShadowLights++] = &aShadowLOD[nBufIdx];
@@ -940,7 +949,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 						do
 						{
 							nBufIdx = _FindShadowBuffer(pVolume->pLight[i], nMeshIdx);
-							if (nBufIdx > -1 && (pVolume->pLight[i]->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
+							if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS && (pVolume->pLight[i]->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
 							{
 								nPasses++;
 								pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -963,7 +972,7 @@ u32 fshadow_GetNumShadowPasses(FMesh_RenderLight_t *pRenderLights, u8 nRenderLig
 				do
 				{
 					nBufIdx = _FindShadowBuffer(pRenderLights[i].pLight, nMeshIdx);
-					if (nBufIdx > -1 && (pRenderLights[i].pLight->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
+					if (nBufIdx > -1 && nShadowLights < _MAX_SHADOW_LIGHTS && (pRenderLights[i].pLight->m_nType != FLIGHT_TYPE_DIR || bNoZero==FALSE))
 					{
 						nPasses++;
 						pShadowLights[nShadowLights++] = &aShadowData[nBufIdx];
@@ -1251,9 +1260,51 @@ void fdx8shadow_ClearTextures()
 	fdx8tex_SetTexture( 3, NULL, 3 );
 }
 
+// PC port: puts a light's shadow casters in order, nearest first, measuring the
+// distance the way fshadow_CheckObjDist does (the camera used for shadows, a
+// squashed Y, and a break for big meshes). Returns how many it wrote to pnOrder.
+static u32 _SortCastersByDistance( CFLight *pLight, u32 nNumMeshs, u8 *pnOrder )
+{
+	u32 i, j, nCount = 0;
+	f32 afDist2[ _MAX_SHADOW_CASTERS ];
+
+	if( nNumMeshs > _MAX_SHADOW_CASTERS ) {
+		nNumMeshs = _MAX_SHADOW_CASTERS;
+	}
+
+	for( i=0; i<nNumMeshs; i++ ) {
+		CFMeshInst *pMesh = pLight->m_papShadowMeshInst[i];
+
+		if( pMesh == NULL ) {
+			continue;
+		}
+
+		CFVec3 vDist = pMesh->m_Xfm.m_MtxF.m_vPos.v3 - FMesh_vShadowCam;
+		vDist.y *= FSHADOW_Y_DISTANCE_WEIGHT;
+		f32 fDist2 = (vDist.x * vDist.x) + (vDist.y * vDist.y) + (vDist.z * vDist.z);
+
+		f32 fRadius = pMesh->m_BoundSphere_MS.m_fRadius;
+		if( fRadius > 10.0f ) {
+			// a big mesh keeps its shadow further out, so its distance counts for less
+			fDist2 = fmath_Div( fDist2, (fRadius * 0.2f) * (fRadius * 0.2f) );
+		}
+
+		for( j=nCount; j>0 && afDist2[j-1] > fDist2; j-- ) {
+			afDist2[j] = afDist2[j-1];
+			pnOrder[j] = pnOrder[j-1];
+		}
+		afDist2[j] = fDist2;
+		pnOrder[j] = (u8)i;
+		nCount++;
+	}
+
+	return nCount;
+}
+
 void fshadow_EndSubmit()
 {
-	u32 i, j, nLOD, nBuf=NUM_SHADOW_BUFFERS;
+	u32 i, j, jj, nNumMeshs, nLOD, nBuf=NUM_SHADOW_BUFFERS;
+	static u8 anCasterOrder[ _MAX_SHADOW_CASTERS ];
 	
 	if (_nLightSubmit)
 	{
@@ -1291,9 +1342,17 @@ void fshadow_EndSubmit()
 			if (nHighestIdx < 0) { break; }
 			
 			_aShadowSubmit[nHighestIdx].bActive = FALSE;
-			
-			for (j=0; j<_aShadowSubmit[nHighestIdx].nNumShadowMeshs; j++)
+
+			// PC port: the casters come in visibility order, so which of them got
+			// one of the few shadow buffers - and the largest map, which goes to
+			// the first one (see fshadow_CreateShadowBuffers) - was pot luck. With
+			// a longer shadow distance a bot across the room could take the buffer
+			// from the one at the player's feet, so take them nearest first.
+			nNumMeshs = _SortCastersByDistance( _aShadowSubmit[nHighestIdx].pLight, _aShadowSubmit[nHighestIdx].nNumShadowMeshs, anCasterOrder );
+
+			for (jj=0; jj<nNumMeshs; jj++)
 			{
+				j = anCasterOrder[jj];
 				if (_aShadowSubmit[nHighestIdx].pLight->m_papShadowMeshInst[j])
 				{
 					fShadowFade = fshadow_CheckObjDist(_aShadowSubmit[nHighestIdx].pLight->m_papShadowMeshInst[j], fFade2);
@@ -1327,7 +1386,7 @@ void fshadow_EndSubmit()
 						fFade2 = 0.5f;
 					}
 
-					if ( fFade2 > 0.0f )
+					if ( fFade2 > 0.0f && nLOD < _MAX_SHADOW_LOD )
 					{
 						if (_aShadowSubmit[nHighestIdx].pLight)
 						{

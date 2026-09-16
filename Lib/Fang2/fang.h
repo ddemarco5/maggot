@@ -509,6 +509,7 @@ typedef struct {
 	u32 nPadio_MaxSamplesPerSec;			// The maximum number of samples polled from the input devices per second
 
 	u32 nShadow_ResolutionScale;			// PC port: shadow map size multiplier (1 = Xbox sizes, 2, 4, 8 or 16)
+	f32 fShadow_DistanceScale;				// PC port: how far shadows are kept, times the Xbox distances (1 = Xbox)
 	BOOL bViewport_WidescreenHorPlus;		// PC port: TRUE = full screen views wider than 4:3 widen the horizontal FOV (see fdx8viewport.cpp)
 	BOOL bVid_BorderlessWindow;				// PC port: TRUE = a windowed mode becomes a borderless window covering the monitor
 	u32 nVid_RenderScale;					// PC port: 1, or 2 = render at twice the mode's size and scale down (supersampling)

@@ -35,6 +35,12 @@ extern BOOL wpr_system_AreWrappersReadyToUse( void );
 
 extern BOOL wpr_system_InitInGame( void );
 
+// The music the front end plays (the "music" table of wrappers$ - MA_Theme).
+// Retail's level complete screen reads the same table, so it can play it too.
+extern BOOL wpr_system_StartWrapperMusic( void );
+extern void wpr_system_WrapperMusicWork( void );
+extern void wpr_system_StopWrapperMusic( void );
+
 extern void wpr_system_Start( BOOL bBootup );
 extern void wpr_system_End( void );
 

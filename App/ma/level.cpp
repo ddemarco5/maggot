@@ -1611,7 +1611,14 @@ BOOL level_Load( cchar *pszLevelTitle, BOOL bShowLoadingScreen, cwchar *pwszLoad
 					goto _LevelLoadError;
 				}
 			#else
-				if( !loadingscreen_Init( "load620x340.bik", pwszLoadScreenHeading ) ) {
+				// PC port: retail shipped this movie as xb_Loading.bik - the same
+				// 620x340 clip, renamed. Without it the loading screen was the
+				// heading and "Loading" over a black frame.
+				cchar *pszLoadingMovie = "load620x340.bik";
+				if( !fmovie2_MovieExists( pszLoadingMovie ) && fmovie2_MovieExists( "xb_Loading.bik" ) ) {
+					pszLoadingMovie = "xb_Loading.bik";
+				}
+				if( !loadingscreen_Init( pszLoadingMovie, pwszLoadScreenHeading ) ) {
 					goto _LevelLoadError;
 				}
 			#endif

@@ -318,6 +318,9 @@ static BOOL _SP_Init( void ) {
 	floop_EnableGovernor( TRUE );
 
 	wpr_system_InitInGame();
+
+	// the screen is silent without this - the level's music died with the level
+	wpr_system_StartWrapperMusic();
 	
 #if !GAMELOOP_EXTERNAL_DEMO
 	ffile_LogStop();
@@ -332,6 +335,7 @@ static void _UnloadAndExit( BOOL bLoadNextLevel ) {
 	if( !_pScreenInfo ) {
 		return;
 	}
+	wpr_system_StopWrapperMusic();	// don't carry the menu track into the next level
 	wpr_system_End();
 
 	_pScreenInfo->pCamAnimInst = NULL;
@@ -376,6 +380,7 @@ static u32 _HowManyLettersShouldAppear( u32 nStringLen, f32 &rfTimer, f32 fChars
 
 static BOOL _SP_Work( void ) {
 	gamepad_UseMenuKeyBindings();	// PC port: keyboard uses the menu bindings (see fkbm.h)
+	wpr_system_WrapperMusicWork();	// keeps the wrappers' music going on this screen
 #if FANG_PLATFORM_WIN
 	fkbm_UseClickAsAccept();	// PC port
 #endif

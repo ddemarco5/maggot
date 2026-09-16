@@ -45,6 +45,7 @@ public:
 	CComboBox	m_ComboDevice;
 	CComboBox	m_ComboFSAA;		// PC port
 	CComboBox	m_ComboShadows;	// PC port
+	CComboBox	m_ComboShadowDist;	// PC port
 	CComboBox	m_ComboRenderScale;	// PC port
 	CComboBox	m_ComboFrameCap;	// PC port
 	CComboBox	m_ComboAniso;		// PC port
@@ -71,6 +72,7 @@ protected:
 
 	BOOL m_bAutoSelectBestMode;
 	u32 m_nShadowResolutionScale;	// PC port: 1, 2, 4, 8 or 16
+	u32 m_nShadowDistanceScale;		// PC port: percent of the Xbox shadow distances
 	BOOL m_bWidescreenHorPlus;		// PC port
 	BOOL m_bBorderlessWindow;		// PC port
 	u32 m_nRenderScale;				// PC port: 1 or 2

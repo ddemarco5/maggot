@@ -27,6 +27,7 @@ static CString _sAppName;
 CSettings::CSettings() {
 	m_bReadCommonDataFromFile = TRUE;
 	m_nShadowResolutionScale = 1;
+	m_nShadowDistanceScale = 100;
 	m_bWidescreenHorPlus = TRUE;
 	m_bBorderlessWindow = FALSE;
 	m_nRenderScale = 1;
@@ -145,6 +146,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "MODE SWAP INTERVAL",	m_nSwapInterval );
 	WriteCustomFloat(	"VIDEO", "UNIT FSAA",			m_fUnitFSAA );	
 	WriteCustomInt(		"VIDEO", "SHADOW RESOLUTION SCALE",	m_nShadowResolutionScale );	// PC port: 1, 2, 4, 8 or 16 times the Xbox shadow maps
+	WriteCustomInt(		"VIDEO", "SHADOW DISTANCE SCALE",	m_nShadowDistanceScale );	// PC port: percent of the Xbox shadow distances
 	WriteCustomInt(		"VIDEO", "BRIGHTNESS",			m_nBrightness );	// PC port: -3..+3 gamma steps, exclusive fullscreen only
 	WriteCustomInt(		"VIDEO", "GAME TIMING",			m_nGameTiming );	// PC port: 0 smooth, 1 60 Hz, 2 variable step
 	WriteCustomInt(		"VIDEO", "ANISOTROPY",			m_nAnisotropy );	// PC port: 1 = trilinear (Xbox), 2/4/8/16 = anisotropic filtering
@@ -206,6 +208,7 @@ void CSettings::GetCommonDataFromFile() {
 		m_nSwapInterval = ReadCustomInt( "VIDEO", "MODE SWAP INTERVAL", 0 );
 		m_fUnitFSAA = ReadCustomFloat( "VIDEO", "UNIT FSAA", 0 );
 		m_nShadowResolutionScale = ReadCustomInt( "VIDEO", "SHADOW RESOLUTION SCALE", 1 );
+		m_nShadowDistanceScale = ReadCustomInt( "VIDEO", "SHADOW DISTANCE SCALE", 100 );
 		m_bWidescreenHorPlus = ReadCustomInt( "VIDEO", "WIDESCREEN HOR PLUS", 1 ) != 0;
 		m_bBorderlessWindow = ReadCustomInt( "VIDEO", "BORDERLESS WINDOW", 0 ) != 0;
 		m_nRenderScale = ReadCustomInt( "VIDEO", "RENDER SCALE", 1 );

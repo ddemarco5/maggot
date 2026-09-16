@@ -44,15 +44,28 @@ BOOL fshadow_ModuleStartup( void )
 {
 	FASSERT( !_bModuleInitialized );
 
-	FShadow_Max_Detail_Dist = 40.0f;
-	FShadow_Max_Circle_Dist = 75.0f;
-	FShader_ShadowRecieveDist = 100.0f;
-	FShader_ShadowLightDist = 100.0f;
+	// PC port: the Xbox kept shadows for 40 feet and the round LOD shadows for
+	// 75, which is close enough to see them appear a few steps ahead of the
+	// player on a PC monitor. [VIDEO] SHADOW DISTANCE SCALE stretches every one
+	// of these distances; the shadow buffers are still handed out nearest
+	// first (see fshadow_EndSubmit), so the near shadows are the crisp ones
+	// whatever the setting is.
+	f32 fDistScale = Fang_ConfigDefs.fShadow_DistanceScale;
+	if( fDistScale < 1.0f ) {
+		fDistScale = 1.0f;
+	} else if( fDistScale > 8.0f ) {
+		fDistScale = 8.0f;
+	}
 
-	FShadow_ShadowDist_MP = 60.0f;
+	FShadow_Max_Detail_Dist = 40.0f * fDistScale;
+	FShadow_Max_Circle_Dist = 75.0f * fDistScale;
+	FShader_ShadowRecieveDist = 100.0f * fDistScale;
+	FShader_ShadowLightDist = 100.0f * fDistScale;
 
-	FShadow_fShadowStartFade_MP2 = (35.0f*35.0f);
-	FShadow_fOOShadowFadeDist_MP2 = (1.0f/(25.0f*25.0f));
+	FShadow_ShadowDist_MP = 60.0f * fDistScale;
+
+	FShadow_fShadowStartFade_MP2 = (35.0f*fDistScale)*(35.0f*fDistScale);
+	FShadow_fOOShadowFadeDist_MP2 = 1.0f / ((25.0f*fDistScale)*(25.0f*fDistScale));
 
 	_bModuleInitialized = TRUE;
 

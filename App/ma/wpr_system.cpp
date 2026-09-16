@@ -1240,6 +1240,56 @@ BOOL wpr_system_AreWrappersReadyToUse( void ) {
 	return _bSystemOK;
 }
 
+// Starts the front end's music track for a screen that isn't the front end.
+// The level complete screen was silent because the music is loaded in _Init()
+// only when the real wrappers load - retail reads the same "music" table out of
+// wrappers$ when it builds that screen, so this does the same.
+BOOL wpr_system_StartWrapperMusic( void ) {
+	FGameDataFileHandle_t hFile;
+	FGameDataTableHandle_t hTable;
+	FGameData_VarType_e nDataType;
+	FMemFrame_t hMemFrame;
+	cchar *pszText;
+
+	if( _pAudioStream ) {
+		// already have one (the front end is up)
+		return TRUE;
+	}
+
+	hMemFrame = fmem_GetFrame();
+
+	hFile = fgamedata_LoadFileToFMem( _pszCSVFilename );
+	if( hFile != FGAMEDATA_INVALID_FILE_HANDLE ) {
+		hTable = fgamedata_GetFirstTableHandle( hFile, _pszMusicTableName );
+		if( hTable != FGAMEDATA_INVALID_TABLE_HANDLE ) {
+			pszText = (cchar *)fgamedata_GetPtrToFieldData( hTable, 0, nDataType );
+			if( pszText ) {
+				_pAudioStream = CFAudioStream::Create( pszText );
+			}
+		}
+	}
+
+	fmem_ReleaseFrame( hMemFrame );
+
+	return ( _pAudioStream != NULL );
+}
+
+// Call once a frame while that music should be playing - a stream can only be
+// started once it has finished opening, which is how the front end does it too.
+void wpr_system_WrapperMusicWork( void ) {
+	if( _pAudioStream && _pAudioStream->GetState() == FAUDIO_STREAM_STATE_STOPPED ) {
+		_pAudioStream->SetVolume( _MENU_MUSIC_VOLUME );
+		_pAudioStream->Play( 0 );
+	}
+}
+
+void wpr_system_StopWrapperMusic( void ) {
+	if( _pAudioStream ) {
+		_pAudioStream->Destroy();
+		_pAudioStream = NULL;
+	}
+}
+
 BOOL wpr_system_InitInGame( void ) {
 	_bInGame = TRUE;
 
@@ -4224,7 +4274,13 @@ static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 			f32 fCentreY = ( fQuitTop + fQuitBottom ) * 0.5f;
 			f32 fHalfHeight = ( fQuitTop - fQuitBottom ) * 0.5f * 0.62f;
 
-			pQuitArea->fUpperLeftX = 0.5f + fQuitLeft / ( 2.0f * fHalfXRes );
+			// the word in a mesh doesn't start at the left edge of the mesh's
+			// bounding box - "Campaign" and "MultiPlayer" both begin about a row
+			// height in from it, so this starts there too instead of out at the
+			// edge of the highlight
+			f32 fLeftInset = ( fQuitTop - fQuitBottom ) * 0.9f;
+
+			pQuitArea->fUpperLeftX = 0.5f + ( fQuitLeft + fLeftInset ) / ( 2.0f * fHalfXRes );
 			pQuitArea->fLowerRightX = 0.5f + fQuitRight / ( 2.0f * fHalfXRes );
 			pQuitArea->fUpperLeftY = ( 0.5f - ( fCentreY + fHalfHeight ) / ( 2.0f * fHalfYRes ) ) * 0.75f;
 			pQuitArea->fLowerRightY = ( 0.5f - ( fCentreY - fHalfHeight ) / ( 2.0f * fHalfYRes ) ) * 0.75f;

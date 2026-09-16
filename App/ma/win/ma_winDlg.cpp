@@ -447,6 +447,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.pFang_FcnPrintf = _DevPrintf;
 	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 256 * 1024));	// PC port: was 36MB, sized for the Xbox 64MB budget
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();	// PC port: [VIDEO] SHADOW RESOLUTION SCALE
+	Fang_ConfigDefs.fShadow_DistanceScale = 0.01f * (f32)CSettings::GetCurrent().GetShadowDistanceScale();	// PC port: [VIDEO] SHADOW DISTANCE SCALE
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();	// PC port: [VIDEO] WIDESCREEN HOR PLUS
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();	// PC port: [VIDEO] BORDERLESS WINDOW
 	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();	// PC port: [VIDEO] RENDER SCALE
@@ -758,6 +759,7 @@ void CMa_winDlg::OnVideoMode() {
 	// PC port: shadow maps are created with the render window, so a new detail
 	// level takes effect on the next run.
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();
+	Fang_ConfigDefs.fShadow_DistanceScale = 0.01f * (f32)CSettings::GetCurrent().GetShadowDistanceScale();
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();
 	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();
