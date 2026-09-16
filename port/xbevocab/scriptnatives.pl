@@ -13,6 +13,12 @@
 #     call site passes, and don't look at aParams[0] to find out.
 #
 #   scriptnatives.pl <mettlearms_xb.mst> <src dir> [-v]
+#   scriptnatives.pl <mettlearms_xb.mst> <src dir> --calls <native>
+#
+# --calls prints every call of one native with the arguments as pushed, first
+# argument first: numbers, "strings" when a constant is the address of one in
+# the script's data, and g<addr> / l<ofs> for globals and locals. That is how
+# a native's real signature is read when the source doesn't have it.
 #
 # MST directory entry : char name[20]; u32 offset; u32 size; u32 x2
 # AMX_HEADER          : i32 size; u16 magic; u8 file_version; u8 amx_version; i16 flags;
@@ -25,9 +31,15 @@
 use strict;
 use warnings;
 
-my ($mst, $srcdir, $verbose) = @ARGV;
-die "usage: scriptnatives.pl <mst> <src dir> [-v]\n" unless $mst && $srcdir;
-$verbose = defined($verbose) && $verbose eq "-v";
+my ($mst, $srcdir, $verbose, $callsOf) = @ARGV;
+die "usage: scriptnatives.pl <mst> <src dir> [-v | --calls <native>]\n" unless $mst && $srcdir;
+if (defined($verbose) && $verbose eq "--calls") {
+    die "--calls needs a native name\n" unless defined $callsOf;
+    $verbose = 0;
+} else {
+    $callsOf = undef;
+    $verbose = defined($verbose) && $verbose eq "-v";
+}
 
 # ---- what the game registers, and what each native expects --------------------
 my %registered;     # native name -> implementing function (as written in the table)
@@ -115,6 +127,54 @@ sub expand {
     return \@cells;
 }
 
+# The arguments of the call whose PUSH.C <bytes> is the last entry of $hist,
+# first argument first. Walking back from there, the first push met is the
+# first argument; a nested native call in between is skipped by the size of
+# its STACK clean-up. Best effort - it describes, it doesn't evaluate.
+sub call_args {
+    my ($hist, $nargs, $data) = @_;
+    my @args;
+    my $skip = 0;
+    for (my $i = $#$hist - 1; $i >= 0 && @args < $nargs; $i--) {
+        my ($o, $a) = @{ $hist->[$i] };
+        if ($o == $op{STACK}) {
+            $skip += $a if $a > 0 && $a < 0x80000000;
+            next;
+        }
+        my $isPush = ($o == $op{PUSH_C} || $o == $op{PUSH} || $o == $op{PUSH_S} || $o == $op{PUSH_R} ||
+                      $o == $op{PUSH_PRI} || $o == $op{PUSH_ALT} || $o == $op{PUSHADDR});
+        next unless $isPush;
+        if ($skip > 0) {
+            $skip -= 4;
+            next;
+        }
+        my $v;
+        if ($o == $op{PUSH_C}) {
+            my $s = cell_string($data, $a);
+            $v = defined($s) ? "\"$s\"" : ($a >= 0x80000000 ? $a - 4294967296 : $a);
+        } elsif ($o == $op{PUSH})     { $v = "g$a"; }
+        elsif ($o == $op{PUSH_S})     { $v = "l" . ($a >= 0x80000000 ? $a - 4294967296 : $a); }
+        elsif ($o == $op{PUSHADDR})   { $v = "&l" . ($a >= 0x80000000 ? $a - 4294967296 : $a); }
+        else                          { $v = "<computed>"; }
+        push @args, $v;
+    }
+    return @args;
+}
+
+# a string at data address $addr (one character per cell), or undef
+sub cell_string {
+    my ($data, $addr) = @_;
+    return undef if $addr <= 0 || $addr % 4 || $addr / 4 >= scalar @$data;
+    my $s = "";
+    for (my $i = $addr / 4; $i < scalar @$data; $i++) {
+        my $c = $data->[$i];
+        last if $c == 0;
+        return undef if $c < 32 || $c > 126 || length($s) > 60;
+        $s .= chr($c);
+    }
+    return length($s) >= 2 ? $s : undef;
+}
+
 my (%missing, %argcounts, %flagsSeen);
 my $nScripts = 0;
 my $nCalls = 0;
@@ -155,6 +215,17 @@ while ($pos + 32 <= length($d)) {
                 my $ncode = int(($dat - $cod) / 4);
                 $ncode = scalar @$cells if $ncode > scalar @$cells;
 
+                # the data section, one cell per character for strings (--calls only)
+                my @datacells;
+                if (defined $callsOf) {
+                    if ($flags & 0x04) {
+                        @datacells = @{$cells}[ $ncode .. $#$cells ];
+                    } else {
+                        @datacells = unpack("V*", substr($amx, $dat, $hea - $dat));
+                    }
+                }
+                my @hist;   # [op, arg] of the instructions so far (--calls only)
+
                 my ($prevop, $prevarg) = (-1, 0);
                 my $cip = 0;
                 while ($cip < $ncode) {
@@ -181,7 +252,14 @@ while ($pos + 32 <= length($d)) {
                         if (defined $nm) {
                             $argcounts{$nm}{ int($prevarg / 4) }{$file} = 1;
                             $nCalls++;
+                            if (defined($callsOf) && lc($nm) eq lc($callsOf)) {
+                                print "$file: $nm(", join(", ", call_args(\@hist, int($prevarg / 4), \@datacells)), ")\n";
+                            }
                         }
+                    }
+                    if (defined $callsOf) {
+                        push @hist, [ $o, $arg ] unless $o == $op{LINE} || $o == $op{FILE} || $o == $op{SYMBOL} || $o == $op{SRANGE};
+                        shift @hist if @hist > 200;
                     }
                     ($prevop, $prevarg) = ($o, $arg);
                 }

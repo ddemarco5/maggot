@@ -15,7 +15,7 @@ and what changed.
 | `xbescan.pl <xbe> <SIG>` | Finds vocab tables by type signature (`S`/`F`), for tables not reached through a named map (collectables, debris groups). |
 | `csvdump.pl <mst> <file.csv> [table]` | Dumps a compiled game-data CSV from the master file - the actual retail values. |
 | `wrapcheck.pl <mst> [wrappers$\|igwrappers$] [table...]` | Replays the wrapper front end's per-screen text/mesh/button table checks (with the csv's `include` files merged) and prints any named tables. |
-| `scriptnatives.pl <mst> <src-root> [-v]` | Decodes retail's compiled scripts and lists natives nothing registers (a NULL call in `amx_Callback` - a hard crash) and calls whose argument count differs from `SCRIPT_CHECK_NUM_PARAMS` (which only prints; the native runs anyway). `-v` lists every native with the argument counts used. |
+| `scriptnatives.pl <mst> <src-root> [-v | --calls <native>]` | Decodes retail's compiled scripts and lists natives nothing registers (a NULL call in `amx_Callback` - a hard crash) and calls whose argument count differs from `SCRIPT_CHECK_NUM_PARAMS` (which only prints; the native runs anyway). `-v` lists every native with the argument counts used; `--calls` prints each call of one native with its arguments - how a native missing from the source gets its real signature. |
 | `entityprops.pl <mst> <src-root> [-v]` | Lists the entity properties ("Max User Properties") retail's levels set that nothing in the source interprets - each one is a line of the level's data the game drops, with "Unknown command" in the log. Prefix-matched families (`goodie1`) and `include` show up as unhandled; they aren't. |
 | `xbadpcm2wav.pl stream <wvs> <wav>` / `bank <mst> <wvb> <dir>` | Retail Xbox ADPCM to .wav, same layout as the engine. |
 
