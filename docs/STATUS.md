@@ -237,6 +237,39 @@ keyboard key ("if A is jump and it's Space on keyboard, say Space").
   "Location:", the in-level save message -> "Saving your progress. Do not
   turn off your PC." Exact English matches only; extend the table for more.
 
+## Owner test run 2026-09-15 (first run of the fixed tick and of shadows)
+
+Shadows work and "look great and crisp at 4096". The rest of that run:
+
+- **Bots stood still and glided** - the first real test of the fixed tick.
+  `FVid_nFrameCounter` counts ticks and advances in `floop_BeginTick`, i.e.
+  during work, so `CFMeshInst::WasDrawnThisFrame()` was false while bots ran
+  `ComputeMtxPalette( TRUE )`, which then posed them at rest (its offscreen
+  shortcut) while their transforms kept moving. `FVid_nRenderFrameCounter`
+  now counts rendered frames (fvid_Begin) and the drawn-this-frame tests and
+  the animation LOD test use it; game logic keeps the tick counter. **Any
+  other "once per frame" engine state that is really per drawn frame is a
+  candidate for the same bug.**
+- **No projectile trails from the starting weapon** - expected to be the same
+  bug: a weapon fires from its mesh's fire bone (`m_pFireMtx_WS` points into
+  the bone palette), so at-rest bones aimed the shot from the wrong place.
+  Confirm tracers are back; if not, look at the texture stage flags left
+  projected by the per-pixel spot pass (fdx8sh, see Shadows below).
+- **Main menu highlight was a sliver behind the text** -
+  `wpr_drawutils_DrawMesh_WithRot` had the resolution multiplier commented
+  out, so rotated meshes (the highlight, the multiplayer team boxes) stayed
+  640x480-sized while everything else scaled. Fixed.
+- **"Quit Game" looked out of place** - the other entries are one mesh per
+  word. It is now drawn through a text area laid into the rect that mesh row
+  occupies (a text area sizes its letters from its height), in the entries'
+  gold, so it matches at any resolution and the highlight fits it.
+- **Jumping on the opening elevator sent it back up for good** - a lift
+  reverses when a bot that is not stuck to it is under it, and jumping
+  detaches the rider. `CBot::IsRidingEntity()` now counts a bot as riding for
+  two seconds after it lets go. If a lift still reverses (an NPC wandering
+  under it), the level script may not send it down again - if that happens,
+  the next step is a recovery in CDoorEntity (resume once nothing is in the
+  way) rather than trusting the script.
 ## Shadows (2026-09-15, untested in game)
 
 Owner: no shadows at any shadow resolution. The shadow (and per-pixel spot
