@@ -309,6 +309,60 @@ lines just before the level loaded (reading a profile that couldn't be
 opened); the message now names the file and errno - check whether saves
 still work.
 
+## Owner test run 2026-09-15, second report (mines, elevator 2)
+
+Screenshots from that run show tracers back and bots posed mid-stride, so
+the render-frame-counter fix above did cover both; the menu highlight now
+wraps the words.
+
+- **Hard crash partway through the mines.** `crash.log` was inside
+  `amx_Callback`, and the log's last line was `xedm_vats.sma`: retail's
+  scripts call natives this source never registered, and the interpreter
+  called through the null address. `port/xbevocab/scriptnatives.pl` reads
+  every compiled script in the master file and lists them - there were ten:
+  `Console_Enable` (the crash), `Checkpoint_Save2`, `Bot_IsPosessed`,
+  `Bot_IsRecruited`, `Bot_Recruit`, `Audio_Play2DSoundEx`,
+  `Misc_GetDifficulty`, `Misc_GetValue`, `Misc_SetValue` and `FX_StompRing`.
+  All ten are implemented (`CMAST_PCPort` in MAScriptTypes.cpp); the
+  argument lists are read from how the game must use them, and each one
+  checks what it gets. Two safety nets so this can never be a crash again:
+  `amx_Callback` reports a missing native once and returns 0, and every
+  script says at load which of its natives nothing registers.
+- **Shadows appeared a few steps ahead of the player.** Video settings now
+  have a "Shadow distance" box - Xbox (40 ft), Far (60), Very far (80),
+  Extreme (120) - scaling every distance in `fshadow_ModuleStartup`
+  ([VIDEO] SHADOW DISTANCE SCALE, percent). Two latent bugs had to go
+  first: the shadow buffers were handed out in visibility order (a distant
+  caster could take the buffer, and the largest map, from one at the
+  player's feet - they are now taken nearest first), and neither
+  `aShadowLOD` nor `pShadowLights` was bounded (a busy scene at 3x would
+  have run off the end; the round LOD shadows also stop at 16 because each
+  one is another pass over the world geometry).
+- **Loading screen was just text.** The movie is `load620x340.bik` in this
+  source and `xb_Loading.bik` in retail - the same 620x340 clip, renamed.
+- **No music on the level complete screen.** The level's music dies with
+  the level, and the wrappers' track is only loaded when the real front end
+  loads. Retail's level complete reads the same `music` table out of
+  `wrappers$` (MA_Theme): `wpr_system_StartWrapperMusic/WrapperMusicWork/
+  StopWrapperMusic` do that for any screen, and the level complete screen
+  now plays it and stops it on the way out.
+- **"Quit Game" was not aligned with the words above it.** It started at the
+  left edge of the row's bounding box, which is where the highlight starts;
+  the word meshes inset their word by about a row height, so the text does
+  the same now.
+- **"The same music every mission".** In-mission music is script driven
+  (`Music_Play`), and the run's log does change tracks: mines 1 alternates
+  `Mil_Action1` and `L02_Rager`, mines 2 starts `sed_mines` (its
+  `streaming_audio` entry, flagged `sfx`) and swaps to `Mil_Action1` for the
+  fight. Both mines levels use the same Mil combat track, which may be all
+  the owner heard. What is worth watching next run: music and the level
+  ambience share one stream slot, so a script's `Music_Stop` leaves silence
+  until something else plays (mines 2 does exactly that after the pipe
+  fight). If retail keeps the ambience under the music there, the fix is a
+  second slot rather than a change to the tables. Retail level CSVs also
+  carry a `preopen_streams` table this source has no code for - it looks
+  like a preload list (streams the level will use), not a playlist.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:
