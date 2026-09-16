@@ -345,6 +345,7 @@ static BOOL _math_SavePools( s32 nCheckpoint )
 
 	//save the Script Timers
 	CMAST_Timer::CheckPointSave();
+	CMAST_PCPort::CheckPointSave();	// PC port: Misc_GetValue()'s number
 
 	return TRUE;
 }
@@ -468,6 +469,7 @@ static BOOL _math_RestorePools( s32 nCheckpoint )
 
 	//restore the Script Timers
 	CMAST_Timer::CheckPointRestore();
+	CMAST_PCPort::CheckPointRestore();	// PC port: Misc_GetValue()'s number
 
 	return TRUE;
 }

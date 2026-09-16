@@ -618,6 +618,8 @@ public:
 	static cell AMX_NATIVE_CALL Misc_GetValue(AMX *pAMX, cell *aParams);
 	static cell AMX_NATIVE_CALL Misc_SetValue(AMX *pAMX, cell *aParams);
 	static void ResetValues( void );	// called when a level starts
+	static void CheckPointSave( void );
+	static void CheckPointRestore( void );
 };
 
 class CMAST_GoodieWrapper

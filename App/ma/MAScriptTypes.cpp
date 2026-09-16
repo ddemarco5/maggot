@@ -2134,7 +2134,18 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FaceE(AMX *pAMX, cell *aParams)
 
 cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadTalk(AMX *pAMX, cell *aParams)
 {
-	SCRIPT_CHECK_NUM_PARAMS( "Bot_LoadTalk", 2 );
+	// PC port: retail's scripts call this with five arguments - the talk file,
+	// how many instances to make (both as here), then three more this source
+	// has no use for: (1,0,0,-1), (1,1,1,-1) and once (1,1,0,200). Only the
+	// first two are read, so both forms are fine; anything else is a mistake.
+	#if !FANG_PRODUCTION_BUILD
+	{
+		s32 nFound = aParams[0] / sizeof( cell );
+		if( nFound != 2 && nFound != 5 ) {
+			SCRIPT_ERROR( "Check Bot_LoadTalk Parameters. Found %d, needs 2 or 5", nFound );
+		}
+	}
+	#endif
 
 	char szBTA[100];
 	cchar* pszStaticString= NULL;
@@ -4748,18 +4759,23 @@ cell AMX_NATIVE_CALL CMAST_Particle::Particle_Stop(AMX *pAMX, cell *aParams)
 // game would have to use them; each one checks what it gets and does nothing
 // rather than guess wildly.
 
-#define _PCPORT_MAX_SCRIPT_VALUES		32
-
-typedef struct {
-	cell nKey;
-	cell nValue;
-} _PCPortScriptValue_t;
-
-static _PCPortScriptValue_t _aPCPortScriptValues[ _PCPORT_MAX_SCRIPT_VALUES ];
-static u32 _nPCPortScriptValues = 0;
+// The number behind Misc_GetValue()/Misc_SetValue(). port/xbevocab/scriptnatives.pl
+// shows retail calls them with no key - one value, which a level's script uses
+// as a state flag (xebcbttle01 seals the arena at 0, reopens it at 1) - so it
+// goes into checkpoints with the script timers, or a restore would leave the
+// flag out of step with the doors it describes.
+static cell _nPCPortScriptValue = 0;
 
 void CMAST_PCPort::ResetValues( void ) {
-	_nPCPortScriptValues = 0;
+	_nPCPortScriptValue = 0;
+}
+
+void CMAST_PCPort::CheckPointSave( void ) {
+	CFCheckPoint::SaveData( (u32 &)_nPCPortScriptValue );
+}
+
+void CMAST_PCPort::CheckPointRestore( void ) {
+	CFCheckPoint::LoadData( (u32 &)_nPCPortScriptValue );
 }
 
 // Console_Enable( hConsole, bEnable ) - turns a console back on (or off). A
@@ -4782,10 +4798,25 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Console_Enable(AMX *pAMX, cell *aParams)
 	return (cell)1;
 }
 
-// Checkpoint_Save2() - saves a checkpoint, like Checkpoint_Save.
+// Checkpoint_Save2( hSphere ) - Checkpoint_Save with the sphere that marks where
+// the player stands and how far buddies may be put around him on a restore
+// (checkpoint_Save always took one; no native passed it). Retail's scripts hand
+// it E_Find( "safecheck01" ) and E_Find( "savepoint1" ).
 cell AMX_NATIVE_CALL CMAST_PCPort::Checkpoint_Save2(AMX *pAMX, cell *aParams)
 {
-	BOOL bResult = checkpoint_Save( 1, TRUE );
+	SCRIPT_CHECK_NUM_PARAMS( "Checkpoint_Save2", 1 );
+
+	CESphere *pSphere = NULL;
+	CEntity *pEntity = (CEntity *)(aParams[1]);
+	if( pEntity ) {
+		if( pEntity->TypeBits() & ENTITY_BIT_SPHERE ) {
+			pSphere = (CESphere *)pEntity;
+		} else {
+			SCRIPT_ERROR( "Checkpoint_Save2() : Provided entity is not a sphere; saving without one." );
+		}
+	}
+
+	BOOL bResult = checkpoint_Save( 1, TRUE, pSphere );
 	return (cell)bResult;
 }
 
@@ -4817,14 +4848,17 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsRecruited(AMX *pAMX, cell *aParams)
 	return (cell)( ((CBot *)pEntity)->Recruit_IsRecruited() ? 1 : 0 );
 }
 
-// Bot_Recruit( hBot ) - recruits the bot for the player, as a recruiter grenade does.
+// Bot_Recruit( hRecruiter, hBot ) - recruits hBot for hRecruiter, as a recruiter
+// grenade does. The order is retail's: the wastes script passes
+// ( Bot_GetPlayer(), Bot_Find( "pipezom1" ) ) once it has broken the cage.
 cell AMX_NATIVE_CALL CMAST_PCPort::Bot_Recruit(AMX *pAMX, cell *aParams)
 {
-	SCRIPT_CHECK_NUM_PARAMS( "Bot_Recruit", 1 );
+	SCRIPT_CHECK_NUM_PARAMS( "Bot_Recruit", 2 );
 
-	CEntity *pEntity = (CEntity *)(aParams[1]);
+	CEntity *pRecruiterEntity = (CEntity *)(aParams[1]);
+	CEntity *pEntity = (CEntity *)(aParams[2]);
 	if( pEntity == NULL || !(pEntity->TypeBits() & ENTITY_BIT_BOT) ) {
-		SCRIPT_ERROR( "Bot_Recruit() : Passed in something that isn't a bot." );
+		SCRIPT_ERROR( "Bot_Recruit() : Passed in something that isn't a bot to recruit." );
 		return (cell)0;
 	}
 
@@ -4834,12 +4868,15 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Bot_Recruit(AMX *pAMX, cell *aParams)
 	}
 
 	CBot *pRecruiter = NULL;
-	if( CPlayer::m_pCurrent && CPlayer::m_pCurrent->m_pEntityCurrent &&
-		( CPlayer::m_pCurrent->m_pEntityCurrent->TypeBits() & ENTITY_BIT_BOT ) ) {
+	if( pRecruiterEntity && ( pRecruiterEntity->TypeBits() & ENTITY_BIT_BOT ) ) {
+		pRecruiter = (CBot *)pRecruiterEntity;
+	} else if( CPlayer::m_pCurrent && CPlayer::m_pCurrent->m_pEntityCurrent &&
+			   ( CPlayer::m_pCurrent->m_pEntityCurrent->TypeBits() & ENTITY_BIT_BOT ) ) {
+		// no recruiter given - recruit for the player, as the scripts mean it
 		pRecruiter = (CBot *)CPlayer::m_pCurrent->m_pEntityCurrent;
 	}
 	if( pRecruiter == NULL ) {
-		SCRIPT_ERROR( "Bot_Recruit() : No player bot to recruit for." );
+		SCRIPT_ERROR( "Bot_Recruit() : No bot to recruit for." );
 		return (cell)0;
 	}
 
@@ -4878,38 +4915,22 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetDifficulty(AMX *pAMX, cell *aParams)
 	return (cell)CDifficulty::GetLevel();
 }
 
-// Misc_GetValue( nKey ) / Misc_SetValue( nKey, nValue ) - a handful of numbers
-// scripts keep between each other. They last for the level.
+// Misc_GetValue() / Misc_SetValue( nValue ) - one number a level's script keeps
+// outside its own variables (see _nPCPortScriptValue). Starts at 0 each level.
 cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetValue(AMX *pAMX, cell *aParams)
 {
-	SCRIPT_CHECK_NUM_PARAMS( "Misc_GetValue", 1 );
+	SCRIPT_CHECK_NUM_PARAMS( "Misc_GetValue", 0 );
 
-	for( u32 i = 0; i < _nPCPortScriptValues; ++i ) {
-		if( _aPCPortScriptValues[i].nKey == aParams[1] ) {
-			return _aPCPortScriptValues[i].nValue;
-		}
-	}
-	return (cell)0;
+	return _nPCPortScriptValue;
 }
 
 cell AMX_NATIVE_CALL CMAST_PCPort::Misc_SetValue(AMX *pAMX, cell *aParams)
 {
-	SCRIPT_CHECK_NUM_PARAMS( "Misc_SetValue", 2 );
+	SCRIPT_CHECK_NUM_PARAMS( "Misc_SetValue", 1 );
 
-	for( u32 i = 0; i < _nPCPortScriptValues; ++i ) {
-		if( _aPCPortScriptValues[i].nKey == aParams[1] ) {
-			_aPCPortScriptValues[i].nValue = aParams[2];
-			return (cell)1;
-		}
-	}
-	if( _nPCPortScriptValues >= _PCPORT_MAX_SCRIPT_VALUES ) {
-		SCRIPT_ERROR( "Misc_SetValue() : No room for another value." );
-		return (cell)0;
-	}
-	_aPCPortScriptValues[ _nPCPortScriptValues ].nKey = aParams[1];
-	_aPCPortScriptValues[ _nPCPortScriptValues ].nValue = aParams[2];
-	++_nPCPortScriptValues;
-	return (cell)1;
+	cell nOld = _nPCPortScriptValue;
+	_nPCPortScriptValue = aParams[1];
+	return nOld;
 }
 
 // FX_StompRing( hEntity [, fAmplitude [, fSpeed ]] ) - the expanding ring a
