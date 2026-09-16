@@ -56,6 +56,7 @@
 #define _MAX_TRIS_PER_DECAL				( 200 )
 #define _NUM_SCRATCH_VERTS				( (_MAX_TRIS_PER_DECAL * 3) + 24 )			// +24 because we might have to clip one more tri.
 #define _POOL_BLOCK_SIZE				( 8 )
+#define _MAX_RECLAIM_ATTEMPTS			( 8 )	// PC port: see CFDecal::_ReclaimVertices()
 #define _MAX_SURFACE_COS				( -0.1f )
 #define _OO_ONEMINUS_MAX_SURFACE_COS	( 1.0f / (1.0f - _MAX_SURFACE_COS) )
 #define _SURFACE_PUSH					( 0.002f )
@@ -1236,28 +1237,59 @@ FDrawVtx_t* CFDecal::_ReclaimVertices( u32 uNumVertices ) {
 	// going to go through the list and try to find a decal that has as many verts, release it and return the verts.
 	// this isn't going to be foolproof, but should be good enough.
 
+	// PC port: it used to free one decal and give up if the vertices still
+	// weren't free. The pool hands out runs of whole blocks, so a stretch of
+	// heavy shooting leaves it in pieces and one decal's worth rarely lines up
+	// with what the next one needs - the owner's log is full of "couldn't
+	// reclaim any" while impact marks go missing. Keep taking the oldest
+	// decals until the run comes free: first ones big enough on their own,
+	// then any of them. Decals made this frame are never taken (their unit
+	// lifetime is still 1), so a decal being built can't eat its own segments.
 	FDrawVtx_t	*pVtx;
 	CFDecal		*pDecal;
-	CFDecal		*pDecalToFree = NULL;
+	CFDecal		*pDecalToFree;
+	CFDecal		*pOldestDecal;
+	u32			uAttempts;
 
-	f32 fShortestLife = 1.0f;
-	
-	for( pDecal=(CFDecal*)flinklist_GetHead( &m_ActiveDecalList ); pDecal; pDecal = (CFDecal*)flinklist_GetNext( &m_ActiveDecalList, pDecal ) ) {
-		if( (pDecal->m_uNumVerts >= uNumVertices) && (pDecal->m_fUnitLifetime < fShortestLife) ) {
-			fShortestLife = pDecal->m_fUnitLifetime;
-			pDecalToFree = pDecal;
+	for( uAttempts = 0; uAttempts < _MAX_RECLAIM_ATTEMPTS; uAttempts++ ) {
+		f32 fShortestLife = 1.0f;
+		f32 fOldestLife = 1.0f;
+
+		pDecalToFree = NULL;
+		pOldestDecal = NULL;
+
+		for( pDecal=(CFDecal*)flinklist_GetHead( &m_ActiveDecalList ); pDecal; pDecal = (CFDecal*)flinklist_GetNext( &m_ActiveDecalList, pDecal ) ) {
+			if( (pDecal->m_uNumVerts >= uNumVertices) && (pDecal->m_fUnitLifetime < fShortestLife) ) {
+				fShortestLife = pDecal->m_fUnitLifetime;
+				pDecalToFree = pDecal;
+			}
+			if( pDecal->m_fUnitLifetime < fOldestLife ) {
+				fOldestLife = pDecal->m_fUnitLifetime;
+				pOldestDecal = pDecal;
+			}
 		}
-	}
 
-	if( pDecalToFree ) {
+		if( !pDecalToFree ) {
+			// nothing that size on its own - take the oldest decal there is
+			pDecalToFree = pOldestDecal;
+		}
+
+		if( !pDecalToFree ) {
+			// everything left was made this frame
+			break;
+		}
+
 		pDecalToFree->_ReleaseData();
 		flinklist_Remove( &m_ActiveDecalList, pDecalToFree );
 		flinklist_AddTail( &m_FreeDecalList, pDecalToFree );
+
+		pVtx = (FDrawVtx_t*)m_VertexPool.GetArray( uNumVertices );
+		if( pVtx ) {
+			return pVtx;
+		}
 	}
 
-	pVtx = (FDrawVtx_t*)m_VertexPool.GetArray( uNumVertices );
-	
-	return pVtx;
+	return NULL;
 }
 
 
