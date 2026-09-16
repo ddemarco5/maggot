@@ -595,8 +595,29 @@ public:
 class CMAST_FXWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL FX_Explosion_Find(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL FX_Explosion(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL FX_Explosion_Find(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL FX_Explosion(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL FX_StompRing(AMX *pAMX, cell *aParams);		// PC port
+};
+
+// PC port: natives retail's scripts call that this source never had. Without
+// them the interpreter called a null pointer (see amx_Callback); the list came
+// from port/xbevocab/scriptnatives.pl. Their signatures are not in the source,
+// so each one reads what it can and is written to do nothing harmful if a
+// script passes something else.
+class CMAST_PCPort
+{
+public:
+	static cell AMX_NATIVE_CALL Console_Enable(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Checkpoint_Save2(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsPosessed(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsRecruited(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_Recruit(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_Play2DSoundEx(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Misc_GetDifficulty(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Misc_GetValue(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Misc_SetValue(AMX *pAMX, cell *aParams);
+	static void ResetValues( void );	// called when a level starts
 };
 
 class CMAST_GoodieWrapper

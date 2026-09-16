@@ -255,6 +255,17 @@ int AMXAPI amx_Callback(AMX *amx, cell index, cell *result, cell *params)
   assert(f!=NULL);
   assert(index<hdr->num_natives);
 
+  /* PC port: a native the game never registered (retail's scripts call a few
+   * the source doesn't have) left address 0 here, and calling it crashed the
+   * game. Report it once and let the script carry on with a zero result.
+   */
+  if (f==NULL) {
+    amx_ReportMissingNative(func->name);
+    *result = 0;
+    amx->error = AMX_ERR_NOTFOUND;
+    return amx->error;
+  }
+
   /* Note:
    *   params[0] == number of parameters passed to the native function
    *   params[1] == first argument

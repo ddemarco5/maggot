@@ -61,6 +61,9 @@
 #include "Collectable.h"
 #include "edebris.h"
 #include "gstring.h"
+#include "econsole.h"	// PC port: Console_Enable
+#include "fxshockwave.h"	// PC port: FX_StompRing
+#include "difficulty.h"	// PC port: Misc_GetDifficulty
 
 cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams);
 extern BOOL AIBrain_TalkModeCB( u32 uTalkModeCBControl, void *pvData1, void *pvData2 );
@@ -301,6 +304,18 @@ AMX_NATIVE_INFO MAScriptTypes_aMAEventNatives[] =
 
 	"Checkpoint_Save",					&CMAST_Checkpoint::Checkpoint_Save,
 
+	// PC port: natives retail's scripts use that this source never had (see CMAST_PCPort)
+	"Checkpoint_Save2",					&CMAST_PCPort::Checkpoint_Save2,
+	"Console_Enable",					&CMAST_PCPort::Console_Enable,
+	"Bot_IsPosessed",					&CMAST_PCPort::Bot_IsPosessed,
+	"Bot_IsRecruited",					&CMAST_PCPort::Bot_IsRecruited,
+	"Bot_Recruit",						&CMAST_PCPort::Bot_Recruit,
+	"Audio_Play2DSoundEx",				&CMAST_PCPort::Audio_Play2DSoundEx,
+	"Misc_GetDifficulty",				&CMAST_PCPort::Misc_GetDifficulty,
+	"Misc_GetValue",					&CMAST_PCPort::Misc_GetValue,
+	"Misc_SetValue",					&CMAST_PCPort::Misc_SetValue,
+	"FX_StompRing",						&CMAST_FXWrapper::FX_StompRing,
+
 //	"DE_StartDestruct",					&CMAST_DestructEntityWrapper::DE_StartDestruct,
 
 	"Game_BeginCutScene",				&CMAST_GameWrapper::Game_BeginCutScene,
@@ -451,6 +466,7 @@ void CMAScriptTypes::UninitSystem()
 
 BOOL CMAScriptTypes::InitLevel()
 {
+	CMAST_PCPort::ResetValues();	// PC port: script values last for the level
 	if(!CMAST_MeshEntityWrapper::InitLevel())
 	{
 		return(FALSE);
@@ -4722,6 +4738,209 @@ cell AMX_NATIVE_CALL CMAST_Particle::Particle_Stop(AMX *pAMX, cell *aParams)
 }
 
 /////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////
+// PC port: natives retail's scripts call that this source never had.
+//
+// port/xbevocab/scriptnatives.pl reads every compiled script in the master file
+// and lists the natives nothing registers - calling one used to jump through a
+// null pointer and take the game down (a console in the mines did exactly that).
+// The scripts are compiled, so the argument lists below are read from how the
+// game would have to use them; each one checks what it gets and does nothing
+// rather than guess wildly.
+
+#define _PCPORT_MAX_SCRIPT_VALUES		32
+
+typedef struct {
+	cell nKey;
+	cell nValue;
+} _PCPortScriptValue_t;
+
+static _PCPortScriptValue_t _aPCPortScriptValues[ _PCPORT_MAX_SCRIPT_VALUES ];
+static u32 _nPCPortScriptValues = 0;
+
+void CMAST_PCPort::ResetValues( void ) {
+	_nPCPortScriptValues = 0;
+}
+
+// Console_Enable( hConsole, bEnable ) - turns a console back on (or off). A
+// console that has been used once reads "Out of Order" until it is enabled again.
+cell AMX_NATIVE_CALL CMAST_PCPort::Console_Enable(AMX *pAMX, cell *aParams)
+{
+	SCRIPT_CHECK_NUM_PARAMS( "Console_Enable", 2 );
+
+	CEntity *pEntity = (CEntity *)(aParams[1]);
+	if( pEntity == NULL ) {
+		SCRIPT_ERROR( "Console_Enable() : Passed in null entity." );
+		return (cell)0;
+	}
+	if( !(pEntity->TypeBits() & ENTITY_BIT_CONSOLE) ) {
+		SCRIPT_ERROR( "Console_Enable() : Provided entity is not a console." );
+		return (cell)0;
+	}
+
+	((CEConsole *)pEntity)->PCPort_SetEnabled( aParams[2] != 0 );
+	return (cell)1;
+}
+
+// Checkpoint_Save2() - saves a checkpoint, like Checkpoint_Save.
+cell AMX_NATIVE_CALL CMAST_PCPort::Checkpoint_Save2(AMX *pAMX, cell *aParams)
+{
+	BOOL bResult = checkpoint_Save( 1, TRUE );
+	return (cell)bResult;
+}
+
+// Bot_IsPosessed( hBot ) - retail's spelling. TRUE while a player is inside the bot.
+cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsPosessed(AMX *pAMX, cell *aParams)
+{
+	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPosessed", 1 );
+
+	CEntity *pEntity = (CEntity *)(aParams[1]);
+	if( pEntity == NULL || !(pEntity->TypeBits() & ENTITY_BIT_BOT) ) {
+		SCRIPT_ERROR( "Bot_IsPosessed() : Passed in something that isn't a bot." );
+		return (cell)0;
+	}
+
+	return (cell)( ((CBot *)pEntity)->IsPossessed() ? 1 : 0 );
+}
+
+// Bot_IsRecruited( hBot ) - TRUE while the bot is a recruited buddy.
+cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsRecruited(AMX *pAMX, cell *aParams)
+{
+	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsRecruited", 1 );
+
+	CEntity *pEntity = (CEntity *)(aParams[1]);
+	if( pEntity == NULL || !(pEntity->TypeBits() & ENTITY_BIT_BOT) ) {
+		SCRIPT_ERROR( "Bot_IsRecruited() : Passed in something that isn't a bot." );
+		return (cell)0;
+	}
+
+	return (cell)( ((CBot *)pEntity)->Recruit_IsRecruited() ? 1 : 0 );
+}
+
+// Bot_Recruit( hBot ) - recruits the bot for the player, as a recruiter grenade does.
+cell AMX_NATIVE_CALL CMAST_PCPort::Bot_Recruit(AMX *pAMX, cell *aParams)
+{
+	SCRIPT_CHECK_NUM_PARAMS( "Bot_Recruit", 1 );
+
+	CEntity *pEntity = (CEntity *)(aParams[1]);
+	if( pEntity == NULL || !(pEntity->TypeBits() & ENTITY_BIT_BOT) ) {
+		SCRIPT_ERROR( "Bot_Recruit() : Passed in something that isn't a bot." );
+		return (cell)0;
+	}
+
+	CBot *pBot = (CBot *)pEntity;
+	if( pBot->Recruit_IsRecruited() ) {
+		return (cell)1;
+	}
+
+	CBot *pRecruiter = NULL;
+	if( CPlayer::m_pCurrent && CPlayer::m_pCurrent->m_pEntityCurrent &&
+		( CPlayer::m_pCurrent->m_pEntityCurrent->TypeBits() & ENTITY_BIT_BOT ) ) {
+		pRecruiter = (CBot *)CPlayer::m_pCurrent->m_pEntityCurrent;
+	}
+	if( pRecruiter == NULL ) {
+		SCRIPT_ERROR( "Bot_Recruit() : No player bot to recruit for." );
+		return (cell)0;
+	}
+
+	return (cell)( pBot->Recruit( pRecruiter ) ? 1 : 0 );
+}
+
+// Audio_Play2DSoundEx( hSFX, nVolume, ... ) - Audio_Play2DSound with extra
+// arguments the source's version doesn't take; the volume is honoured.
+cell AMX_NATIVE_CALL CMAST_PCPort::Audio_Play2DSoundEx(AMX *pAMX, cell *aParams)
+{
+	u32 nParams = (u32)( aParams[0] / sizeof( cell ) );
+	if( nParams < 1 ) {
+		SCRIPT_ERROR( "Audio_Play2DSoundEx() : No sound handle given." );
+		return (cell)0;
+	}
+
+	FSndFx_FxHandle_t hSFX = (FSndFx_FxHandle_t)(aParams[1]);
+	if( ( hSFX == NULL ) || ( hSFX == FSNDFX_INVALID_FX_HANDLE ) ) {
+		SCRIPT_ERROR( "Audio_Play2DSoundEx() : Invalid SFX Handle provided." );
+		return (cell)0;
+	}
+
+	f32 fVolume = 1.0f;
+	if( nParams >= 2 ) {
+		fVolume = 0.01f * (f32)aParams[2];
+		FMATH_CLAMP_UNIT_FLOAT( fVolume );
+	}
+
+	fsndfx_Play2D( hSFX, fVolume );
+	return (cell)0;
+}
+
+// Misc_GetDifficulty() - 0 is the easiest setting.
+cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetDifficulty(AMX *pAMX, cell *aParams)
+{
+	return (cell)CDifficulty::GetLevel();
+}
+
+// Misc_GetValue( nKey ) / Misc_SetValue( nKey, nValue ) - a handful of numbers
+// scripts keep between each other. They last for the level.
+cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetValue(AMX *pAMX, cell *aParams)
+{
+	SCRIPT_CHECK_NUM_PARAMS( "Misc_GetValue", 1 );
+
+	for( u32 i = 0; i < _nPCPortScriptValues; ++i ) {
+		if( _aPCPortScriptValues[i].nKey == aParams[1] ) {
+			return _aPCPortScriptValues[i].nValue;
+		}
+	}
+	return (cell)0;
+}
+
+cell AMX_NATIVE_CALL CMAST_PCPort::Misc_SetValue(AMX *pAMX, cell *aParams)
+{
+	SCRIPT_CHECK_NUM_PARAMS( "Misc_SetValue", 2 );
+
+	for( u32 i = 0; i < _nPCPortScriptValues; ++i ) {
+		if( _aPCPortScriptValues[i].nKey == aParams[1] ) {
+			_aPCPortScriptValues[i].nValue = aParams[2];
+			return (cell)1;
+		}
+	}
+	if( _nPCPortScriptValues >= _PCPORT_MAX_SCRIPT_VALUES ) {
+		SCRIPT_ERROR( "Misc_SetValue() : No room for another value." );
+		return (cell)0;
+	}
+	_aPCPortScriptValues[ _nPCPortScriptValues ].nKey = aParams[1];
+	_aPCPortScriptValues[ _nPCPortScriptValues ].nValue = aParams[2];
+	++_nPCPortScriptValues;
+	return (cell)1;
+}
+
+// FX_StompRing( hEntity [, fAmplitude [, fSpeed ]] ) - the expanding ring a
+// heavy bot's stomp throws out, centred on the entity.
+cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_StompRing(AMX *pAMX, cell *aParams)
+{
+	u32 nParams = (u32)( aParams[0] / sizeof( cell ) );
+	if( nParams < 1 ) {
+		SCRIPT_ERROR( "FX_StompRing() : No entity given." );
+		return (cell)0;
+	}
+
+	CEntity *pEntity = (CEntity *)(aParams[1]);
+	if( pEntity == NULL ) {
+		SCRIPT_ERROR( "FX_StompRing() : Passed in null entity." );
+		return (cell)0;
+	}
+
+	f32 fAmplitude = ( nParams >= 2 ) ? ConvertCellToF32( aParams[2] ) : 2.0f;
+	f32 fSpeed = ( nParams >= 3 ) ? ConvertCellToF32( aParams[3] ) : 40.0f;
+	if( fAmplitude <= 0.0f ) {
+		fAmplitude = 2.0f;
+	}
+	if( fSpeed <= 0.0f ) {
+		fSpeed = 40.0f;
+	}
+
+	CFXShockwave::AddShockwave( pEntity->MtxToWorld()->m_vPos, fAmplitude, fSpeed, ENTITY_BIT_BOT, 20.0f, 5.0f );
+	return (cell)1;
+}
+
 // Checkpoint functions
 
 cell AMX_NATIVE_CALL CMAST_Checkpoint::Checkpoint_Save(AMX *pAMX, cell *aParams)

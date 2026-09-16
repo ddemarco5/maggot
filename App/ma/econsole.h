@@ -240,6 +240,18 @@ public:
 	FINLINE u32 NumSockets( void ) const { FASSERT( IsCreated() ); return m_nSocketCount; };
 	FINLINE BOOL WasUsedOnce( void ) const { FASSERT( IsCreated() ); return !!(m_nConsoleFlags & _CONSOLE_FLAG_USED_IT_ONCE); };
 
+	// PC port: retail's scripts turn a console back on (or off) through the
+	// Console_Enable native, which this source never had. Enabling clears the
+	// "already used" flag that makes a console read Out of Order.
+	FINLINE void PCPort_SetEnabled( BOOL bEnabled ) {
+		FASSERT( IsCreated() );
+		if( bEnabled ) {
+			m_nConsoleFlags &= ~_CONSOLE_FLAG_USED_IT_ONCE;
+		} else {
+			m_nConsoleFlags |= _CONSOLE_FLAG_USED_IT_ONCE;
+		}
+	};
+
 
 
 //----------------------------------------------------------------------------------------------------------------------------------

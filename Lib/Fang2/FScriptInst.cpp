@@ -20,6 +20,7 @@
 
 //#include <stdlib.h>			// For malloc()/free().
 //#include <string.h>			// For memset().
+#include "fclib.h"
 #include "FScriptInst.h"
 #include "FScriptSystem.h"
 
@@ -30,6 +31,26 @@
 // =============================================================================================================
 // Public variables:
 // =============================================================================================================
+
+// PC port: the interpreter calls this when a script asks for a native nothing
+// registered - it used to call the null pointer and take the game down. The
+// names are also listed as each script loads (below) and offline by
+// port/xbevocab/scriptnatives.pl.
+extern "C" void AMXAPI amx_ReportMissingNative( const char *pszName ) {
+#if !FANG_PRODUCTION_BUILD
+	static const char *s_apszReported[ 16 ];
+	static u32 s_nReported = 0;
+	for( u32 i = 0; i < s_nReported; ++i ) {
+		if( !fclib_stricmp( s_apszReported[i], pszName ) ) {
+			return;
+		}
+	}
+	if( s_nReported < ( sizeof( s_apszReported ) / sizeof( s_apszReported[0] ) ) ) {
+		s_apszReported[ s_nReported++ ] = pszName;
+	}
+	DEVPRINTF( "amx: a script called native '%s', which nothing registers - ignored.\n", pszName );
+#endif
+}
 
 extern "C" AMX_NATIVE_INFO core_Natives[];
 extern "C" AMX_NATIVE_INFO console_Natives[];
@@ -56,6 +77,22 @@ BOOL CFScriptInst::Init( CFScript *pScript, void *pObject )
 	amx_Register(&m_oAMX, core_Natives, -1);
 	amx_Register(&m_oAMX, console_Natives, -1);
 	amx_Register(&m_oAMX, CFScriptSystem::m_paNativeFunc, CFScriptSystem::m_uNumNatives);
+
+#if !FANG_PRODUCTION_BUILD
+	{
+		// PC port: say which natives this script wanted and nobody registered -
+		// calling one used to crash (see amx_Callback). port/xbevocab/scriptnatives.pl
+		// lists them for the whole game without running it.
+		AMX_HEADER *pHdr = (AMX_HEADER *)m_oAMX.base;
+		AMX_FUNCSTUB *pFunc = (AMX_FUNCSTUB *)( m_oAMX.base + (int)pHdr->natives );
+		for( int nNative = 0; nNative < pHdr->num_natives; ++nNative, ++pFunc ) {
+			if( pFunc->address == 0 ) {
+				DEVPRINTF( "CFScriptInst::Init(): script '%s' uses native '%s', which nothing registers.\n",
+						   pScript->m_szScriptFileName, pFunc->name );
+			}
+		}
+	}
+#endif
 
 	// An OnInit entry point is mandatory.
 	if( amx_FindPublic(&m_oAMX, "OnInit", (int *)&m_nOnInitIdx) != AMX_ERR_NONE ) {

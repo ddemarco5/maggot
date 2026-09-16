@@ -221,6 +221,8 @@ uint16_t * AMXAPI amx_Align16(uint16_t *v);
 uint32_t * AMXAPI amx_Align32(uint32_t *v);
 int AMXAPI amx_Allot(AMX *amx, int cells, cell *amx_addr, cell **phys_addr);
 int AMXAPI amx_Callback(AMX *amx, cell index, cell *result, cell *params);
+/* PC port: called when a script asks for a native nothing registered */
+void AMXAPI amx_ReportMissingNative(const char *name);
 int AMXAPI amx_Debug(AMX *amx); /* default debug procedure, does nothing */
 int AMXAPI amx_Exec(AMX *amx, cell *retval, int index, int numparams, ...);
 int AMXAPI amx_Execv(AMX *amx, cell *retval, int index, int numparams, cell params[]);
