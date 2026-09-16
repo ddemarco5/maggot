@@ -363,6 +363,50 @@ wraps the words.
   carry a `preopen_streams` table this source has no code for - it looks
   like a preload list (streams the level will use), not a playlist.
 
+### The rest of that log (2026-09-15, untested in game)
+
+The same log said a lot more than the owner asked about, and three of
+them were the game throwing its own data away:
+
+- **Unknown commands are level data being ignored.** Retail's levels set
+  entity properties this source never had, and every one is a line the
+  level wrote and the game dropped.
+  `port/xbevocab/entityprops.pl <mst> <src>` now lists them for the whole
+  game (8412 entity property blocks, 320 distinct properties - the blocks
+  are 4-byte aligned and their `nBytesInFile` stops short of their
+  strings, which is what makes them findable). Wired up so far:
+  `noliftblockchecking` (the level 1 elevators - see above),
+  `setdamageable` (the elevator grunts are meant to be invincible),
+  `disablevelocityimpulses` (Hosed and Screwed aren't shoved off their
+  scripted walk), `AI_WEAPONACCURACY` / `AI_WEAPONBURSTCOUNT` /
+  `AI_WEAPONBURSTDELAY` (150 uses, all grunts, whose firing was on class
+  defaults; retail's accuracy is a percentage, the source's is a unit
+  float), `CanBeRecruitedWithoutDataPort`, `IsTargetable`. The tool's
+  remaining list is either data typos (`armorpofile`, `armormoifier`,
+  `triggmode`), prefix matches it can't see (`goodie1`, `include`),
+  `caneliminateonlessersystems` (a hint for weaker hardware), or one-offs
+  whose meaning isn't clear enough to guess: `disablelight`,
+  `disablespotlight`, `noemp`, `ai_avoid`, `ai_attackmelee_rad`,
+  `beep_sound`, `sci_friends_in_need_scan_dist`, `xa_spawn_delay_min`,
+  `xa_alarmnet_max_num_turnons`, `dropfreq` (49 uses, on water).
+- **Impact marks going missing.** 75 "No free vertices and couldn't
+  reclaim any" and 26 "Failed to create decal segment": the decal vertex
+  pool hands out runs of whole blocks, and `_ReclaimVertices()` freed one
+  decal and gave up when the run still didn't line up. It now keeps
+  taking the oldest until it does.
+- **Sounds dropped.** "CFAudioEmitter::Create3D() failed" is the pool of
+  80 emitters (game.cpp) running dry - the sound is simply not played.
+  Nothing said what was holding them, so the pool now reports itself when
+  it runs dry: counts by state, and a count per wave name. One wave
+  filling the list is a leak; a spread is a loud level. **Read those
+  lines on the next run before changing the limit.**
+- `debrisshakespersec` is a range in retail data (0.5 to 2 in
+  mn_rocks.csv), which the source read as one value and threw out - the
+  rocks were shaking at the default five times a second.
+- Left as retail's own noise: `AI_ATTACKWHO "!PLAYER"` (singular, on
+  shooty3), `AI_RACE "good"`, and a stray `goodie1 = goodiebag=1, one`
+  line next to the real one. Retail's parsers reject those too.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:
