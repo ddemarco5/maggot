@@ -120,6 +120,11 @@ extern BOOL FVid_bBegin;				// TRUE: Inside a fvid_Begin()/fvid_End() pair
 extern f32 FVid_fBrightness;			// 1.f is default brightness.  There is clamping that varies on a platform basis
 extern u32 FVid_nSwapCounter;
 extern u32 FVid_nFrameCounter;			// Increments each time fvid_Begin() is called
+// PC port: rendered frames, not simulated ticks. With the fixed tick
+// FVid_nFrameCounter counts ticks (floop_BeginTick), so "was this drawn?"
+// questions - which compare against the value stored when a mesh was last
+// rendered - use this one instead (see CFMeshInst::WasDrawnThisFrame).
+extern u32 FVid_nRenderFrameCounter;
 extern BOOL FVid_bPrintHiFreqErrMsg;	// Set to TRUE for one frame every few seconds. Can be used to limit the number of error messages printed.
 
 

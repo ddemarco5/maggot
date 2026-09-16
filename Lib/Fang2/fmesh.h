@@ -774,10 +774,10 @@ FCLASS_ALIGN_PREFIX class CFMeshInst
 
 		FINLINE u32  GetFrameLastDrawn( void ) const { return m_nFrameLastDrawn; }
 		FINLINE void SetFrameLastDrawn( u32 nNewValue ) { m_nFrameLastDrawn = nNewValue; }
-		FINLINE void InvalidateFrameLastDrawn( void ) { m_nFrameLastDrawn = FVid_nFrameCounter-10; }
-		FINLINE void FlagAsDrawnThisFrame( void ) { m_nFrameLastDrawn = FVid_nFrameCounter; }
-		FINLINE BOOL WasDrawnThisFrame( void ) const { return (m_nFrameLastDrawn == FVid_nFrameCounter); }
-		FINLINE BOOL WasDrawnLastFrame( void ) const { return (m_nFrameLastDrawn == (FVid_nFrameCounter-1)); }
+		FINLINE void InvalidateFrameLastDrawn( void ) { m_nFrameLastDrawn = FVid_nRenderFrameCounter-10; }	// PC port: rendered frames, not ticks (see fvid.h)
+		FINLINE void FlagAsDrawnThisFrame( void ) { m_nFrameLastDrawn = FVid_nRenderFrameCounter; }
+		FINLINE BOOL WasDrawnThisFrame( void ) const { return (m_nFrameLastDrawn == FVid_nRenderFrameCounter); }
+		FINLINE BOOL WasDrawnLastFrame( void ) const { return (m_nFrameLastDrawn == (FVid_nRenderFrameCounter-1)); }
 
 		FINLINE u32  GetPixelRadiusLastDrawn( void ) const { return m_nPixelRadiusLastRender; }
 		FINLINE void SetPixelRadiusLastDrawn( u32 nNewSize ) { m_nPixelRadiusLastRender = nNewSize; }
@@ -947,7 +947,7 @@ FCLASS_ALIGN_PREFIX class CFMeshInst
 		void *m_pProcedural;
 
 	protected:
-		u32 m_nFrameLastDrawn;				// Snapshot of FVid_nFrameCounter when this instance was last rendered
+		u32 m_nFrameLastDrawn;				// Snapshot of FVid_nRenderFrameCounter when this instance was last rendered
 		
 		CFMtx43A **m_apBoneMtxPalette;		// Skinning 3D orientation & translation (transforms a MS vertex into WS)
 

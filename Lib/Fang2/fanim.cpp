@@ -2362,7 +2362,7 @@ void CFAnimCombiner::ComputeMtxPalette( BOOL bAllowOffscreenOptimizations/*=FALS
 			_ComputeDefaultMtxPalette( m_pMeshInst->m_pMesh->nRootBoneIndex, m_pMeshInst->m_Xfm.m_MtxF, nTranslatorBoneIndexToSkip, pDestTranslatorBoneIndex );
 		} else {
 			// Mesh was rendered, but maybe we can turn off interpolation if it is far enough away
-			if( (m_pMeshInst->GetPixelRadiusLastDrawn() > 15) && FVid_nFrameCounter - m_pMeshInst->GetFrameLastDrawn() < 10 ) {
+			if( (m_pMeshInst->GetPixelRadiusLastDrawn() > 15) && FVid_nRenderFrameCounter - m_pMeshInst->GetFrameLastDrawn() < 10 ) {
 				m_nKeyInterpolationMode = CFAnimSource::LERP_KEYS;
 			} else {
 				m_nKeyInterpolationMode = CFAnimSource::USE_LOW_KEY;

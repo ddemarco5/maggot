@@ -53,6 +53,7 @@ BOOL FVid_bOnline;				// TRUE: Video system is online
 f32  FVid_fBrightness;
 BOOL FVid_bBegin;				// TRUE: Inside a fvid_Begin()/fvid_End() pair
 u32  FVid_nFrameCounter;		// Increments each time fvid_Begin() is called
+u32  FVid_nRenderFrameCounter;	// PC port: rendered frames (see fvid.h)
 u32  FVid_nSwapCounter;
 BOOL FVid_bPrintHiFreqErrMsg;	// Set to TRUE for one frame every few seconds. Can be used to limit the number of error messages printed.
 BOOL fdx8vid_bResetting;		// TRUE: The device is being reset: only ->Release() can be used
@@ -715,6 +716,7 @@ BOOL fvid_Begin( void )
 	if( !floop_IsFixedTickEnabled() ) {
 		fvid_IncrementFrameCounter();
 	}
+	FVid_nRenderFrameCounter++;	// PC port: this frame is being drawn
 	fmesh_ResetLightList();
 
 	FDX8_pDev->BeginScene();
@@ -822,6 +824,7 @@ void fvid_ResetFrameCounter( void )
 	FASSERT( FVid_bOnline );
 
 	FVid_nFrameCounter = 1;
+	FVid_nRenderFrameCounter = 1;	// PC port
 	FVid_bPrintHiFreqErrMsg = FALSE;
 }
 
@@ -2728,6 +2731,7 @@ static BOOL _CreateWindow( void )
 	_bBeginEndCalled = FALSE;
 	FVid_bBegin = FALSE;
 	FVid_nFrameCounter = 1;
+	FVid_nRenderFrameCounter = 1;	// PC port
 
 	_nCursorX = FVid_Mode.nPixelsAcross >> 1;
 	_nCursorY = FVid_Mode.nPixelsDown >> 1;
