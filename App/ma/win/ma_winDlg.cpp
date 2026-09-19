@@ -9,6 +9,7 @@
 #include "pickdir.h"
 #include "VidMode.h"
 #include "LauncherDlg.h"	// PC port
+#include "SoundDlg.h"		// PC port
 #include "ControlsDlg.h"
 #include "floop.h"
 #include "fversion.h"
@@ -153,6 +154,7 @@ BEGIN_MESSAGE_MAP(CMa_winDlg, CDialog)
 	ON_BN_CLICKED(IDC_REALTIME_FPS, OnRealtimeFps)
 	ON_BN_CLICKED(IDC_BUTTON_INPUT_EMULATION, OnInputMapper)
 	ON_BN_CLICKED(IDC_BUTTON_CONTROLS, OnControls)
+	ON_BN_CLICKED(IDC_BUTTON_SOUND, OnSound)
 	ON_BN_CLICKED(IDC_JPEG, OnJpegClick)
 	ON_BN_CLICKED(IDC_TGA, OnTgaClick)
 	ON_BN_CLICKED(IDC_XBOX, OnXbox)
@@ -449,6 +451,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.nColl_MaxImpacts = 1000;	// PC port: the engine's 250 overflowed in the mines ("exceeded limit by 25 impacts"), dropping collision results
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();	// PC port: [VIDEO] SHADOW RESOLUTION SCALE
 	Fang_ConfigDefs.fShadow_DistanceScale = 0.01f * (f32)CSettings::GetCurrent().GetShadowDistanceScale();	// PC port: [VIDEO] SHADOW DISTANCE SCALE
+	Fang_ConfigDefs.nAudio_Output = CSettings::GetCurrent().GetAudioOutput();	// PC port: [AUDIO] OUTPUT
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = CSettings::GetCurrent().GetWidescreenHorPlus();	// PC port: [VIDEO] WIDESCREEN HOR PLUS
 	Fang_ConfigDefs.bVid_BorderlessWindow = CSettings::GetCurrent().GetBorderlessWindow();	// PC port: [VIDEO] BORDERLESS WINDOW
 	Fang_ConfigDefs.nVid_RenderScale = CSettings::GetCurrent().GetRenderScale();	// PC port: [VIDEO] RENDER SCALE
@@ -1052,6 +1055,12 @@ void CMa_winDlg::OnRealtimeFps() {
 void CMa_winDlg::OnControls() {
 	CControlsDlg oControlsDlg;
 	oControlsDlg.DoModal();
+}
+
+// PC port: sound output ([AUDIO] OUTPUT); CSoundDlg sets Fang_ConfigDefs.nAudio_Output.
+void CMa_winDlg::OnSound() {
+	CSoundDlg oSoundDlg;
+	oSoundDlg.DoModal();
 }
 
 // PC port: players never see the development shell (see Mawin_bPlayerMode).

@@ -35,7 +35,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
-      <AdditionalIncludeDirectories>..\Lib\Fang2;..\Lib\SmallAMX;..\Lib\Bink;..\port\dx9shim;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\Lib\Fang2;..\Lib\SmallAMX;..\Lib\Bink;..\port\dx9shim;..\port\openal\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ExceptionHandling>false</ExceptionHandling>
       <ConformanceMode>false</ConformanceMode>
       <TreatWChar_tAsBuiltInType>false</TreatWChar_tAsBuiltInType>
@@ -70,11 +70,11 @@
     <ClCompile Include="..\Lib\Fang2\dx\fDX8AMem.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8anim.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8audio.cpp" />
+    <ClCompile Include="..\Lib\Fang2\dx\fdx8openal.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8cpu.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8draw.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8file.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fxbforce.cpp" />
-    <ClCompile Include="..\Lib\Fang2\dx\fdx8kbm.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8load.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8loop.cpp" />
     <ClCompile Include="..\Lib\Fang2\dx\fdx8math.cpp" />
@@ -201,6 +201,7 @@
     <ClCompile Include="..\Lib\Fang2\fxfm.cpp" />
     <ClCompile Include="..\Lib\Fang2\smoketrail.cpp" />
     <ClCompile Include="..\port\dx9shim\dx9shim.cpp" />
+    <ClCompile Include="..\Lib\Fang2\dx\fdx8kbm.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

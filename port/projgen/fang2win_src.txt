@@ -2,6 +2,7 @@
 ../Lib/Fang2/dx/fDX8AMem.cpp
 ../Lib/Fang2/dx/fdx8anim.cpp
 ../Lib/Fang2/dx/fdx8audio.cpp
+../Lib/Fang2/dx/fdx8openal.cpp
 ../Lib/Fang2/dx/fdx8cpu.cpp
 ../Lib/Fang2/dx/fdx8draw.cpp
 ../Lib/Fang2/dx/fdx8file.cpp

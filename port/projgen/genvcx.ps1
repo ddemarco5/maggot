@@ -70,10 +70,11 @@ if ($Libs)    { [void]$sb.AppendLine("      <AdditionalDependencies>$Libs;%(Addi
 if ($LibDirs) { [void]$sb.AppendLine("      <AdditionalLibraryDirectories>$LibDirs;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>") }
 [void]$sb.AppendLine('    </Link>')
 if ($Type -eq 'exe') {
-    # Keep the game's runtime DLL beside the executable.
+    # Keep the game's runtime DLLs beside the executable: Bink for movies,
+    # OpenAL Soft for sound (loaded at run time, see port\openal\README.md).
     [void]$sb.AppendLine('    <PostBuildEvent>')
-    [void]$sb.AppendLine('      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul</Command>')
-    [void]$sb.AppendLine('      <Message>Staging binkw32.dll</Message>')
+    [void]$sb.AppendLine('      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul &amp;&amp; copy /Y "$(ProjectDir)..\port\openal\bin\Win32\soft_oal.dll" "$(OutDir)" &gt;nul</Command>')
+    [void]$sb.AppendLine('      <Message>Staging binkw32.dll and soft_oal.dll</Message>')
     [void]$sb.AppendLine('    </PostBuildEvent>')
 }
 if ($Mfc) {

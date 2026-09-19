@@ -33,6 +33,8 @@
 // (msacm.h no longer needed: Xbox ADPCM is decoded in-engine)
 #include <math.h>
 
+#include "fdx8openal.h"	// PC port: OpenAL Soft output, see _bOpenAL
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 #define _EMITTERS_LISTENERS_WORK_DELAY				( 0.10f ) //  10 fps.
@@ -147,6 +149,16 @@ struct _RealEmitter_t
 	LPDIRECTSOUNDBUFFER8 poDSBuffer;
 	LPDIRECTSOUND3DBUFFER8 poDS3DBuffer;
 
+	// PC port: the same voice on OpenAL (see _Voice*). The source is made the
+	// first time this slot is used and kept until the audio system goes.
+	ALuint uALSource;
+	s32 nALVolume;		// last volume set, hundredths of a dB (as DirectSound takes it)
+	f32 fALPanGain;		// makes up for the pan law of a positioned 2D sound
+	u8 bALActive;		// a sound is attached to the source
+	u8 bAL3D;
+	u8 bALDirect;		// 2D sound fed straight to the front left/right speakers
+	u8 __nPad;
+
 	FLink_t oLink;
 
 }; // _RealEmitter_t
@@ -222,6 +234,11 @@ static FResLoadReg_t _oLoadReg;
 
 // Directsound.
 static LPDIRECTSOUND8 _poDS;
+
+// PC port: which device the voices and streams play on. DirectSound is the
+// original PC path ("Classic", stereo); OpenAL Soft (fdx8openal.cpp) adds 5.1 /
+// 7.1 and HRTF for headphones. Chosen once, in faudio_Install().
+static BOOL _bOpenAL;
 
 // Real Listeners.
 static LPDIRECTSOUND3DLISTENER _poDSRealListener;
@@ -444,6 +461,424 @@ static void _DestroyAllEmittersFromABank( FAudio_BankHandle_t hBank );
 #endif
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// PC port: voices.
+//
+// A real emitter is one sound actually playing on the output device. The
+// original code drove DirectSound directly in half a dozen places; everything
+// now goes through these, which drive DirectSound or OpenAL - whichever
+// faudio_Install() opened. Volumes stay in DirectSound's hundredths of a dB so
+// both paths come out at the same loudness.
+//
+// OpenAL specifics:
+// - 3D sounds are positioned relative to the listener (the positions are
+//   already in listener space), with no distance model: the Xbox rolloff curve
+//   is in the volume, as on DirectSound (_RolloffCurveGain).
+// - An unpanned 2D sound plays as a stereo copy fed straight to the front
+//   left/right speakers, bypassing surround panning and HRTF - what the Xbox
+//   did with its front mix bins, and exactly DirectSound's level. A panned one
+//   is placed at the matching angle with its level made up to DirectSound's.
+// - Game units are feet (see the DirectSound distance factor), so the speed of
+//   sound is given in feet for Doppler.
+
+#define _AL_SPEED_OF_SOUND_FEET		( 343.3f / 0.3048f )
+
+// Per-wave OpenAL buffers, made the first time a wave plays and kept with its
+// bank: [ 2 * index ] the wave as it is, [ 2 * index + 1 ] a mono wave copied to
+// both channels. The table sits after the bank's PCM (see _BankLoadCallback).
+static ALuint *_ALWaveBufferTable( const FDataWvbFile_Bank_t *poBank ) {
+	return (ALuint *)( ( (u32)poBank->pData + poBank->uDataLength + 3 ) & ~3 );
+}
+
+static const FDX8Data_WaveFormatEx_t *_WaveFormat( const FDataWvbFile_Wave_t *poWave ) {
+	const FDataWvbFile_Bank_t *poBank = (const FDataWvbFile_Bank_t *)poWave->oBankHandle;
+	return (const FDX8Data_WaveFormatEx_t *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
+}
+
+static const void *_WavePcm( const FDataWvbFile_Wave_t *poWave ) {
+	const FDataWvbFile_Bank_t *poBank = (const FDataWvbFile_Bank_t *)poWave->oBankHandle;
+	return (const void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset );
+}
+
+static ALuint _ALWaveBuffer( const FDataWvbFile_Wave_t *poWave, BOOL bStereoCopy ) {
+	const FDataWvbFile_Bank_t *poBank = (const FDataWvbFile_Bank_t *)poWave->oBankHandle;
+	ALuint *puBuffer = &_ALWaveBufferTable( poBank )[ ( poWave->uIndex * 2 ) + ( bStereoCopy ? 1 : 0 ) ];
+
+	if( *puBuffer ) {
+		return *puBuffer;
+	}
+
+	const FDX8Data_WaveFormatEx_t *poFormat = _WaveFormat( poWave );
+	u32 uChannels = poFormat->WaveFormatEx.nChannels;
+	u32 uRate = poFormat->WaveFormatEx.nSamplesPerSec;
+
+	if( uChannels > 2 ) {
+		DEVPRINTF( "[ FAUDIO ] OpenAL: wave '%s' has %u channels; only mono and stereo play.\n", poWave->szName, uChannels );
+		return 0;
+	}
+
+	FDX8AL.alGetError();
+	FDX8AL.alGenBuffers( 1, puBuffer );
+	if( FDX8AL.alGetError() != AL_NO_ERROR ) {
+		*puBuffer = 0;
+		return 0;
+	}
+
+	if( bStereoCopy && uChannels == 1 ) {
+		u32 uFrames = poWave->uLength / 2;
+		s16 *pnStereo = (s16 *)fang_Malloc( uFrames * 4 + 4, 0 );
+		if( pnStereo == NULL ) {
+			FDX8AL.alDeleteBuffers( 1, puBuffer );
+			*puBuffer = 0;
+			return 0;
+		}
+		const s16 *pnMono = (const s16 *)_WavePcm( poWave );
+		for( u32 i = 0; i < uFrames; ++i ) {
+			pnStereo[ 2 * i ] = pnStereo[ ( 2 * i ) + 1 ] = pnMono[ i ];
+		}
+		FDX8AL.alBufferData( *puBuffer, AL_FORMAT_STEREO16, pnStereo, uFrames * 4, uRate );
+		fang_Free( pnStereo );
+	} else {
+		FDX8AL.alBufferData( *puBuffer, ( uChannels == 2 ) ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16, _WavePcm( poWave ), poWave->uLength, uRate );
+	}
+
+	if( FDX8AL.alGetError() != AL_NO_ERROR ) {
+		FDX8AL.alDeleteBuffers( 1, puBuffer );
+		*puBuffer = 0;
+		return 0;
+	}
+
+	return *puBuffer;
+}
+
+// Frees a bank's OpenAL buffers. Its emitters must be gone already.
+static void _ALDeleteWaveBuffers( FDataWvbFile_Bank_t *poBank ) {
+	ALuint *puTable = _ALWaveBufferTable( poBank );
+
+	if( fdx8openal_IsOpen() ) {
+		for( u32 i = 0; i < ( 2 * poBank->uWaves ); ++i ) {
+			if( puTable[ i ] ) {
+				FDX8AL.alDeleteBuffers( 1, &puTable[ i ] );
+			}
+		}
+	}
+	fang_MemZero( puTable, 2 * poBank->uWaves * sizeof( ALuint ) );
+}
+
+static f32 _ALGainFromVolume( s32 nVolume ) {
+	if( nVolume <= DSBVOLUME_MIN ) {
+		return 0.0f;
+	}
+	return powf( 10.0f, (f32)nVolume * ( 1.0f / 2000.0f ) );
+}
+
+// Attaches poVirtual's wave to poReal. FALSE if the device can't take it.
+static BOOL _VoiceCreate( _RealEmitter_t *poReal, const _VirtualEmitter_t *poVirtual, BOOL b3D ) {
+	const FDataWvbFile_Wave_t *poWave = (const FDataWvbFile_Wave_t *)poVirtual->oWaveHandle;
+
+	if( _bOpenAL ) {
+		if( poReal->uALSource == 0 ) {
+			FDX8AL.alGetError();
+			FDX8AL.alGenSources( 1, &poReal->uALSource );
+			if( FDX8AL.alGetError() != AL_NO_ERROR ) {
+				poReal->uALSource = 0;
+				DEVPRINTF( "[ FAUDIO ] OpenAL: alGenSources() failed !!!\n" );
+				return FALSE;
+			}
+		}
+
+		u32 uChannels = _WaveFormat( poWave )->WaveFormatEx.nChannels;
+		BOOL bDirect = !b3D && fdx8openal_HasDirectChannels() &&
+					   ( ( uChannels == 2 ) || ( FMATH_FABS( poVirtual->fPanLeftRight ) < 0.001f ) );
+		ALuint uBuffer = _ALWaveBuffer( poWave, bDirect && ( uChannels == 1 ) );
+		if( uBuffer == 0 ) {
+			return FALSE;
+		}
+
+		ALuint uSource = poReal->uALSource;
+		FDX8AL.alSourceStop( uSource );
+		FDX8AL.alSourcei( uSource, AL_BUFFER, (ALint)uBuffer );
+		FDX8AL.alSourcei( uSource, AL_SOURCE_RELATIVE, AL_TRUE );
+		FDX8AL.alSourcef( uSource, AL_ROLLOFF_FACTOR, 0.0f );
+		FDX8AL.alSourcef( uSource, AL_MAX_GAIN, 4.0f );		// the pan make-up gain can pass 1
+		if( fdx8openal_HasDirectChannels() ) {
+			FDX8AL.alSourcei( uSource, AL_DIRECT_CHANNELS_SOFT, bDirect ? AL_TRUE : AL_FALSE );
+		}
+		if( fdx8openal_HasSpatialize() ) {
+			FDX8AL.alSourcei( uSource, AL_SOURCE_SPATIALIZE_SOFT, bDirect ? AL_FALSE : ( b3D ? AL_AUTO_SOFT : AL_TRUE ) );
+		}
+		FDX8AL.alSource3f( uSource, AL_POSITION, 0.0f, 0.0f, -1.0f );
+		FDX8AL.alSource3f( uSource, AL_VELOCITY, 0.0f, 0.0f, 0.0f );
+		FDX8AL.alSourcef( uSource, AL_PITCH, 1.0f );
+		FDX8AL.alSourcef( uSource, AL_GAIN, 0.0f );
+
+		poReal->nALVolume = DSBVOLUME_MIN;
+		poReal->fALPanGain = 1.0f;
+		poReal->bALActive = TRUE;
+		poReal->bAL3D = (u8)b3D;
+		poReal->bALDirect = (u8)bDirect;
+		return TRUE;
+	}
+
+	FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)poWave->oBankHandle;
+	LPVOID pData;
+	DWORD dwData;
+
+	if( b3D ) {
+		_oBufferDescription.dwFlags = ( DSBCAPS_CTRL3D | DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_LOCDEFER | DSBCAPS_MUTE3DATMAXDISTANCE );
+	} else {
+		_oBufferDescription.dwFlags = ( DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_LOCDEFER );
+	}
+	_oBufferDescription.dwBufferBytes = poWave->uLength;
+	_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)_WaveFormat( poWave );
+
+	if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poReal->poDSBuffer ), NULL ) ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed !!!\n", __LINE__ );
+		poReal->poDSBuffer = NULL;
+		return FALSE;
+	}
+
+	if( b3D && FAILED( poReal->poDSBuffer->QueryInterface( IID_IDirectSound3DBuffer, (void **)&( poReal->poDS3DBuffer ) ) ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: QueryInterface() failed !!!\n", __LINE__ );
+		poReal->poDS3DBuffer = NULL;
+		FDX8_SAFE_RELEASE( poReal->poDSBuffer );
+		return FALSE;
+	}
+
+	if( FAILED( poReal->poDSBuffer->Lock( 0, 0, &pData, &dwData, NULL, NULL, DSBLOCK_ENTIREBUFFER ) ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: Lock() failed !!!\n", __LINE__ );
+		FDX8_SAFE_RELEASE( poReal->poDS3DBuffer );
+		FDX8_SAFE_RELEASE( poReal->poDSBuffer );
+		return FALSE;
+	}
+
+	FASSERT( poWave->uLength == dwData );
+
+	fang_MemCopy( pData, _WavePcm( poWave ), poWave->uLength );
+
+	if( FAILED( poReal->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) ) {
+		DEVPRINTF( "[ FAUDIO ] Error %u: Unlock() failed !!!\n", __LINE__ );
+		FDX8_SAFE_RELEASE( poReal->poDS3DBuffer );
+		FDX8_SAFE_RELEASE( poReal->poDSBuffer );
+		return FALSE;
+	}
+
+	(void)poBank;
+	return TRUE;
+}
+
+// Stops the voice and lets go of its sound.
+static void _VoiceRelease( _RealEmitter_t *poReal ) {
+	if( _bOpenAL ) {
+		if( poReal->uALSource && poReal->bALActive ) {
+			FDX8AL.alSourceStop( poReal->uALSource );
+			FDX8AL.alSourcei( poReal->uALSource, AL_BUFFER, 0 );
+		}
+		poReal->bALActive = FALSE;
+		return;
+	}
+
+	if( poReal->poDSBuffer ) {
+		poReal->poDSBuffer->Stop();
+	}
+	FDX8_SAFE_RELEASE( poReal->poDS3DBuffer );
+	FDX8_SAFE_RELEASE( poReal->poDSBuffer );
+}
+
+static void _VoicePause( _RealEmitter_t *poReal ) {
+	if( _bOpenAL ) {
+		if( poReal->bALActive ) {
+			FDX8AL.alSourcePause( poReal->uALSource );
+		}
+		return;
+	}
+	poReal->poDSBuffer->Stop();
+}
+
+// Starts the voice - from where the emitter has got to, as the Xbox does
+// (fxbaudio.cpp), so a 3D sound that comes back into range picks up where it
+// would be rather than at the top - or, with bResume, carries on after a pause.
+static void _VoicePlay( _RealEmitter_t *poReal, const _VirtualEmitter_t *poVirtual, BOOL bResume ) {
+	const FDataWvbFile_Wave_t *poWave = (const FDataWvbFile_Wave_t *)poVirtual->oWaveHandle;
+	BOOL bLoop = !!( poVirtual->uProperties & _EMITTER_PROPERTIES_LOOPING );
+	f32 fStartSecs = 0.0f;
+
+	if( !bResume && ( poWave->fLengthInSeconds > 0.0f ) && ( poVirtual->fSecondsPlayed > 0.0f ) ) {
+		fStartSecs = fmodf( poVirtual->fSecondsPlayed, poWave->fLengthInSeconds );
+	}
+
+	if( _bOpenAL ) {
+		if( !poReal->bALActive ) {
+			return;
+		}
+		FDX8AL.alSourcei( poReal->uALSource, AL_LOOPING, bLoop ? AL_TRUE : AL_FALSE );
+		if( !bResume ) {
+			FDX8AL.alSourceRewind( poReal->uALSource );
+			if( fStartSecs > 0.0f ) {
+				FDX8AL.alSourcef( poReal->uALSource, AL_SEC_OFFSET, fStartSecs );
+			}
+		}
+		FDX8AL.alSourcePlay( poReal->uALSource );
+		return;
+	}
+
+	if( !bResume ) {
+		const FDX8Data_WaveFormatEx_t *poFormat = _WaveFormat( poWave );
+		u32 uBlockAlign = poFormat->WaveFormatEx.nBlockAlign ? poFormat->WaveFormatEx.nBlockAlign : 2;
+		u32 uOffset = fmath_FloatToU32( fStartSecs * (f32)poFormat->WaveFormatEx.nSamplesPerSec ) * uBlockAlign;
+		poReal->poDSBuffer->SetCurrentPosition( ( uOffset < poWave->uLength ) ? uOffset : 0 );
+	}
+	poReal->poDSBuffer->Play( 0, 0, bLoop ? DSBPLAY_LOOPING : 0 );
+}
+
+// Volume in hundredths of a dB (0 = full, DSBVOLUME_MIN = silent).
+static void _VoiceSetVolume( _RealEmitter_t *poReal, s32 nVolume ) {
+	if( _bOpenAL ) {
+		poReal->nALVolume = nVolume;
+		if( poReal->bALActive ) {
+			FDX8AL.alSourcef( poReal->uALSource, AL_GAIN, _ALGainFromVolume( nVolume ) * poReal->fALPanGain );
+		}
+		return;
+	}
+	poReal->poDSBuffer->SetVolume( nVolume );
+}
+
+static void _VoiceSetFrequency( _RealEmitter_t *poReal, const _VirtualEmitter_t *poVirtual ) {
+	const FDataWvbFile_Wave_t *poWave = (const FDataWvbFile_Wave_t *)poVirtual->oWaveHandle;
+	u32 uNewFreq = fmath_FloatToU32( poVirtual->fFrequencyFactor * poWave->fFreqHz );
+	FMATH_CLAMP( uNewFreq, DSBFREQUENCY_MIN, DSBFREQUENCY_MAX );
+
+	if( _bOpenAL ) {
+		if( poReal->bALActive && poWave->fFreqHz > 0.0f ) {
+			FDX8AL.alSourcef( poReal->uALSource, AL_PITCH, (f32)uNewFreq / poWave->fFreqHz );
+		}
+		return;
+	}
+	poReal->poDSBuffer->SetFrequency( uNewFreq );
+}
+
+// DirectSound pans by turning the far channel down 25 dB per decade of
+// (1 - |pan|) (the _anVolumes table), i.e. to (1 - |pan|)^1.25 of full.
+static void _VoiceSetPan( _RealEmitter_t *poReal, const _VirtualEmitter_t *poVirtual ) {
+	f32 fPan = poVirtual->fPanLeftRight;
+	FMATH_CLAMP( fPan, -1.0f, 1.0f );
+
+	if( _bOpenAL ) {
+		if( !poReal->bALActive || poReal->bAL3D ) {
+			return;
+		}
+
+		const FDataWvbFile_Wave_t *poWave = (const FDataWvbFile_Wave_t *)poVirtual->oWaveHandle;
+		BOOL bMono = ( _WaveFormat( poWave )->WaveFormatEx.nChannels == 1 );
+
+		if( poReal->bALDirect ) {
+			if( !bMono || FMATH_FABS( fPan ) < 0.001f ) {
+				return;		// a stereo wave, or still centred
+			}
+
+			// First pan away from the centre: swap the stereo copy for the mono
+			// wave on a positioned source, carrying on from the same sample.
+			ALuint uBuffer = _ALWaveBuffer( poWave, FALSE );
+			if( uBuffer == 0 ) {
+				return;
+			}
+			ALint nState = AL_STOPPED, nOffset = 0;
+			FDX8AL.alGetSourcei( poReal->uALSource, AL_SOURCE_STATE, &nState );
+			FDX8AL.alGetSourcei( poReal->uALSource, AL_SAMPLE_OFFSET, &nOffset );
+			FDX8AL.alSourceStop( poReal->uALSource );
+			FDX8AL.alSourcei( poReal->uALSource, AL_BUFFER, (ALint)uBuffer );
+			FDX8AL.alSourcei( poReal->uALSource, AL_DIRECT_CHANNELS_SOFT, AL_FALSE );
+			if( fdx8openal_HasSpatialize() ) {
+				FDX8AL.alSourcei( poReal->uALSource, AL_SOURCE_SPATIALIZE_SOFT, AL_TRUE );
+			}
+			FDX8AL.alSourcei( poReal->uALSource, AL_SAMPLE_OFFSET, nOffset );
+			poReal->bALDirect = FALSE;
+			if( nState == AL_PLAYING ) {
+				FDX8AL.alSourcePlay( poReal->uALSource );
+			} else if( nState == AL_PAUSED ) {
+				FDX8AL.alSourcePlay( poReal->uALSource );
+				FDX8AL.alSourcePause( poReal->uALSource );
+			}
+		}
+
+		// Place it where a constant-power panner gives DirectSound's left/right
+		// ratio, then make its louder side up to full as DirectSound's is.
+		f32 fFar = powf( 1.0f - FMATH_FABS( fPan ), 1.25f );
+		f32 fX = ( 1.0f - ( fFar * fFar ) ) / ( 1.0f + ( fFar * fFar ) );
+		if( fPan < 0.0f ) {
+			fX = -fX;
+		}
+		FDX8AL.alSource3f( poReal->uALSource, AL_POSITION, fX, 0.0f, -fmath_Sqrt( FMATH_MAX( 0.0f, 1.0f - ( fX * fX ) ) ) );
+		poReal->fALPanGain = 1.0f / fmath_Sqrt( ( 1.0f + FMATH_FABS( fX ) ) * 0.5f );
+		FDX8AL.alSourcef( poReal->uALSource, AL_GAIN, _ALGainFromVolume( poReal->nALVolume ) * poReal->fALPanGain );
+		return;
+	}
+
+	if( 0.0f <= fPan ) {
+		poReal->poDSBuffer->SetPan( - _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f - fPan ) ) ] );
+	} else {
+		poReal->poDSBuffer->SetPan( + _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f + fPan ) ) ] );
+	}
+}
+
+// Position and velocity, both in listener space (x right, y up, z forward).
+static void _VoiceSet3D( _RealEmitter_t *poReal, const CFVec3A &rPos_LS, const CFVec3A &rVel_LS, f32 fRadiusOuter ) {
+	if( _bOpenAL ) {
+		if( poReal->bALActive ) {
+			// OpenAL looks down -z.
+			FDX8AL.alSource3f( poReal->uALSource, AL_POSITION, rPos_LS.x, rPos_LS.y, -rPos_LS.z );
+			FDX8AL.alSource3f( poReal->uALSource, AL_VELOCITY, rVel_LS.x, rVel_LS.y, -rVel_LS.z );
+		}
+		return;
+	}
+
+	if( poReal->poDS3DBuffer ) {
+		_oDSEmitterAttributes.vPosition.x = rPos_LS.x;
+		_oDSEmitterAttributes.vPosition.y = rPos_LS.y;
+		_oDSEmitterAttributes.vPosition.z = rPos_LS.z;
+		_oDSEmitterAttributes.vVelocity.x = rVel_LS.x;
+		_oDSEmitterAttributes.vVelocity.y = rVel_LS.y;
+		_oDSEmitterAttributes.vVelocity.z = rVel_LS.z;
+		_oDSEmitterAttributes.flMaxDistance = fRadiusOuter;
+		poReal->poDS3DBuffer->SetAllParameters( &_oDSEmitterAttributes, DS3D_DEFERRED );
+	}
+}
+
+static void _VoiceStill( _RealEmitter_t *poReal ) {
+	if( _bOpenAL ) {
+		if( poReal->bALActive ) {
+			FDX8AL.alSource3f( poReal->uALSource, AL_VELOCITY, 0.0f, 0.0f, 0.0f );
+		}
+		return;
+	}
+	if( poReal->poDS3DBuffer ) {
+		poReal->poDS3DBuffer->SetVelocity( 0.0f, 0.0f, 0.0f, DS3D_DEFERRED );
+	}
+}
+
+// Deletes every OpenAL source the voices made (the audio system is going).
+static void _ALDeleteVoiceSources( _RealEmitter_t *paoReal, u32 uCount ) {
+	for( u32 i = 0; i < uCount; ++i ) {
+		if( paoReal[ i ].uALSource ) {
+			FDX8AL.alSourceStop( paoReal[ i ].uALSource );
+			FDX8AL.alSourcei( paoReal[ i ].uALSource, AL_BUFFER, 0 );
+			FDX8AL.alDeleteSources( 1, &paoReal[ i ].uALSource );
+			paoReal[ i ].uALSource = 0;
+		}
+		paoReal[ i ].bALActive = FALSE;
+	}
+}
+
+// Closes whichever output faudio_Install() opened.
+static void _CloseOutputDevice( void ) {
+	FDX8_SAFE_RELEASE( _poDSRealListener );
+	FDX8_SAFE_RELEASE( _poDS );
+	if( _bOpenAL ) {
+		fdx8openal_Close();
+		_bOpenAL = FALSE;
+	}
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 BOOL faudio_ModuleStartup( void )
 {
@@ -489,6 +924,25 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 	FASSERT_MSG( poInit->DX8ONLY_ohInstance,                                                                       "[ FAUDIO ] Error: Invalid DX8ONLY_ohInstance !!!" );
 
 	// PC port: Xbox ADPCM is decoded in-engine (see _DecodeWave), so no ACM codec is loaded.
+
+	// PC port: OpenAL Soft unless the player picked Classic, or it won't open
+	// (no soft_oal.dll, no device) - then the original DirectSound path below.
+	_bOpenAL = FALSE;
+	_poDS = NULL;
+	_poDSRealListener = NULL;
+	if( Fang_ConfigDefs.nAudio_Output != FAUDIO_OUTPUT_DIRECTSOUND ) {
+		_bOpenAL = fdx8openal_Open( Fang_ConfigDefs.nAudio_Output,
+									_DSOUND_REAL_EMITTERS_MAX_2D + _DSOUND_REAL_EMITTERS_MAX_3D, poInit->uMaxStreams + 4 );
+	}
+
+	if( _bOpenAL ) {
+		FDX8AL.alDistanceModel( AL_NONE );		// the Xbox curve is applied as volume, see _RolloffCurveGain()
+		FDX8AL.alDopplerFactor( 1.0f );
+		FDX8AL.alSpeedOfSound( _AL_SPEED_OF_SOUND_FEET );
+		FDX8AL.alListenerf( AL_GAIN, 1.0f );
+		FDX8AL.alListener3f( AL_POSITION, 0.0f, 0.0f, 0.0f );
+		FDX8AL.alListener3f( AL_VELOCITY, 0.0f, 0.0f, 0.0f );
+	} else {
 
 	////
 	//
@@ -550,6 +1004,9 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 	//
 	////
 
+	DEVPRINTF( "[ FAUDIO ] DirectSound, stereo.\n" );
+	}	// PC port: DirectSound
+
 	//// Register .Wvb loader.
 	//
 	if( ! fresload_IsRegistered( FAUDIOBANK_RESTYPE ) )
@@ -565,8 +1022,7 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 		if( ! fresload_RegisterHandler( &_oLoadReg ) )
 		{
 			DEVPRINTF( "[ FAUDIO ] Error %u: fresload_RegisterHandler() failed !!!\n", __LINE__ );
-			FDX8_SAFE_RELEASE( _poDSRealListener );
-			FDX8_SAFE_RELEASE( _poDS );
+			_CloseOutputDevice();	// PC port: DirectSound or OpenAL
 			return FAUDIO_ERROR;
 		}
 	}
@@ -661,8 +1117,7 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 			_paoRealEmittersLimits ) )
 	{
 		DEVPRINTF( "[ FAUDIO ] Error %u: fres_AllocAndZero() failed !!!\n", __LINE__ );
-		FDX8_SAFE_RELEASE( _poDSRealListener );
-		FDX8_SAFE_RELEASE( _poDS );
+		_CloseOutputDevice();	// PC port: DirectSound or OpenAL
 		fres_ReleaseFrame( oResFrame );
 		return FAUDIO_ERROR;
 	}
@@ -739,8 +1194,7 @@ FAudio_Error_e faudio_Install( const FAudio_Init_t *poInit )
 		fdelete_array( poVirtualListener->poXfmCurrentOrientation_WS );
 		fdelete_array( poVirtualListener->poWorldUser );
 
-		FDX8_SAFE_RELEASE( _poDSRealListener );
-		FDX8_SAFE_RELEASE( _poDS );
+		_CloseOutputDevice();	// PC port: DirectSound or OpenAL
 		fres_ReleaseFrame( oResFrame );
 
 		return FAUDIO_ERROR;
@@ -935,8 +1389,23 @@ void faudio_Uninstall( void )
 	//
 	////
 
-	_poDSRealListener->CommitDeferredSettings();
+	if( _poDSRealListener ) {
+		_poDSRealListener->CommitDeferredSettings();
+	}
 	FDX8_SAFE_RELEASE( _poDSRealListener );
+
+	// PC port: OpenAL voices and the buffers of the banks still loaded - a later
+	// install makes a new device, and these ids would mean nothing on it.
+	if( _bOpenAL ) {
+		_ALDeleteVoiceSources( _aoRealEmitters3D, _DSOUND_REAL_EMITTERS_MAX_3D );
+		_ALDeleteVoiceSources( _aoRealEmitters2D, _DSOUND_REAL_EMITTERS_MAX_2D );
+
+		FDataWvbFile_Bank_t *poBank = (FDataWvbFile_Bank_t *)flinklist_GetHead( &_oWaveBanksList );
+		while( poBank ) {
+			_ALDeleteWaveBuffers( poBank );
+			poBank = (FDataWvbFile_Bank_t *)flinklist_GetNext( &_oWaveBanksList, poBank );
+		}
+	}
 
 	//// Stop and release DS emitters.
 	//
@@ -955,7 +1424,7 @@ void faudio_Uninstall( void )
 	//
 	////
 
-	FDX8_SAFE_RELEASE( _poDS );
+	_CloseOutputDevice();
 
 	//// Free memory.
 	//
@@ -1057,7 +1526,8 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	//// Allocate memory for uncompressed audio.
 	//
-	poBankDestination = (FDataWvbFile_Bank_t *)fres_Alloc( uTotalSize );
+	// PC port: plus the per-wave OpenAL buffer table (see _ALWaveBufferTable).
+	poBankDestination = (FDataWvbFile_Bank_t *)fres_Alloc( uTotalSize + 3 + ( 2 * poBankSource->uWaves * sizeof( ALuint ) ) );
 	if( ! poBankDestination )
 	{
 		DEVPRINTF( "[ FAUDIO ] Error %u: fres_Alloc() !!!\n", __LINE__ );
@@ -1073,6 +1543,7 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 	poBankSource->pData            = (void *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
 	poBankDestination->pData       = (void *)( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) + ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
 	poBankDestination->uDataLength = ( uTotalSize - sizeof( FDataWvbFile_Bank_t ) - ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	fang_MemZero( _ALWaveBufferTable( poBankDestination ), 2 * poBankDestination->uWaves * sizeof( ALuint ) );
 
 	poWaveSource                   = (FDataWvbFile_Wave_t *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) );
 	poWaveformatSource             = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
@@ -1137,6 +1608,9 @@ static void _BankUnloadCallback( void *pResMem )
 
 	// kill all sounds that are currently using this bank
 	_DestroyAllEmittersFromABank( (FAudio_BankHandle_t)poBank );
+
+	// PC port: then its OpenAL buffers, which nothing is playing any more
+	_ALDeleteWaveBuffers( poBank );
 
 	flinklist_RemoveTail( &_oWaveBanksList );
 	//
@@ -1389,8 +1863,7 @@ void faudio_Work( void )
 					{
 						//// Stop.
 						//
-						poVirtualEmitter->poRealEmitter->poDSBuffer->Stop();
-						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDSBuffer );
+						_VoiceRelease( poVirtualEmitter->poRealEmitter );
 						flinklist_Remove( &_oRealEmittersListActive2D, poVirtualEmitter->poRealEmitter );
 						flinklist_AddTail( &_oRealEmittersListFree2D, poVirtualEmitter->poRealEmitter );
 						poVirtualEmitter->poRealEmitter = NULL;
@@ -1403,7 +1876,7 @@ void faudio_Work( void )
 						//// Pause.
 						//
 
-						poVirtualEmitter->poRealEmitter->poDSBuffer->Stop();
+						_VoicePause( poVirtualEmitter->poRealEmitter );
 /*
 						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDSBuffer );
 						flinklist_Remove( &_oRealEmittersListActive2D, poVirtualEmitter->poRealEmitter );
@@ -1436,9 +1909,7 @@ void faudio_Work( void )
 					{
 						//// Stop.
 						//
-						poVirtualEmitter->poRealEmitter->poDSBuffer->Stop();
-						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDS3DBuffer );
-						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDSBuffer );
+						_VoiceRelease( poVirtualEmitter->poRealEmitter );
 						flinklist_Remove( &_oRealEmittersListActive3D, poVirtualEmitter->poRealEmitter );
 						flinklist_AddTail( &_oRealEmittersListFree3D, poVirtualEmitter->poRealEmitter );
 						poVirtualEmitter->poRealEmitter = NULL;
@@ -1453,7 +1924,7 @@ void faudio_Work( void )
 					{
 						//// Pause.
 						//
-						poVirtualEmitter->poRealEmitter->poDSBuffer->Stop();
+						_VoicePause( poVirtualEmitter->poRealEmitter );
 /*
 						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDS3DBuffer );
 						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDSBuffer );
@@ -1474,9 +1945,7 @@ void faudio_Work( void )
 					{
 						//// Exited intersection.
 						//
-						poVirtualEmitter->poRealEmitter->poDSBuffer->Stop();
-						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDS3DBuffer );
-						FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDSBuffer );
+						_VoiceRelease( poVirtualEmitter->poRealEmitter );
 						flinklist_Remove( &_oRealEmittersListActive3D, poVirtualEmitter->poRealEmitter );
 						flinklist_AddTail( &_oRealEmittersListFree3D, poVirtualEmitter->poRealEmitter );
 						poVirtualEmitter->poRealEmitter = NULL;
@@ -1499,15 +1968,10 @@ void faudio_Work( void )
 		_RealEmitter_t *poRealEmitter, *poRealEmitterCull;
 		_VirtualEmitter_t *poVirtualEmitterCull;
 		u32 uPriority;
-		LPVOID pData;
-		DWORD dwData;
-		FDataWvbFile_Bank_t *poBank;
-		FDataWvbFile_Wave_t *poWave;
 
 		//// Allocate real emitters.
 		//
 		// 2D.
-		_oBufferDescription.dwFlags = ( DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_LOCDEFER );
 		for( nList = ( (s32)_uMaxPriorityLevels - 1 ); 0 <= nList ; --nList )
 		{
 			poVirtualEmittersList = &( _paoVirtualEmittersListActive2D[ nList ] );
@@ -1526,45 +1990,13 @@ void faudio_Work( void )
 						{
 							poRealEmitter = (_RealEmitter_t *)flinklist_RemoveHead( &_oRealEmittersListFree2D );
 
-							////
-							//
-							poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
-							poBank = (FDataWvbFile_Bank_t *)(poWave->oBankHandle);
-
-							_oBufferDescription.dwBufferBytes = poWave->uLength;
-							_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
-
-							if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitter->poDSBuffer ), NULL ) ) )
+							// PC port: DirectSound or OpenAL, see _VoiceCreate()
+							if( ! _VoiceCreate( poRealEmitter, poVirtualEmitter, FALSE ) )
 							{
-								DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed !!!\n", __LINE__ );
 								flinklist_AddHead( &_oRealEmittersListFree2D, poRealEmitter );
 								poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
 								continue;
 							}
-
-							if( FAILED( poRealEmitter->poDSBuffer->Lock( 0, 0, &pData, &dwData, NULL, NULL, DSBLOCK_ENTIREBUFFER ) ) )
-							{
-								DEVPRINTF( "[ FAUDIO ] Error %u: Lock() failed !!!\n", __LINE__ );
-								FDX8_SAFE_RELEASE( poRealEmitter->poDSBuffer );
-								flinklist_AddHead( &_oRealEmittersListFree2D, poRealEmitter );
-								poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-								continue;
-							}
-
-							FASSERT( poWave->uLength == dwData );
-
-							fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
-
-							if( FAILED( poRealEmitter->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
-							{
-								DEVPRINTF( "[ FAUDIO ] Error %u: Unlock() failed !!!\n", __LINE__ );
-								FDX8_SAFE_RELEASE( poRealEmitter->poDSBuffer );
-								flinklist_AddHead( &_oRealEmittersListFree2D, poRealEmitter );
-								poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-								continue;
-							}
-							//
-							////
 
 							flinklist_AddTail( &_oRealEmittersListActive2D, poRealEmitter );
 							poVirtualEmitter->poRealEmitter  = poRealEmitter;
@@ -1628,53 +2060,18 @@ void faudio_Work( void )
 
 						if( poRealEmitterCull )
 						{
-							poRealEmitterCull->poDSBuffer->Stop();
-							FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
+							_VoiceRelease( poRealEmitterCull );
 							poVirtualEmitterCull->poRealEmitter = NULL;
 							--( _paoRealEmittersLimits[ poVirtualEmitterCull->uPriority ].uPlaying );
 
-							////
-							//
-							poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
-							poBank = (FDataWvbFile_Bank_t *)(poWave->oBankHandle);
-
-							_oBufferDescription.dwBufferBytes = poWave->uLength;
-							_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
-
-							if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitterCull->poDSBuffer ), NULL ) ) )
+							// PC port: DirectSound or OpenAL, see _VoiceCreate()
+							if( ! _VoiceCreate( poRealEmitterCull, poVirtualEmitter, FALSE ) )
 							{
-								DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed !!!\n", __LINE__ );
 								flinklist_Remove( &_oRealEmittersListActive2D, poRealEmitterCull );
 								flinklist_AddTail( &_oRealEmittersListFree2D, poRealEmitterCull );
 								poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
 								continue;
 							}
-
-							if( FAILED( poRealEmitterCull->poDSBuffer->Lock( 0, 0, &pData, &dwData, NULL, NULL, DSBLOCK_ENTIREBUFFER ) ) )
-							{
-								DEVPRINTF( "[ FAUDIO ] Error %u: Lock() failed !!!\n", __LINE__ );
-								FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
-								flinklist_Remove( &_oRealEmittersListActive2D, poRealEmitterCull );
-								flinklist_AddTail( &_oRealEmittersListFree2D, poRealEmitterCull );
-								poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-								continue;
-							}
-
-							FASSERT( poWave->uLength == dwData );
-
-							fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
-
-							if( FAILED( poRealEmitterCull->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
-							{
-								DEVPRINTF( "[ FAUDIO ] Error %u: Unlock() failed !!!\n", __LINE__ );
-								FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
-								flinklist_Remove( &_oRealEmittersListActive2D, poRealEmitterCull );
-								flinklist_AddTail( &_oRealEmittersListFree2D, poRealEmitterCull );
-								poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-								continue;
-							}
-							//
-							////
 
 							poVirtualEmitter->poRealEmitter  = poRealEmitterCull;
 							poVirtualEmitter->uStateChanges |= ( _EMITTER_STATE_CHANGE_PLAY | _EMITTER_STATE_CHANGE_VOLUME | _EMITTER_STATE_CHANGE_FREQUENCY | _EMITTER_STATE_CHANGE_PAN );
@@ -1690,7 +2087,6 @@ void faudio_Work( void )
 		if( FWorld_pWorld )
 		{
 			// 3D.
-			_oBufferDescription.dwFlags = ( DSBCAPS_CTRL3D | DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_LOCDEFER | DSBCAPS_MUTE3DATMAXDISTANCE );
 			for( nList = ( (s32)_uMaxPriorityLevels - 1 ); 0 <= nList ; --nList )
 			{
 				poVirtualEmittersList = &( _paoVirtualEmittersListActive3D[ nList ] );
@@ -1710,56 +2106,13 @@ void faudio_Work( void )
 							{
 								poRealEmitter = (_RealEmitter_t *)flinklist_RemoveHead( &_oRealEmittersListFree3D );
 
-								////
-								//
-								poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
-								poBank = (FDataWvbFile_Bank_t *)(poWave->oBankHandle);
-
-								_oBufferDescription.dwBufferBytes = poWave->uLength;
-								_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
-
-								if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitter->poDSBuffer ), NULL ) ) )
+								// PC port: DirectSound or OpenAL, see _VoiceCreate()
+								if( ! _VoiceCreate( poRealEmitter, poVirtualEmitter, TRUE ) )
 								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed !!!\n", __LINE__ );
 									flinklist_AddHead( &_oRealEmittersListFree3D, poRealEmitter );
 									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
 									continue;
 								}
-
-								if( FAILED( poRealEmitter->poDSBuffer->QueryInterface( IID_IDirectSound3DBuffer, (void **)&( poRealEmitter->poDS3DBuffer ) ) ) )
-								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: QueryInterface() failed !!!\n", __LINE__ );
-									FDX8_SAFE_RELEASE( poRealEmitter->poDSBuffer );
-									flinklist_AddHead( &_oRealEmittersListFree3D, poRealEmitter );
-									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-									continue;
-								}
-
-								if( FAILED( poRealEmitter->poDSBuffer->Lock( 0, 0, &pData, &dwData, NULL, NULL, DSBLOCK_ENTIREBUFFER ) ) )
-								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: Lock() failed !!!\n", __LINE__ );
-									FDX8_SAFE_RELEASE( poRealEmitter->poDS3DBuffer );
-									FDX8_SAFE_RELEASE( poRealEmitter->poDSBuffer );
-									flinklist_AddHead( &_oRealEmittersListFree3D, poRealEmitter );
-									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-									continue;
-								}
-
-								FASSERT( poWave->uLength == dwData );
-
-								fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
-
-								if( FAILED( poRealEmitter->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
-								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: Unlock() failed !!!\n", __LINE__ );
-									FDX8_SAFE_RELEASE( poRealEmitter->poDS3DBuffer );
-									FDX8_SAFE_RELEASE( poRealEmitter->poDSBuffer );
-									flinklist_AddHead( &_oRealEmittersListFree3D, poRealEmitter );
-									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-									continue;
-								}
-								//
-								////
 
 								flinklist_AddTail( &_oRealEmittersListActive3D, poRealEmitter );
 								poVirtualEmitter->poRealEmitter  = poRealEmitter;
@@ -1824,66 +2177,18 @@ void faudio_Work( void )
 
 							if( poRealEmitterCull )
 							{
-								poRealEmitterCull->poDSBuffer->Stop();
-								FDX8_SAFE_RELEASE( poRealEmitterCull->poDS3DBuffer );
-								FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
+								_VoiceRelease( poRealEmitterCull );
 								poVirtualEmitterCull->poRealEmitter = NULL;
 								--( _paoRealEmittersLimits[ poVirtualEmitterCull->uPriority ].uPlaying );
 
-								////
-								//
-								poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
-								poBank = (FDataWvbFile_Bank_t *)(poWave->oBankHandle);
-
-								_oBufferDescription.dwBufferBytes = poWave->uLength;
-								_oBufferDescription.lpwfxFormat   = (WAVEFORMATEX *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
-
-								if( FAILED( _poDS->CreateSoundBuffer( &_oBufferDescription, (LPDIRECTSOUNDBUFFER *)&( poRealEmitterCull->poDSBuffer ), NULL ) ) )
+								// PC port: DirectSound or OpenAL, see _VoiceCreate()
+								if( ! _VoiceCreate( poRealEmitterCull, poVirtualEmitter, TRUE ) )
 								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed !!!\n", __LINE__ );
 									flinklist_Remove( &_oRealEmittersListActive3D, poRealEmitterCull );
 									flinklist_AddTail( &_oRealEmittersListFree3D, poRealEmitterCull );
 									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
 									continue;
 								}
-
-								if( FAILED( poRealEmitterCull->poDSBuffer->QueryInterface( IID_IDirectSound3DBuffer, (void **)&( poRealEmitterCull->poDS3DBuffer ) ) ) )
-								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: QueryInterface() failed !!!\n", __LINE__ );
-									FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
-									flinklist_Remove( &_oRealEmittersListActive3D, poRealEmitterCull );
-									flinklist_AddTail( &_oRealEmittersListFree3D, poRealEmitterCull );
-									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-									continue;
-								}
-
-								if( FAILED( poRealEmitterCull->poDSBuffer->Lock( 0, 0, &pData, &dwData, NULL, NULL, DSBLOCK_ENTIREBUFFER ) ) )
-								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: Lock() failed !!!\n", __LINE__ );
-									FDX8_SAFE_RELEASE( poRealEmitterCull->poDS3DBuffer );
-									FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
-									flinklist_Remove( &_oRealEmittersListActive3D, poRealEmitterCull );
-									flinklist_AddTail( &_oRealEmittersListFree3D, poRealEmitterCull );
-									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-									continue;
-								}
-
-								FASSERT( poWave->uLength == dwData );
-
-								fang_MemCopy( pData, (void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset ), poWave->uLength );
-
-								if( FAILED( poRealEmitterCull->poDSBuffer->Unlock( pData, poWave->uLength, NULL, 0 ) ) )
-								{
-									DEVPRINTF( "[ FAUDIO ] Error %u: Unlock() failed !!!\n", __LINE__ );
-									FDX8_SAFE_RELEASE( poRealEmitterCull->poDS3DBuffer );
-									FDX8_SAFE_RELEASE( poRealEmitterCull->poDSBuffer );
-									flinklist_Remove( &_oRealEmittersListActive3D, poRealEmitterCull );
-									flinklist_AddTail( &_oRealEmittersListFree3D, poRealEmitterCull );
-									poVirtualEmitter = (_VirtualEmitter_t *)flinklist_GetNext( poVirtualEmittersList, poVirtualEmitter );
-									continue;
-								}
-								//
-								////
 
 								poVirtualEmitter->poRealEmitter  = poRealEmitterCull;
 //								poVirtualEmitter->uStateChanges |= ( _EMITTER_STATE_CHANGE_PLAY | _EMITTER_STATE_CHANGE_VOLUME | _EMITTER_STATE_CHANGE_FREQUENCY | _EMITTER_STATE_CHANGE_POSITION | _EMITTER_STATE_CHANGE_RADIUS | _EMITTER_STATE_CHANGE_DOPPLER | _EMITTER_STATE_CHANGE_REVERB );
@@ -1975,7 +2280,9 @@ void faudio_Work( void )
 
 			//// Apply all deffered changes.
 			//
-			_poDSRealListener->CommitDeferredSettings();
+			if( _poDSRealListener ) {
+				_poDSRealListener->CommitDeferredSettings();
+			}
 			//
 			////
 		}
@@ -2684,12 +2991,13 @@ void CFAudioEmitter::Destroy( void )
 			{
 				poVirtualEmitter->pEndOfPlayCallback( poVirtualEmitter->poAudioEmitter );
 			}
-
-			poVirtualEmitter->poRealEmitter->poDSBuffer->Stop();
-			FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDS3DBuffer );
-			FDX8_SAFE_RELEASE( poVirtualEmitter->poRealEmitter->poDSBuffer );
-			--( _paoRealEmittersLimits[ poVirtualEmitter->uPriority ].uPlaying );
 		}
+
+		// PC port: whatever the state. This used to happen only for a playing
+		// sound, so destroying a paused one left its DirectSound buffer and its
+		// count in uPlaying behind (the slot went back to the free list anyway).
+		_VoiceRelease( poVirtualEmitter->poRealEmitter );
+		--( _paoRealEmittersLimits[ poVirtualEmitter->uPriority ].uPlaying );
 
 		if( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_3D )
 		{
@@ -3884,9 +4192,9 @@ void _TrackEmittersProgress( FLinkRoot_t *poVirtualEmittersListActive )
 void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 	FLinkRoot_t *poVirtualEmittersList;
 	_VirtualEmitter_t *poVirtualEmitter;
-	FDataWvbFile_Wave_t *poWave;
-	u32 uList, uNewFreq;
-	LPDIRECTSOUNDBUFFER8 pDSBuffer;
+	_RealEmitter_t *poReal;
+	CFVec3A vPos_LS;
+	u32 uList;
 	f32 fVolume;
 
 	for( uList = 0; uList < _uMaxPriorityLevels; ++uList ) {
@@ -3896,7 +4204,7 @@ void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 		while( poVirtualEmitter ) {
 
 			if( poVirtualEmitter->poRealEmitter ) {
-				pDSBuffer = poVirtualEmitter->poRealEmitter->poDSBuffer;
+				poReal = poVirtualEmitter->poRealEmitter;	// PC port: DirectSound or OpenAL, see _Voice*
 
 				// Position, Velocity, Radius, Doppler.
 				if( poVirtualEmitter->poVirtualListenerCurrent ) {
@@ -3905,12 +4213,8 @@ void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 						( _LISTENER_STATE_CHANGE_ORIENTATION & poVirtualEmitter->poVirtualListenerCurrent->uStateChange ) ) {
 						
 						// Position.
-						poVirtualEmitter->poVirtualListenerCurrent->poXfmCurrentOrientation_WS->TransformPointR( _oTempVec3A.v3, poVirtualEmitter->poVecCurrentPosition_WS->v3 );
+						poVirtualEmitter->poVirtualListenerCurrent->poXfmCurrentOrientation_WS->TransformPointR( vPos_LS.v3, poVirtualEmitter->poVecCurrentPosition_WS->v3 );
 
-						_oDSEmitterAttributes.vPosition.x = _oTempVec3A.x;
-						_oDSEmitterAttributes.vPosition.y = _oTempVec3A.y;
-						_oDSEmitterAttributes.vPosition.z = _oTempVec3A.z;
-						
 						// Velocity.
 						// Emitter velocity.
 						_oTempVec3A = *( poVirtualEmitter->poVecCurrentPosition_WS );
@@ -3922,21 +4226,16 @@ void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 
 						poVirtualEmitter->poVirtualListenerCurrent->poXfmCurrentOrientation_WS->TransformDirR( _oTempVec3A_Velocity.v3, _oTempVec3A.v3 );
 
-						_oDSEmitterAttributes.vVelocity.x = _oTempVec3A_Velocity.x;
-						_oDSEmitterAttributes.vVelocity.y = _oTempVec3A_Velocity.y;
-						_oDSEmitterAttributes.vVelocity.z = _oTempVec3A_Velocity.z;
+						// PC port: the Xbox gave each buffer the emitter's Doppler factor
+						// (0 unless SetDopplerFactor() - only projectiles, at 2), where
+						// DirectSound and OpenAL have one for the listener. Scaling the
+						// velocity is the same thing: both multiply it by the factor.
+						_oTempVec3A_Velocity.Mul( poVirtualEmitter->fDopplerFactor );
 
-						// Radius, Doppler.						
-//						_oDSEmitterAttributes.flMinDistance = poVirtualEmitter->fRadiusInner;
-						_oDSEmitterAttributes.flMaxDistance = poVirtualEmitter->fRadiusOuter;
-
-						if( poVirtualEmitter->poRealEmitter->poDS3DBuffer ) {
-							poVirtualEmitter->poRealEmitter->poDS3DBuffer->SetAllParameters( &_oDSEmitterAttributes, DS3D_DEFERRED );
-						}
+						// Radius, Doppler.
+						_VoiceSet3D( poReal, vPos_LS, _oTempVec3A_Velocity, poVirtualEmitter->fRadiusOuter );
 					} else {
-						if( poVirtualEmitter->poRealEmitter->poDS3DBuffer ) {
-							poVirtualEmitter->poRealEmitter->poDS3DBuffer->SetVelocity( 0.0f, 0.0f, 0.0f, DS3D_DEFERRED );
-						}
+						_VoiceStill( poReal );
 					}
 				}
 
@@ -3962,36 +4261,22 @@ void _ApplyRealEmittersChanges( FLinkRoot_t *poVirtualEmittersListActive ) {
 						nVolume = ( fGain <= 0.00001f ) ? DSBVOLUME_MIN : nVolume + (s32)( 2000.0f * log10( fGain ) );
 						FMATH_CLAMP( nVolume, DSBVOLUME_MIN, DSBVOLUME_MAX );
 					}
-					pDSBuffer->SetVolume( nVolume );
+					_VoiceSetVolume( poReal, nVolume );
 				}
 				
 				// Frequency.
 				if( _EMITTER_STATE_CHANGE_FREQUENCY & poVirtualEmitter->uStateChanges ) {
-					poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
-					uNewFreq = fmath_FloatToU32( poVirtualEmitter->fFrequencyFactor * poWave->fFreqHz );
-					FMATH_CLAMP( uNewFreq, DSBFREQUENCY_MIN, DSBFREQUENCY_MAX );
-					pDSBuffer->SetFrequency( uNewFreq );
+					_VoiceSetFrequency( poReal, poVirtualEmitter );
 				}
 
 				// Pan.
 				if( _EMITTER_STATE_CHANGE_PAN & poVirtualEmitter->uStateChanges ) {
-					
-					if( 0.0f <= poVirtualEmitter->fPanLeftRight ) {
-						pDSBuffer->SetPan( - _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f - poVirtualEmitter->fPanLeftRight ) ) ] );
-					} else {
-						pDSBuffer->SetPan( + _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f + poVirtualEmitter->fPanLeftRight ) ) ] );
-					}
+					_VoiceSetPan( poReal, poVirtualEmitter );
 				}
 
 				// Play / unpause.
 				if( ( _EMITTER_STATE_CHANGE_PLAY | _EMITTER_STATE_CHANGE_UNPAUSE ) & poVirtualEmitter->uStateChanges ) {
-					poWave = (FDataWvbFile_Wave_t *)poVirtualEmitter->oWaveHandle;
-
-					if( poVirtualEmitter->uProperties & _EMITTER_PROPERTIES_LOOPING ) {
-						pDSBuffer->Play( 0, 0, DSBPLAY_LOOPING );
-					} else {
-						pDSBuffer->Play( 0, 0, 0 );
-					}
+					_VoicePlay( poReal, poVirtualEmitter, !( _EMITTER_STATE_CHANGE_PLAY & poVirtualEmitter->uStateChanges ) );
 				}
 			}
 
@@ -4092,11 +4377,21 @@ static void _DestroyAllEmittersFromABank( FAudio_BankHandle_t hBank ) {
 //
 // Progress is measured from the DirectSound play cursor rather than from
 // frame time, so it stays correct at any framerate and across load hitches.
+//
+// With OpenAL the ring is plain memory instead: the worker moves it to the
+// stream's source in short buffers of 16-bit stereo (mono is copied to both
+// sides) with the pan applied the way DirectSound pans, and plays them on
+// direct channels, so music and speech sound as they do through DirectSound
+// in every output mode. The short queue keeps SetPan() (the barter bot's
+// attract loop pans every frame) close to immediate. Progress comes from the
+// buffers played plus the source's offset into the current one.
 //////////////////////////////////////////////////////////////////////////////////
 
 #define _STREAM_BUFFER_SECS			( 2 )		// ring buffer length
 #define _STREAM_FILL_AHEAD_SECS		( 1.0f )	// decoded audio kept ahead of the play cursor
 #define _STREAM_THREAD_PERIOD_MS	( 20 )
+#define _STREAM_AL_BUFFERS			( 8 )		// OpenAL: buffers per stream source
+#define _STREAM_AL_BUFFER_FRAMES	( 1024 )	// OpenAL: frames per buffer (about 1/40 s)
 
 struct _PcStream_t {
 	CFAudioStream *poAudioStream;
@@ -4114,6 +4409,19 @@ struct _PcStream_t {
 	LPDIRECTSOUNDBUFFER poDSBuffer;
 	u32 uBufferBytes;
 	u32 uWriteOffset;			// ring buffer position of the next byte to write
+
+	// OpenAL: the ring is pauRing, read from uRingRead. The buffers are made
+	// with the source and kept for the life of the audio system.
+	u8 *pauRing;
+	u32 uRingRead;
+	ALuint uALSource;
+	ALuint auALBuffers[ _STREAM_AL_BUFFERS ];
+	ALuint auALFree[ _STREAM_AL_BUFFERS ];
+	u32 uALFree;
+	u32 auALQueuedFrames[ _STREAM_AL_BUFFERS ];	// frames in each queued buffer, oldest at uALQueueHead
+	u32 uALQueueHead;
+	u32 uALQueued;
+	u64 uALFramesDone;			// frames in the buffers played and taken back since Play()
 	u32 uLastPlayOffset;		// play cursor at the previous progress update
 	BOOL bEndOfData;			// non-looping stream has written all its data (silence follows)
 	u64 uPlayedBytes;			// PCM bytes played since Play()
@@ -4145,17 +4453,34 @@ static FAudio_PauseLevel_e _ePauseLevelStreams;
 static u8 *_pauStreamReadBuff;			// shared by the feeder thread only
 static s16 *_panStreamPcmBuff;
 static u32 _uStreamReadBuffBytes;
+static s16 *_panStreamALBuff;			// OpenAL: one buffer of stereo on its way to the source
 
 static void _StreamApplyVolume( _PcStream_t *poStream ) {
-	if( ! poStream->poDSBuffer ) {
+	if( _bOpenAL ? ! poStream->uALSource : ! poStream->poDSBuffer ) {
 		return;
 	}
 	f32 fVolume = ( poStream->bTreatAsSfx ? FAudio_fMasterSfxUnitVol : FAudio_fMasterMusicUnitVol ) * poStream->fVolume;
 	FMATH_CLAMP( fVolume, 0.0f, 1.0f );
-	poStream->poDSBuffer->SetVolume( _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * fVolume ) ] );
+	s32 nVolume = _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * fVolume ) ];
+	if( _bOpenAL ) {
+		FDX8AL.alSourcef( poStream->uALSource, AL_GAIN, _ALGainFromVolume( nVolume ) );
+		return;
+	}
+	poStream->poDSBuffer->SetVolume( nVolume );
+}
+
+// OpenAL: DirectSound's pan as left/right gains (see _VoiceSetPan).
+static void _StreamPanGains( f32 fPan, f32 *pfLeft, f32 *pfRight ) {
+	FMATH_CLAMP( fPan, -1.0f, 1.0f );
+	f32 fFar = _ALGainFromVolume( _anVolumes[ fmath_FloatToU32( _UNIQUE_FLOAT_VOL_LEVEL_INDICES * ( 1.0f - FMATH_FABS( fPan ) ) ) ] );
+	*pfLeft = ( fPan > 0.0f ) ? fFar : 1.0f;
+	*pfRight = ( fPan < 0.0f ) ? fFar : 1.0f;
 }
 
 static void _StreamApplyPan( _PcStream_t *poStream ) {
+	if( _bOpenAL ) {
+		return;		// applied as the audio goes to the source, see _StreamALSubmit()
+	}
 	if( ! poStream->poDSBuffer ) {
 		return;
 	}
@@ -4168,12 +4493,135 @@ static void _StreamApplyPan( _PcStream_t *poStream ) {
 }
 
 static void _StreamApplyFrequency( _PcStream_t *poStream ) {
-	if( ! poStream->poDSBuffer ) {
+	if( _bOpenAL ? ! poStream->uALSource : ! poStream->poDSBuffer ) {
 		return;
 	}
-	u32 uNewFreq = fmath_FloatToU32( poStream->fFrequencyFactor * (f32)poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec );
+	u32 uRate = poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec;
+	u32 uNewFreq = fmath_FloatToU32( poStream->fFrequencyFactor * (f32)uRate );
 	FMATH_CLAMP( uNewFreq, DSBFREQUENCY_MIN, DSBFREQUENCY_MAX );
+	if( _bOpenAL ) {
+		FDX8AL.alSourcef( poStream->uALSource, AL_PITCH, (f32)uNewFreq / (f32)uRate );
+		return;
+	}
 	poStream->poDSBuffer->SetFrequency( uNewFreq );
+}
+
+// Stops the output where it is (Pause, Stop, the end of a finite stream).
+static void _StreamOutStop( _PcStream_t *poStream ) {
+	if( _bOpenAL ) {
+		if( poStream->uALSource ) {
+			FDX8AL.alSourcePause( poStream->uALSource );
+		}
+	} else if( poStream->poDSBuffer ) {
+		poStream->poDSBuffer->Stop();
+	}
+}
+
+// OpenAL: stops the source and takes all its buffers back. Caller holds _oStreamLock.
+static void _StreamALReset( _PcStream_t *poStream ) {
+	if( poStream->uALSource ) {
+		FDX8AL.alSourceStop( poStream->uALSource );
+		FDX8AL.alSourcei( poStream->uALSource, AL_BUFFER, 0 );
+	}
+	for( u32 i = 0; i < _STREAM_AL_BUFFERS; ++i ) {
+		poStream->auALFree[ i ] = poStream->auALBuffers[ i ];
+	}
+	poStream->uALFree = _STREAM_AL_BUFFERS;
+	poStream->uALQueueHead = 0;
+	poStream->uALQueued = 0;
+	poStream->uALFramesDone = 0;
+	poStream->uRingRead = 0;
+}
+
+// OpenAL: takes back the buffers the source has finished. Caller holds _oStreamLock.
+static void _StreamALUnqueue( _PcStream_t *poStream ) {
+	ALint nProcessed = 0;
+	FDX8AL.alGetSourcei( poStream->uALSource, AL_BUFFERS_PROCESSED, &nProcessed );
+	while( ( nProcessed-- > 0 ) && poStream->uALQueued ) {
+		ALuint uBuffer = 0;
+		FDX8AL.alSourceUnqueueBuffers( poStream->uALSource, 1, &uBuffer );
+		poStream->uALFramesDone += poStream->auALQueuedFrames[ poStream->uALQueueHead ];
+		poStream->uALQueueHead = ( poStream->uALQueueHead + 1 ) % _STREAM_AL_BUFFERS;
+		--poStream->uALQueued;
+		poStream->auALFree[ poStream->uALFree++ ] = uBuffer;
+	}
+}
+
+static u32 _StreamRingPending( const _PcStream_t *poStream ) {
+	return ( poStream->uWriteOffset + poStream->uBufferBytes - poStream->uRingRead ) % poStream->uBufferBytes;
+}
+
+// OpenAL: moves decoded audio from the ring into free buffers, as 16-bit
+// stereo panned like DirectSound, and queues them. Caller holds _oStreamLock.
+static void _StreamALSubmit( _PcStream_t *poStream ) {
+	f32 fLeft, fRight;
+	_StreamPanGains( poStream->fPanLeftRight, &fLeft, &fRight );
+	BOOL bStereo = ( poStream->uChannels == 2 );
+
+	while( poStream->uALFree ) {
+		u32 uFrames = _StreamRingPending( poStream ) / poStream->uFrameBytes;
+		if( uFrames == 0 ) {
+			break;
+		}
+		if( ( uFrames < _STREAM_AL_BUFFER_FRAMES ) && ! poStream->bEndOfData && ( poStream->uALQueued >= 2 ) ) {
+			break;		// wait for a whole buffer's worth
+		}
+		uFrames = FMATH_MIN( uFrames, (u32)_STREAM_AL_BUFFER_FRAMES );
+
+		// Frames never straddle the end of the ring (it and every write are whole frames).
+		s16 *pnOut = _panStreamALBuff;
+		for( u32 i = 0; i < uFrames; ++i ) {
+			const s16 *pnIn = (const s16 *)( poStream->pauRing + poStream->uRingRead );
+			f32 fL = (f32)pnIn[ 0 ];
+			f32 fR = bStereo ? (f32)pnIn[ 1 ] : fL;
+			pnOut[ 0 ] = (s16)( fL * fLeft );
+			pnOut[ 1 ] = (s16)( fR * fRight );
+			pnOut += 2;
+			poStream->uRingRead += poStream->uFrameBytes;
+			if( poStream->uRingRead >= poStream->uBufferBytes ) {
+				poStream->uRingRead = 0;
+			}
+		}
+
+		ALuint uBuffer = poStream->auALFree[ --poStream->uALFree ];
+		FDX8AL.alBufferData( uBuffer, AL_FORMAT_STEREO16, _panStreamALBuff, uFrames * 4, poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec );
+		FDX8AL.alSourceQueueBuffers( poStream->uALSource, 1, &uBuffer );
+		poStream->auALQueuedFrames[ ( poStream->uALQueueHead + poStream->uALQueued ) % _STREAM_AL_BUFFERS ] = uFrames;
+		++poStream->uALQueued;
+	}
+}
+
+// OpenAL: the stream slot's source and buffers, made on first use.
+static BOOL _StreamALMakeSource( _PcStream_t *poStream ) {
+	if( poStream->uALSource ) {
+		return TRUE;
+	}
+
+	FDX8AL.alGetError();
+	FDX8AL.alGenSources( 1, &poStream->uALSource );
+	if( FDX8AL.alGetError() != AL_NO_ERROR ) {
+		poStream->uALSource = 0;
+		return FALSE;
+	}
+	FDX8AL.alGenBuffers( _STREAM_AL_BUFFERS, poStream->auALBuffers );
+	if( FDX8AL.alGetError() != AL_NO_ERROR ) {
+		FDX8AL.alDeleteSources( 1, &poStream->uALSource );
+		poStream->uALSource = 0;
+		fang_MemZero( poStream->auALBuffers, sizeof( poStream->auALBuffers ) );
+		return FALSE;
+	}
+
+	ALuint uSource = poStream->uALSource;
+	FDX8AL.alSourcei( uSource, AL_SOURCE_RELATIVE, AL_TRUE );
+	FDX8AL.alSource3f( uSource, AL_POSITION, 0.0f, 0.0f, 0.0f );
+	FDX8AL.alSourcef( uSource, AL_ROLLOFF_FACTOR, 0.0f );
+	if( fdx8openal_HasDirectChannels() ) {
+		FDX8AL.alSourcei( uSource, AL_DIRECT_CHANNELS_SOFT, AL_TRUE );
+	}
+	if( fdx8openal_HasSpatialize() ) {
+		FDX8AL.alSourcei( uSource, AL_SOURCE_SPATIALIZE_SOFT, AL_FALSE );
+	}
+	return TRUE;
 }
 
 static void _StreamSeekToStart( _PcStream_t *poStream ) {
@@ -4216,6 +4664,10 @@ static void _StreamFill( _PcStream_t *poStream, u32 uAhead, u32 uTargetAhead ) {
 			uDecodedBytes = _DecodedByteCount( poFormat, dwRead );
 			_DecodeWave( poFormat, _pauStreamReadBuff, dwRead, _panStreamPcmBuff, uDecodedBytes );
 		} else {
+			if( _bOpenAL ) {
+				return;		// the source just runs dry; _StreamUpdate() sees the end
+			}
+
 			// Non-looping stream past its end: keep writing silence so stale
 			// ring-buffer contents never replay before the stop lands.
 			uDecodedBytes = 64 * poStream->uFrameBytes;
@@ -4223,6 +4675,17 @@ static void _StreamFill( _PcStream_t *poStream, u32 uAhead, u32 uTargetAhead ) {
 		}
 
 		if( uDecodedBytes == 0 ) {
+			continue;
+		}
+
+		if( _bOpenAL ) {
+			u32 uPart1 = FMATH_MIN( uDecodedBytes, poStream->uBufferBytes - poStream->uWriteOffset );
+			fang_MemCopy( poStream->pauRing + poStream->uWriteOffset, _panStreamPcmBuff, uPart1 );
+			if( uPart1 < uDecodedBytes ) {
+				fang_MemCopy( poStream->pauRing, (u8 *)_panStreamPcmBuff + uPart1, uDecodedBytes - uPart1 );
+			}
+			poStream->uWriteOffset = ( poStream->uWriteOffset + uDecodedBytes ) % poStream->uBufferBytes;
+			uAhead += uDecodedBytes;
 			continue;
 		}
 
@@ -4249,7 +4712,48 @@ static void _StreamFill( _PcStream_t *poStream, u32 uAhead, u32 uTargetAhead ) {
 
 // Caller holds _oStreamLock.
 static void _StreamUpdate( _PcStream_t *poStream ) {
-	if( ! poStream->bIsActive || poStream->oeState != FAUDIO_STREAM_STATE_PLAYING || ! poStream->poDSBuffer ) {
+	if( ! poStream->bIsActive || poStream->oeState != FAUDIO_STREAM_STATE_PLAYING ) {
+		return;
+	}
+
+	if( _bOpenAL ) {
+		if( ! poStream->uALSource ) {
+			return;
+		}
+		u32 uRate = poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec;
+
+		_StreamALUnqueue( poStream );
+
+		ALint nOffset = 0;
+		FDX8AL.alGetSourcei( poStream->uALSource, AL_SAMPLE_OFFSET, &nOffset );
+		f32 fSecondsPlayed = (f32)( (f64)( poStream->uALFramesDone + (u32)FMATH_MAX( nOffset, 0 ) ) / (f64)uRate );
+		if( fSecondsPlayed > poStream->fSecondsPlayed ) {
+			poStream->fSecondsPlayed = fSecondsPlayed;
+		}
+
+		if( 0.0f <= poStream->fSecondsToPlay && poStream->fSecondsToPlay <= poStream->fSecondsPlayed ) {
+			poStream->bReachedEnd = TRUE;
+			return;
+		}
+		if( poStream->bEndOfData && ( _StreamRingPending( poStream ) == 0 ) && ( poStream->uALQueued == 0 ) ) {
+			poStream->bReachedEnd = TRUE;	// played out (the header's length can run a little long)
+			return;
+		}
+
+		u32 uAhead = _StreamRingPending( poStream ) + ( poStream->uALQueued * _STREAM_AL_BUFFER_FRAMES * poStream->uFrameBytes );
+		_StreamFill( poStream, uAhead, fmath_FloatToU32( _STREAM_FILL_AHEAD_SECS * (f32)( uRate * poStream->uFrameBytes ) ) );
+		_StreamALSubmit( poStream );
+
+		// Start it, or restart it after an underrun (the queue holds only unplayed buffers).
+		ALint nState = AL_STOPPED;
+		FDX8AL.alGetSourcei( poStream->uALSource, AL_SOURCE_STATE, &nState );
+		if( nState != AL_PLAYING && poStream->uALQueued ) {
+			FDX8AL.alSourcePlay( poStream->uALSource );
+		}
+		return;
+	}
+
+	if( ! poStream->poDSBuffer ) {
 		return;
 	}
 
@@ -4294,10 +4798,11 @@ static BOOL _StreamsInstall( u32 uMaxStreams ) {
 	_uStreamReadBuffBytes = 64 * 2 * 8;
 	_pauStreamReadBuff = (u8 *)fres_AllocAndZero( _uStreamReadBuffBytes );
 	_panStreamPcmBuff = (s16 *)fres_AllocAndZero( 64 * 2 * 8 * sizeof( s16 ) );
+	_panStreamALBuff = (s16 *)fres_AllocAndZero( _STREAM_AL_BUFFER_FRAMES * 2 * sizeof( s16 ) );
 	_paoPcStreams = (_PcStream_t *)fres_AllocAndZero( sizeof( _PcStream_t ) * uMaxStreams );
 	_paoPcAudioStreams = fnew CFAudioStream[ uMaxStreams ];
 
-	if( ! ( _pauStreamReadBuff && _panStreamPcmBuff && _paoPcStreams && _paoPcAudioStreams ) ) {
+	if( ! ( _pauStreamReadBuff && _panStreamPcmBuff && _panStreamALBuff && _paoPcStreams && _paoPcAudioStreams ) ) {
 		DEVPRINTF( "[ FAUDIO ] Error %u: Could not allocate %u streams; streaming disabled.\n", __LINE__, uMaxStreams );
 		return FALSE;
 	}
@@ -4336,6 +4841,19 @@ static void _StreamsUninstall( void ) {
 	CloseHandle( _hStreamThreadStop );
 	DeleteCriticalSection( &_oStreamLock );
 
+	if( _bOpenAL ) {
+		for( u32 uIndex = 0; uIndex < _uMaxPcStreams; ++uIndex ) {
+			_PcStream_t *poStream = &_paoPcStreams[ uIndex ];
+			if( poStream->uALSource ) {
+				FDX8AL.alSourceStop( poStream->uALSource );
+				FDX8AL.alSourcei( poStream->uALSource, AL_BUFFER, 0 );
+				FDX8AL.alDeleteSources( 1, &poStream->uALSource );
+				FDX8AL.alDeleteBuffers( _STREAM_AL_BUFFERS, poStream->auALBuffers );
+				poStream->uALSource = 0;
+			}
+		}
+	}
+
 	fdelete_array( _paoPcAudioStreams );
 	_paoPcAudioStreams = NULL;
 	_paoPcStreams = NULL;		// fres memory, released with the audio frame
@@ -4365,7 +4883,7 @@ static void _StreamsWork( void ) {
 		if( poStream->bReachedEnd ) {
 			poStream->bReachedEnd = FALSE;
 			if( poStream->oeState == FAUDIO_STREAM_STATE_PLAYING ) {
-				poStream->poDSBuffer->Stop();
+				_StreamOutStop( poStream );
 				poStream->oeState = FAUDIO_STREAM_STATE_STOPPED;
 				poStream->bIsLooping = FALSE;
 				poStream->bStopCallbackPending = TRUE;
@@ -4473,8 +4991,13 @@ CFAudioStream *CFAudioStream::Create( cchar *pszName, BOOL bWillBeUsedForMusic/*
 	}
 
 	CFAudioStream *poAudioStream = poStream->poAudioStream;
+	ALuint uALSource = poStream->uALSource;
+	ALuint auALBuffers[ _STREAM_AL_BUFFERS ];
+	fang_MemCopy( auALBuffers, poStream->auALBuffers, sizeof( auALBuffers ) );
 	fang_MemZero( poStream, sizeof( *poStream ) );
 	poStream->poAudioStream = poAudioStream;
+	poStream->uALSource = uALSource;
+	fang_MemCopy( poStream->auALBuffers, auALBuffers, sizeof( auALBuffers ) );
 	poStream->hFile = INVALID_HANDLE_VALUE;
 
 	if( ! _StreamOpenFile( poStream, pszName ) ) {
@@ -4500,20 +5023,36 @@ CFAudioStream *CFAudioStream::Create( cchar *pszName, BOOL bWillBeUsedForMusic/*
 	oPcm.nBlockAlign = (WORD)poStream->uFrameBytes;
 	oPcm.nAvgBytesPerSec = oPcm.nSamplesPerSec * oPcm.nBlockAlign;
 
-	DSBUFFERDESC oDesc;
-	fang_MemZero( &oDesc, sizeof( oDesc ) );
-	oDesc.dwSize = sizeof( oDesc );
-	oDesc.dwFlags = DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_LOCSOFTWARE;
-	oDesc.dwBufferBytes = _STREAM_BUFFER_SECS * oPcm.nAvgBytesPerSec;
-	oDesc.lpwfxFormat = &oPcm;
+	if( _bOpenAL ) {
+		poStream->uBufferBytes = _STREAM_BUFFER_SECS * oPcm.nAvgBytesPerSec;
+		poStream->pauRing = (u8 *)fang_Malloc( poStream->uBufferBytes, 0 );
+		if( ! poStream->pauRing || ! _StreamALMakeSource( poStream ) ) {
+			DEVPRINTF( "[ FAUDIO ] Error %u: OpenAL could not make stream '%s' !!!\n", __LINE__, pszName );
+			if( poStream->pauRing ) {
+				fang_Free( poStream->pauRing );
+				poStream->pauRing = NULL;
+			}
+			CloseHandle( poStream->hFile );
+			poStream->hFile = INVALID_HANDLE_VALUE;
+			return NULL;
+		}
+		_StreamALReset( poStream );
+	} else {
+		DSBUFFERDESC oDesc;
+		fang_MemZero( &oDesc, sizeof( oDesc ) );
+		oDesc.dwSize = sizeof( oDesc );
+		oDesc.dwFlags = DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GLOBALFOCUS | DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_LOCSOFTWARE;
+		oDesc.dwBufferBytes = _STREAM_BUFFER_SECS * oPcm.nAvgBytesPerSec;
+		oDesc.lpwfxFormat = &oPcm;
 
-	if( FAILED( _poDS->CreateSoundBuffer( &oDesc, &poStream->poDSBuffer, NULL ) ) ) {
-		DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed for stream '%s' !!!\n", __LINE__, pszName );
-		CloseHandle( poStream->hFile );
-		poStream->hFile = INVALID_HANDLE_VALUE;
-		return NULL;
+		if( FAILED( _poDS->CreateSoundBuffer( &oDesc, &poStream->poDSBuffer, NULL ) ) ) {
+			DEVPRINTF( "[ FAUDIO ] Error %u: CreateSoundBuffer() failed for stream '%s' !!!\n", __LINE__, pszName );
+			CloseHandle( poStream->hFile );
+			poStream->hFile = INVALID_HANDLE_VALUE;
+			return NULL;
+		}
+		poStream->uBufferBytes = oDesc.dwBufferBytes;
 	}
-	poStream->uBufferBytes = oDesc.dwBufferBytes;
 
 	fclib_strncpy( poStream->szName, pszName, FAUDIO_MAX_ASSET_NAME_LENGTH );
 	poStream->bTreatAsSfx = ! bWillBeUsedForMusic;
@@ -4553,6 +5092,13 @@ void CFAudioStream::Destroy( void ) {
 	if( poStream->poDSBuffer ) {
 		poStream->poDSBuffer->Stop();
 		FDX8_SAFE_RELEASE( poStream->poDSBuffer );
+	}
+	if( _bOpenAL ) {
+		_StreamALReset( poStream );
+	}
+	if( poStream->pauRing ) {
+		fang_Free( poStream->pauRing );
+		poStream->pauRing = NULL;
 	}
 	if( poStream->hFile != INVALID_HANDLE_VALUE ) {
 		CloseHandle( poStream->hFile );
@@ -4624,7 +5170,9 @@ void CFAudioStream::Play( u32 uLoops /* = 1 */ ) {
 		poStream->fSecondsToPlay = FAUDIO_UNLIMITED_SECONDS;
 	}
 
-	if( poStream->oeState == FAUDIO_STREAM_STATE_PAUSED ) {
+	if( _bOpenAL ) {
+		_StreamALReset( poStream );		// restart from the top, whatever state it was in
+	} else if( poStream->oeState == FAUDIO_STREAM_STATE_PAUSED ) {
 		// Play() on a paused stream restarts it from the top.
 		poStream->poDSBuffer->Stop();
 	}
@@ -4638,11 +5186,18 @@ void CFAudioStream::Play( u32 uLoops /* = 1 */ ) {
 	poStream->uLastPlayOffset = 0;
 	poStream->uPlayedBytes = 0;
 	poStream->fSecondsPlayed = 0.0f;
-	poStream->poDSBuffer->SetCurrentPosition( 0 );
+	if( ! _bOpenAL ) {
+		poStream->poDSBuffer->SetCurrentPosition( 0 );
+	}
 	_StreamFill( poStream, 0, fmath_FloatToU32( _STREAM_FILL_AHEAD_SECS * (f32)( poStream->oHeader.WavFormat.WaveFormatEx.nSamplesPerSec * poStream->uFrameBytes ) ) );
 
 	_StreamApplyVolume( poStream );
-	if( FAILED( poStream->poDSBuffer->Play( 0, 0, DSBPLAY_LOOPING ) ) ) {
+	if( _bOpenAL ) {
+		_StreamALSubmit( poStream );
+		FDX8AL.alGetError();
+		FDX8AL.alSourcePlay( poStream->uALSource );
+		poStream->oeState = ( FDX8AL.alGetError() == AL_NO_ERROR ) ? FAUDIO_STREAM_STATE_PLAYING : FAUDIO_STREAM_STATE_ERROR;
+	} else if( FAILED( poStream->poDSBuffer->Play( 0, 0, DSBPLAY_LOOPING ) ) ) {
 		poStream->oeState = FAUDIO_STREAM_STATE_ERROR;
 	} else {
 		poStream->oeState = FAUDIO_STREAM_STATE_PLAYING;
@@ -4661,8 +5216,18 @@ void CFAudioStream::Pause( BOOL bEnabled ) {
 	EnterCriticalSection( &_oStreamLock );
 	if( bEnabled ) {
 		if( poStream->oeState == FAUDIO_STREAM_STATE_PLAYING ) {
-			poStream->poDSBuffer->Stop();
+			_StreamOutStop( poStream );
 			poStream->oeState = FAUDIO_STREAM_STATE_PAUSED;
+		}
+	} else if( _bOpenAL ) {
+		if( poStream->oeState == FAUDIO_STREAM_STATE_PAUSED ) {
+			// Drop what it finished first: a source that ran dry before the
+			// pause would otherwise play its whole queue again.
+			_StreamALUnqueue( poStream );
+			if( poStream->uALQueued ) {
+				FDX8AL.alSourcePlay( poStream->uALSource );
+			}
+			poStream->oeState = FAUDIO_STREAM_STATE_PLAYING;
 		}
 	} else {
 		if( poStream->oeState == FAUDIO_STREAM_STATE_PAUSED ) {
@@ -4690,7 +5255,7 @@ void CFAudioStream::Stop( BOOL bAfterCurrentLoop ) {
 	poStream->bIsLooping = FALSE;
 
 	if( ! bAfterCurrentLoop ) {
-		poStream->poDSBuffer->Stop();
+		_StreamOutStop( poStream );
 		poStream->oeState = FAUDIO_STREAM_STATE_STOPPED;
 		poStream->bStopCallbackPending = TRUE;	// delivered by faudio_Work(), as on Xbox
 	} else if( poStream->fLengthInSeconds > 0.0f ) {

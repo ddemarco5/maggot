@@ -52,8 +52,8 @@
       <AdditionalLibraryDirectories>$(SolutionDir)..\..\build\$(Configuration);..\Lib\Bink;..\App\ma\win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PostBuildEvent>
-      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul</Command>
-      <Message>Staging binkw32.dll</Message>
+      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul &amp;&amp; copy /Y "$(ProjectDir)..\port\openal\bin\Win32\soft_oal.dll" "$(OutDir)" &gt;nul</Command>
+      <Message>Staging binkw32.dll and soft_oal.dll</Message>
     </PostBuildEvent>
     <ResourceCompile>
       <PreprocessorDefinitions>_AFXDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -332,6 +332,7 @@
     <ClCompile Include="..\App\ma\win\fangpch.cpp" />
     <ClCompile Include="..\App\ma\win\ControlsDlg.cpp" />
     <ClCompile Include="..\App\ma\win\LauncherDlg.cpp" />
+    <ClCompile Include="..\App\ma\win\SoundDlg.cpp" />
     <ClCompile Include="..\App\ma\win\FileInfo.cpp" />
     <ClCompile Include="..\App\ma\win\InputEmulation.cpp" />
     <ClCompile Include="..\App\ma\win\ma_win.cpp" />

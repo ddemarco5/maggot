@@ -15,6 +15,7 @@ CLauncherDlg::CLauncherDlg( CMa_winDlg *pShell, CWnd *pParent /*=NULL*/ )
 BEGIN_MESSAGE_MAP( CLauncherDlg, CDialog )
 	ON_BN_CLICKED( IDC_LAUNCHER_VIDEO, OnVideo )
 	ON_BN_CLICKED( IDC_LAUNCHER_CONTROLS, OnControls )
+	ON_BN_CLICKED( IDC_LAUNCHER_SOUND, OnSound )
 END_MESSAGE_MAP()
 
 BOOL CLauncherDlg::OnInitDialog()
@@ -52,4 +53,9 @@ void CLauncherDlg::OnVideo()
 void CLauncherDlg::OnControls()
 {
 	m_pShell->ShowControlsSettings();
+}
+
+void CLauncherDlg::OnSound()
+{
+	m_pShell->ShowSoundSettings();
 }

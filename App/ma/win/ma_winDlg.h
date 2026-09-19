@@ -81,6 +81,7 @@ protected:
 	afx_msg void OnRealtimeFps();
 	afx_msg void OnInputMapper();
 	afx_msg void OnControls();	// PC port
+	afx_msg void OnSound();		// PC port
 	afx_msg void OnJpegClick();
 	afx_msg void OnTgaClick();
 	afx_msg void OnXbox();
@@ -108,6 +109,7 @@ public:
 	// PC port: for the player launcher (LauncherDlg)
 	void ShowVideoSettings( void ) { OnVideoMode(); }
 	void ShowControlsSettings( void ) { OnControls(); }
+	void ShowSoundSettings( void ) { OnSound(); }
 protected:
 	BOOL LocateMasterFile( void );	// PC port
 

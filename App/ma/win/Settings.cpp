@@ -35,6 +35,7 @@ CSettings::CSettings() {
 	m_nAnisotropy = 1;
 	m_nBrightness = 0;
 	m_nGameTiming = 0;
+	m_nAudioOutput = FAUDIO_OUTPUT_AUTO;
 	_nRefCount++;
 	ASSERT( _nRefCount == 1 );
 	//_sSettingsFilename = "";
@@ -155,6 +156,9 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "BORDERLESS WINDOW",	m_bBorderlessWindow );	// PC port: 1 = windowed modes become a borderless window over the monitor
 	WriteCustomInt(		"VIDEO", "WIDESCREEN HOR PLUS",	m_bWidescreenHorPlus );	// PC port: 1 = wider view on widescreen, 0 = Xbox (crops top and bottom)
 
+	// save our AUDIO settings
+	WriteCustomInt(		"AUDIO", "OUTPUT",				m_nAudioOutput );	// PC port: 0 Classic (DirectSound), 1 automatic, 2 stereo, 3 headphones (HRTF), 4 5.1, 5 7.1
+
 	// save our INPUT EMULATION settings
 	WriteCustomString(	"INPUT EMULATION", "DEV NAME",	(cchar *)m_sInputEmulationDevName );
 
@@ -219,6 +223,10 @@ void CSettings::GetCommonDataFromFile() {
 		if( m_nBrightness > 3 ) m_nBrightness = 3;
 		m_nGameTiming = ReadCustomInt( "VIDEO", "GAME TIMING", 0 );
 		if( m_nGameTiming > 2 ) m_nGameTiming = 0;
+
+		// read our AUDIO settings
+		m_nAudioOutput = ReadCustomInt( "AUDIO", "OUTPUT", FAUDIO_OUTPUT_AUTO );
+		if( m_nAudioOutput >= FAUDIO_OUTPUT_COUNT ) m_nAudioOutput = FAUDIO_OUTPUT_AUTO;
 
 		// read our VIDEO settings
 		ReadCustomString( "INPUT EMULATION", "DEV NAME", "", szTempString, _MAX_PATH );

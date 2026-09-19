@@ -195,6 +195,7 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.nPadio_MaxSamplesPerSec = 125;
 	Fang_ConfigDefs.nShadow_ResolutionScale = 1;
 	Fang_ConfigDefs.fShadow_DistanceScale = 1.0f;
+	Fang_ConfigDefs.nAudio_Output = FAUDIO_OUTPUT_AUTO;	// PC port: OpenAL, following the Windows speaker setup
 	Fang_ConfigDefs.bViewport_WidescreenHorPlus = TRUE;
 	Fang_ConfigDefs.bVid_BorderlessWindow = FALSE;
 	Fang_ConfigDefs.nVid_RenderScale = 1;

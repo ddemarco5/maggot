@@ -253,6 +253,7 @@
 ../App/ma/win/fangpch.cpp
 ../App/ma/win/ControlsDlg.cpp
 ../App/ma/win/LauncherDlg.cpp
+../App/ma/win/SoundDlg.cpp
 ../App/ma/win/FileInfo.cpp
 ../App/ma/win/InputEmulation.cpp
 ../App/ma/win/ma_win.cpp

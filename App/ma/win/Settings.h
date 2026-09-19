@@ -76,6 +76,9 @@ public:
 	u32 GetGameTiming()				{ return m_nGameTiming; }				// PC port: see m_nGameTiming
 	f32 GetUnitGamma()				{ return 0.5f + 0.08f * (f32)m_nBrightness; }	// PC port: fvid_SetGamma value
 
+	// AUDIO
+	u32 GetAudioOutput()			{ return m_nAudioOutput; }				// PC port: FAUDIO_OUTPUT_* (fang.h)
+
 	// INPUT EMULATION
 	cchar *GetInputEmulationDevName()	{ return (cchar *)m_sInputEmulationDevName; }
 	u32 *GetInputEmulationMap()			{ return m_auInputEmulationMap; }
@@ -140,6 +143,9 @@ private:
 	s32 m_nBrightness;				// PC port: -3..+3, 0 = normal
 	u32 m_nGameTiming;				// PC port: 0 = 60 Hz ticks drawn smoothly between, 1 = 60 Hz ticks drawn as simulated, 2 = one variable step per frame (old)
 
+	//		The following members are part of the AUDIO section
+	u32 m_nAudioOutput;				// PC port: FAUDIO_OUTPUT_*, 0 = Classic DirectSound, 1 = OpenAL following Windows
+
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;
 	u32 m_auInputEmulationMap[ 36 ];
@@ -147,6 +153,7 @@ private:
 	friend class CMa_winDlg;
 	friend class CVidMode;	
 	friend class CInputEmulation;
+	friend class CSoundDlg;
 };
 
 #endif

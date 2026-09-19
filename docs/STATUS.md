@@ -453,6 +453,61 @@ Finding a file by searching for its name missed 1869 of 7622 entries
 the table now. `scriptnatives.pl` and `entityprops.pl` never depended on
 it.
 
+## Sound output: OpenAL Soft (2026-09-19, untested in game)
+
+The launcher has **Sound Settings...** (the dev shell: **Sound...**), saved as
+`[AUDIO] OUTPUT` in `ma_win.ini`: Automatic (default), Stereo speakers,
+Headphones (3D audio, HRTF), 5.1 surround, 7.1 surround, and Classic
+(DirectSound, the path every earlier build used). It applies when the game
+starts; the audio system opens its device in game init.
+
+- **Library.** OpenAL Soft 1.25.2, unmodified, in `port\openal\` (headers,
+  32-bit `soft_oal.dll`, licences, hashes in its README); the post-build step
+  copies the DLL beside the exe. `fdx8openal.cpp` loads it at run time and
+  opens the default device in the chosen mode. No DLL, no device, or no
+  context: back to DirectSound, with a log line saying why.
+- **Voices** (`fdx8audio.cpp`). Every place that drove DirectSound directly
+  now goes through `_Voice*` helpers, one per operation, each with both
+  backends. Volumes stay in DirectSound's hundredths of a dB, so the two
+  come out equally loud. 3D sounds are listener-relative sources with no
+  distance model (the Xbox rolloff curve is still applied as volume) and
+  Doppler with the speed of sound in feet. An unpanned 2D sound plays as a
+  stereo copy on direct channels: front left/right only, past HRTF and
+  surround, like the Xbox's front mix bins. A panned 2D sound is placed at
+  the angle that matches DirectSound's pan law, with its level made up.
+  OpenAL buffers are made the first time a wave plays and freed with its
+  bank.
+- **Streams** (music, speech, ambience). Decoded into a memory ring, then
+  sent to the source as 1024-frame stereo buffers (8 queued, about 0.2 s)
+  with the pan applied, on direct channels. They sound as they do through
+  DirectSound in every mode, and a pan change is heard within about 0.2 s.
+  That matters for the barter bot, whose attract loop re-pans every frame.
+- **Xbox parity, both backends**, found while doing this:
+  - Doppler: the Xbox gave each buffer its emitter's factor, 0 unless
+    `SetDopplerFactor()` is called, and only projectiles call it (2.0,
+    eproj.cpp). The PC applied 1.0 to every moving sound. The velocity is
+    now scaled by the emitter's factor.
+  - A 3D sound coming back into range starts where it would have got to,
+    as the Xbox does (it used to restart from the top on PC).
+  - Destroying a paused sound left its DirectSound buffer and its count in
+    the priority limits behind.
+- **Log.** `[ FAUDIO ] OpenAL 1.25.2 ... on "<device>": <mode> at <rate> Hz.`
+  or `[ FAUDIO ] DirectSound, stereo.` A second line appears if the device
+  gave a different mode from the one asked for.
+- **Owner checks:** (1) Automatic: effects, music, speech and menus as
+  before, and the log line. (2) Headphones: turn away from a sound source;
+  it should move behind you. Menus and music should not change. (3) 5.1 /
+  7.1 if you have the speakers. (4) Classic: as before, except the Doppler
+  fix (things driving past no longer bend in pitch; rockets still do).
+  (5) The barter bot's attract loop pans as you turn. (6) Pause menu and
+  level changes: music and speech pause, resume and stop cleanly.
+- **Next (owner's plan): reverb.** EFX on OpenAL, chosen per place by an
+  automated pass over each level's geometry (visibility volumes and their
+  size via `fworld_GetVolumeContainingPoint` and the volume bounds, mapped to
+  EFX presets), fed through an auxiliary effect slot. The per-emitter
+  `fReverb` send the Xbox driver carried (never set by the game) is the
+  natural hook. None of this is started.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:
@@ -462,7 +517,7 @@ Look at `build\Release\ma_win.log` and play level 1:
    decoded in-engine. Expect no "LoadLibrary() failed" and far fewer
    "Sound 'X' not found" lines; listen for weapons, footsteps, UI.
 2. **Music and speech** - `.wvs` streams were unimplemented on Windows; now
-   played through DirectSound. Listen for level music and radio/bot dialogue;
+   played through DirectSound or OpenAL. Listen for level music and radio/bot dialogue;
    log lines start `[ FAUDIO ]`.
 3. **Particles** - all 401 "not the correct version" lines should be gone;
    look for smoke, sparks, muzzle fire, explosion particles.
@@ -611,8 +666,9 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
   than 1/15 s.
 - **Reverb**: the Xbox driver has a per-emitter I3DL2 room send, but nothing in
   the game calls `SetReverb` and no listener environment is set, so every send
-  stays at -10000 mB - the Xbox version effectively has no reverb. An OpenAL /
-  EFX backend is a quality option, not a parity requirement.
+  stays at -10000 mB - the Xbox version effectively has no reverb. Reverb
+  through OpenAL's EFX is a quality option, not a parity requirement (see
+  the OpenAL section).
 - Laser uses port defaults for fields tied to retail's charge/burst rework.
   Its tracer texture is NULL: retail w_laser.csv has no tracer texture slot
   (slots 47-52 are particle defs - L1 "Laser05b", "LsrSmoke5"; L2/L3 add
@@ -646,8 +702,9 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
    viewport placed in stretched units (CWasherDisplay::SetUL) and ftext
    width fractions, so they must change together.
 5. Remaining data issues above.
-6. OpenAL Soft backend (optional: the Xbox used no reverb in practice - see
-   known issues; needs the owner's OK to fetch the library).
+6. OpenAL: the owner's checks in its section, then EFX reverb from an
+   automated per-level room pass (optional: the Xbox used no reverb in
+   practice - see known issues).
 
 ## Where things are
 
@@ -655,4 +712,4 @@ Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 - Docs: `src\docs\` - BUILD.md, STATUS.md (this), retail-data-audit.md,
   laser-field-mapping.md, retail-vocab-tables.txt, PORT_PLAN.md (snapshot).
 - Port-specific code: `src\port\` (dx9shim, shasm, crashlog, projgen,
-  xbevocab, audio). Engine changes are marked `PC port:` in comments.
+  xbevocab, audio, openal). Engine changes are marked `PC port:` in comments.

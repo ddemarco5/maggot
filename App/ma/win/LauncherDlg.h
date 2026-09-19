@@ -2,8 +2,8 @@
 // LauncherDlg.h - PC port: the player-facing launcher.
 //
 // Started without "-dev", ma_win.exe keeps its development shell hidden and
-// shows this instead: Play (the game's own front end), Video, Keyboard & Mouse
-// and Exit. The shell still owns the engine and the game loop.
+// shows this instead: Play (the game's own front end), Video, Sound, Keyboard &
+// Mouse and Exit. The shell still owns the engine and the game loop.
 //////////////////////////////////////////////////////////////////////////////////////
 #if !defined(_LAUNCHERDLG_H_)
 #define _LAUNCHERDLG_H_
@@ -31,6 +31,7 @@ protected:
 	virtual BOOL OnInitDialog();
 	afx_msg void OnVideo();
 	afx_msg void OnControls();
+	afx_msg void OnSound();
 	DECLARE_MESSAGE_MAP()
 };
 

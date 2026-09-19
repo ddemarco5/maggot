@@ -458,6 +458,18 @@ typedef void FangFcnPrintf_t( cchar *pszFormat, FANG_VA_LIST Args );
 //------------------------------------------------------------------------------------------------
 // Fang configuration definitions:
 
+// PC port: values of FangConfigDef_t::nAudio_Output ([AUDIO] OUTPUT in the launcher).
+enum {
+	FAUDIO_OUTPUT_DIRECTSOUND = 0,	// "Classic": the original DirectSound path, stereo only
+	FAUDIO_OUTPUT_AUTO,				// OpenAL Soft follows the Windows speaker setup (HRTF if it knows it is a headset)
+	FAUDIO_OUTPUT_STEREO,			// OpenAL, stereo speakers
+	FAUDIO_OUTPUT_HEADPHONES,		// OpenAL, stereo with HRTF (3D audio for headphones)
+	FAUDIO_OUTPUT_SURROUND_5_1,		// OpenAL, 5.1 speakers
+	FAUDIO_OUTPUT_SURROUND_7_1,		// OpenAL, 7.1 speakers
+
+	FAUDIO_OUTPUT_COUNT
+};
+
 typedef struct {
 	FangFcnPrintf_t *pFang_FcnPrintf;		// Points to DEVPRINTF function handler (NULL=none)
 
@@ -510,6 +522,7 @@ typedef struct {
 
 	u32 nShadow_ResolutionScale;			// PC port: shadow map size multiplier (1 = Xbox sizes, 2, 4, 8 or 16)
 	f32 fShadow_DistanceScale;				// PC port: how far shadows are kept, times the Xbox distances (1 = Xbox)
+	u32 nAudio_Output;						// PC port: one of FAUDIO_OUTPUT_* (see fdx8openal.h)
 	BOOL bViewport_WidescreenHorPlus;		// PC port: TRUE = full screen views wider than 4:3 widen the horizontal FOV (see fdx8viewport.cpp)
 	BOOL bVid_BorderlessWindow;				// PC port: TRUE = a windowed mode becomes a borderless window covering the monitor
 	u32 nVid_RenderScale;					// PC port: 1, or 2 = render at twice the mode's size and scale down (supersampling)
