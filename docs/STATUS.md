@@ -508,6 +508,40 @@ starts; the audio system opens its device in game init.
   `fReverb` send the Xbox driver carried (never set by the game) is the
   natural hook. None of this is started.
 
+## Owner test run 2026-09-19 (first OpenAL run) - crashed in the liquid system
+
+Sound came up on OpenAL: `OpenAL 1.1 ALSOFT 1.25.2 on "OpenAL Soft":
+headphones (HRTF) at 96000 Hz` - Automatic saw the owner's headphones and
+turned HRTF on by itself. No audio errors. The run ended a few seconds into
+mines 2 in a crash that has nothing to do with sound, in the liquid system.
+
+- **Crash (fixed).** A grenade went off beside a liquid volume:
+  `CFLiquidVolume::CheckCollision` spawns its explosion particles at
+  `m_pSelf->m_vExt.y`, but `m_pSelf` is the static the *collision callback*
+  uses (the lines around it are copied from `CollisionCallback`) and is only
+  set in `HandleCollisions()` - which runs from `Work()`, and `Work()` only
+  runs for the at most `LV_POOLSIZE` (4) volumes in the active pool. Explode
+  next to a liquid that is visible but has never been worked and it reads
+  through a NULL pointer. It now uses this volume's own extent, which is
+  what every other line of that function does. (Found by matching the crash
+  address, `+0x215` reading `0x10C4`, against an assembly listing of the
+  file: `[eax+4292]` is `m_vExt.y`.)
+- Three more latent bugs in the same file, fixed while there: the procedural
+  branch of `CFLiquidSystem::Work` wrote `m_Active[nActive++]` with no bounds
+  check (a fifth drawn procedural liquid writes past the end of the global);
+  the once-a-frame guard stamped `m_LiquidVolumes[i]` while working
+  `m_Active[i]`, so it worked some volumes twice a frame and skipped others;
+  and `CreateLiquidVolume`/`CreateLiquidMesh` never checked
+  `LSYS_MAX_VOLUMES` (every caller already handles NULL) and counted a
+  volume even if `fnew` returned nothing.
+- **Sound emitter pool ran dry** (`all 80 emitters are in use`, the report
+  asked for below). The spread is a loud room, not a leak: 26 burning debris
+  (`SEDsmburn`, the debris burn groups), plus clatter and damage lines.
+  `uMaxEmitters = 80` is shared engine code, so the Xbox ran out in the same
+  places; the extra sounds simply don't play. Nothing to fix.
+- Still untested because the run ended: everything in the OpenAL section's
+  owner checks below except that Automatic picks HRTF.
+
 ## Done but NOT yet seen in game (check on the next run)
 
 Look at `build\Release\ma_win.log` and play level 1:

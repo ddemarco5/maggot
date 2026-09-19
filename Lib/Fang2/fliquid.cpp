@@ -743,10 +743,15 @@ BOOL CFLiquidVolume::CheckCollision(CFVec3& vPos, f32 fRadius)
 				//FMATH_CLAMP(fIntens, 0.1f, 1.0f);
 
 				vPartOrig.x = vSpherePos.x; vPartOrig.z = vSpherePos.z;
-				vPartOrig.y = vSelfPos.y + 0.5f*m_pSelf->m_vExt.y;
+				// PC port: this volume's extent, not m_pSelf's. m_pSelf belongs to
+				// CollisionCallback (the lines above are copied from it) and is only
+				// set in HandleCollisions(), which runs from Work() - and Work() only
+				// runs for the volumes in the active pool. An explosion beside a
+				// liquid that had not been worked yet read through a NULL m_pSelf.
+				vPartOrig.y = vSelfPos.y + 0.5f*m_vExt.y;
 
 				//Spawn explosion particles
-				fparticle_SpawnEmitter( m_hExplosionParticleDef, vPartOrig,  &_vUp, fIntens ); 
+				fparticle_SpawnEmitter( m_hExplosionParticleDef, vPartOrig,  &_vUp, fIntens );
 			}
 			return TRUE;
 		}
@@ -1276,21 +1281,45 @@ void CFLiquidSystem::Reset()
 
 CFLiquidVolume *CFLiquidSystem::CreateLiquidVolume()
 {
+	// PC port: the array holds LSYS_MAX_VOLUMES. Past that this wrote over
+	// m_LiquidMeshs and then over the end of this object. Every caller checks
+	// for NULL (the level's liquid entities, and mesh instances with a liquid
+	// material in CFMeshInst::Init).
+	if (m_nNumLiquidVolume >= LSYS_MAX_VOLUMES)
+	{
+		DEVPRINTF( "CFLiquidSystem::CreateLiquidVolume(): all %u liquid volumes are in use.\n", (u32)LSYS_MAX_VOLUMES );
+		return NULL;
+	}
+
 	u32 nVolume = m_nNumLiquidVolume;
-	m_nNumLiquidVolume++;
-	
+
 	m_LiquidVolumes[nVolume] = fnew CFLiquidVolume;
-	
+	if (!m_LiquidVolumes[nVolume])
+	{
+		return NULL;	// PC port: never count a volume that isn't there - the array is walked by the count
+	}
+
+	m_nNumLiquidVolume++;	// before Init(): it picks its data pool slot from the count
 	return m_LiquidVolumes[nVolume];
 }
 
 CFLiquidMesh *CFLiquidSystem::CreateLiquidMesh()
 {
+	if (m_nNumLiquidMesh >= LSYS_MAX_VOLUMES)
+	{
+		DEVPRINTF( "CFLiquidSystem::CreateLiquidMesh(): all %u liquid meshes are in use.\n", (u32)LSYS_MAX_VOLUMES );
+		return NULL;
+	}
+
 	u32 nMesh = m_nNumLiquidMesh;
-	m_nNumLiquidMesh++;
-	
+
 	m_LiquidMeshs[nMesh] = fnew CFLiquidMesh;
-	
+	if (!m_LiquidMeshs[nMesh])
+	{
+		return NULL;
+	}
+
+	m_nNumLiquidMesh++;
 	return m_LiquidMeshs[nMesh];
 }
 
@@ -1442,7 +1471,12 @@ void CFLiquidSystem::Work()
 		{
 			if ( m_LiquidVolumes[i]->m_pParentMesh->WasDrawnThisFrame() || m_LiquidVolumes[i]->m_pParentMesh->WasDrawnLastFrame() )
 			{
-				m_Active[nActive++] = m_LiquidVolumes[i];
+				// PC port: the pool holds LV_POOLSIZE. Without this check a fifth
+				// drawn procedural liquid wrote past the end of this object.
+				if (nActive < LV_POOLSIZE)
+				{
+					m_Active[nActive++] = m_LiquidVolumes[i];
+				}
 				m_LiquidVolumes[i]->m_bRender = TRUE;
 			}
 		}
@@ -1454,9 +1488,12 @@ void CFLiquidSystem::Work()
 	{
 		if (m_Active[i] && (m_Active[i]->m_bRender == TRUE) )
 		{
-			if (m_LiquidVolumes[i]->m_nLastFrameWork != FVid_nFrameCounter)
+			// PC port: the once-a-frame guard read m_LiquidVolumes[i], not the
+			// active volume it is about to work, so it stamped one volume and
+			// tested another - working some twice a frame and skipping others.
+			if (m_Active[i]->m_nLastFrameWork != FVid_nFrameCounter)
 			{
-				m_LiquidVolumes[i]->m_nLastFrameWork = FVid_nFrameCounter;
+				m_Active[i]->m_nLastFrameWork = FVid_nFrameCounter;
 				m_Active[i]->Work();
 			}
 		}
