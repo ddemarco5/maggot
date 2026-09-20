@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the PC port's "Quit Game" menu row out of retail's own lettering.
 
-    quitword.py <tehmalogo.png> <out.png>
+    quitword.py <tehmalogo.png> <out.png> [row.tga]
 
 The main menu is one texture, tehmalogo$ (dump it with
 port/xbevocab/texdump.py). It holds the logo, "Campaign", "MultiPlayer" and
@@ -55,13 +55,22 @@ the counter, since a letter's own tail casts nothing onto it.
 Everything therefore carries retail's outline, gradient and drop shadow, on
 the same baseline at the same size as the rows above. The result goes in the
 sheet's empty lower half; no retail pixel is touched.
+
+The word is laid exactly ROW_PITCH texels below "MultiPlayer", so the region
+the gfh_logo03 mesh samples (its UV rect, U 4-442 / V 256-319) has the same
+contents shifted down. With `row.tga` the script writes that shifted region
+out as a 32-bit TGA padded to 512x64 - the texture the game draws over the
+Quit row, in the rect that mesh's bounding box gives. Its used part is
+ROW_W x ROW_H texels, which is where the UVs in wpr_system.cpp come from.
 """
 
 import sys
 
 from PIL import Image
 
-DEST_X, DEST_BASELINE = 48, 436  # left margin of the other rows; free space below them
+ROW_PITCH = 130                  # texels below "MultiPlayer" - keeps that mesh's layout
+DEST_X, DEST_BASELINE = 47, 303 + ROW_PITCH   # exactly where MultiPlayer's word sits, shifted down
+ROW_U, ROW_V, ROW_W, ROW_H = 4, 256 + ROW_PITCH, 438, 63   # the gfh_logo03 UV rect, shifted
 GLYPH_GAP, WORD_GAP = 3, 31      # as measured between retail's own letters
 
 BOWL_WINDOW = (233, 277, 334, 382)   # x0, x1, y0, y1 - D and its shadow; the 'e' starts at 278
@@ -143,8 +152,25 @@ def build_q(atlas):
     return out
 
 
+def write_row_tga(sheet, path):
+    """The row's region as an uncompressed 32-bit TGA, padded to 512x64."""
+    row = sheet.crop((ROW_U, ROW_V, ROW_U + ROW_W, ROW_V + ROW_H))
+    tex = Image.new("RGBA", (512, 64), (0, 0, 0, 0))
+    tex.paste(row, (0, 0))
+
+    header = bytes([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]) +         (512).to_bytes(2, "little") + (64).to_bytes(2, "little") + bytes([32, 32])
+    body = bytearray()
+    for y in range(64):                      # top-down, BGRA
+        for x in range(512):
+            r, g, b, a = tex.getpixel((x, y))
+            body += bytes((b, g, r, a))
+    with open(path, "wb") as f:
+        f.write(header + bytes(body))
+    print("%s (%ux%u, row %ux%u)" % (path, 512, 64, ROW_W, ROW_H))
+
+
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) not in (3, 4):
         sys.exit(__doc__)
 
     atlas = Image.open(argv[1]).convert("RGBA")
@@ -170,6 +196,8 @@ def main(argv):
 
     out.save(argv[2])
     print("%s -> %s (word ends at x=%u)" % (argv[1], argv[2], pen))
+    if len(argv) == 4:
+        write_row_tga(out, argv[3])
     return 0
 
 

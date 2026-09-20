@@ -585,6 +585,20 @@ static CSkyBox *_pSkyBox;
 static FViewport_t *_pViewportOrtho3D = NULL;
 #if FANG_PLATFORM_WIN
 static FTextAreaHandle_t _hMMQuitText = 0;	// PC port: the main menu's "Quit Game" row (the others are meshes)
+
+// PC port: that row's art. The menu words are one texture, and retail has no
+// "Quit Game" in it, so port\menuart\quitword.py builds the word out of the
+// sheet's own lettering and writes this file. It holds the region the
+// MultiPlayer row's mesh samples, with our word where that word sits, so
+// drawing it over the row's own rectangle puts it exactly where a mesh for
+// this entry would have gone. Without the file the row falls back to text.
+#define _QUIT_WORD_FILE			"data\\quitword.tga"
+#define _QUIT_WORD_TEX_W		512
+#define _QUIT_WORD_TEX_H		64
+#define _QUIT_WORD_USED_W		438		// the gfh_logo03 mesh's UV rect
+#define _QUIT_WORD_USED_H		63
+static CFTexInst *_pMMQuitWordTex = NULL;
+static BOOL _bMMQuitWordTried = FALSE;
 #endif
 static CCamManualInfo _CamInfo;
 static CFMtx43A _CamMtx;
@@ -4222,6 +4236,92 @@ static Wpr_DataTypes_NavCode_e _MainMenu_Work( void ) {
 	return WPR_DATATYPES_NAV_CODE_NOTHING;
 }
 
+#if FANG_PLATFORM_WIN
+// PC port: loads the Quit row's art (see _QUIT_WORD_FILE) - an uncompressed
+// 32-bit top-down TGA, whose texels are already B,G,R,A, which is A8R8G8B8
+// as Direct3D wants it, so the body copies straight in. NULL if the file is
+// missing or is not that, and the row is drawn as text instead.
+static CFTexInst *_MMQuitWord_Load( void ) {
+	FILE *pFile = fopen( _QUIT_WORD_FILE, "rb" );
+	if( !pFile ) {
+		return NULL;
+	}
+
+	u8 anHeader[18];
+	if( fread( anHeader, 1, sizeof( anHeader ), pFile ) != sizeof( anHeader ) ||
+		anHeader[2] != 2 || anHeader[16] != 32 || !( anHeader[17] & 0x20 ) ||
+		( anHeader[12] | ( anHeader[13] << 8 ) ) != _QUIT_WORD_TEX_W ||
+		( anHeader[14] | ( anHeader[15] << 8 ) ) != _QUIT_WORD_TEX_H ) {
+		DEVPRINTF( "wpr_system: '%s' is not a %ux%u 32-bit top-down TGA; drawing the Quit row as text.\n",
+				   _QUIT_WORD_FILE, _QUIT_WORD_TEX_W, _QUIT_WORD_TEX_H );
+		fclose( pFile );
+		return NULL;
+	}
+	fseek( pFile, anHeader[0], SEEK_CUR );		// an image ID field, if it has one
+
+	u32 nImageBytes = _QUIT_WORD_TEX_W * _QUIT_WORD_TEX_H * 4;
+	void *pImage = fang_Malloc( nImageBytes, 0 );
+	if( !pImage ) {
+		fclose( pFile );
+		return NULL;
+	}
+
+	BOOL bRead = ( fread( pImage, 1, nImageBytes, pFile ) == nImageBytes );
+	fclose( pFile );
+	if( !bRead ) {
+		DEVPRINTF( "wpr_system: '%s' is short; drawing the Quit row as text.\n", _QUIT_WORD_FILE );
+		fang_Free( pImage );
+		return NULL;
+	}
+
+	FTexInfo_t oTexInfo;
+	fang_MemZero( &oTexInfo, sizeof( oTexInfo ) );
+	fclib_strcpy( oTexInfo.szName, "QuitWord" );
+	oTexInfo.nTexFmt = FTEX_FMT_A8R8G8B8;
+	oTexInfo.nLodCount = 1;
+	oTexInfo.nTexelsAcross = _QUIT_WORD_TEX_W;
+	oTexInfo.nTexelsDown = _QUIT_WORD_TEX_H;
+
+	FTexDef_t *pTexDef = ftex_CreateTexture( &oTexInfo, pImage, NULL );
+	fang_Free( pImage );
+	if( !pTexDef ) {
+		DEVPRINTF( "wpr_system: could not create the Quit row's texture; drawing it as text.\n" );
+		return NULL;
+	}
+
+	CFTexInst *pTexInst = fnew CFTexInst;
+	if( !pTexInst ) {
+		return NULL;
+	}
+	pTexInst->SetTexDef( pTexDef );		// no wrap flags: the row is clamped
+	return pTexInst;
+}
+
+// PC port: the Quit row's art over the rectangle that row's mesh would fill.
+// The texture holds the same region of the sheet that mesh samples, so the
+// word lands where a mesh for this entry would have put it.
+static void _MMQuitWord_Draw( f32 fLeft, f32 fTop, f32 fRight, f32 fBottom, f32 fZ ) {
+	const f32 fS = (f32)_QUIT_WORD_USED_W / (f32)_QUIT_WORD_TEX_W;
+	const f32 fT = (f32)_QUIT_WORD_USED_H / (f32)_QUIT_WORD_TEX_H;
+	FDrawVtx_t aVtx[4];
+
+	aVtx[0].Pos_MS.Set( fLeft, fTop, fZ );			aVtx[0].ST.Set( 0.0f, 0.0f );
+	aVtx[1].Pos_MS.Set( fRight, fTop, fZ );			aVtx[1].ST.Set( fS, 0.0f );
+	aVtx[2].Pos_MS.Set( fLeft, fBottom, fZ );		aVtx[2].ST.Set( 0.0f, fT );
+	aVtx[3].Pos_MS.Set( fRight, fBottom, fZ );		aVtx[3].ST.Set( fS, fT );
+	for( u32 i = 0; i < 4; i++ ) {
+		aVtx[i].ColorRGBA.Set( 1.0f, 1.0f, 1.0f, 1.0f );
+	}
+
+	fdraw_Depth_EnableWriting( FALSE );
+	fdraw_Depth_SetTest( FDRAW_DEPTHTEST_ALWAYS );
+	fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE );
+	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AIAT );
+	fdraw_SetTexture( _pMMQuitWordTex );
+	fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 4 );
+}
+#endif
+
 static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfYRes ) {
 	Wpr_DataTypes_ScreenData_t *pScreen = &Wpr_DataTypes_paScreenData[WPR_DATATYPES_SCREENS_MAIN_MENU];
 
@@ -4261,15 +4361,21 @@ static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 	_WprMouse_AddMesh( &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_SINGLE], fScaleMultiplier, MENUMOUSE_ITEM, _MENU_ITEMS_MM_SINGLE );
 	_WprMouse_AddMesh( &pScreen->pMesh[_MENU_ITEMS_MM_START_OFFSET + _MENU_ITEMS_MM_MULTI], fScaleMultiplier, MENUMOUSE_ITEM, _MENU_ITEMS_MM_MULTI );
 
-	// PC port: "Quit Game". The entries above are one mesh per word and there is no
-	// mesh for this one, so it is drawn as text laid into the row that mesh would
-	// occupy - a text area sizes its letters from its height, so it matches them
-	// at any resolution and the selection highlight fits it like the others.
+	// PC port: "Quit Game". The entries above are one mesh per word and there is
+	// none for this one, so it is drawn into the row that mesh would occupy -
+	// as art if data\quitword.tga is there (see _MMQuitWord_Load), which matches
+	// the other rows, and otherwise as text, which does not but always works.
 	f32 fQuitLeft, fQuitTop, fQuitRight, fQuitBottom;
-	if( _hMMQuitText &&
-		_WprMesh_GetOrthoRect( &QuitLayout, fScaleMultiplier, &fQuitLeft, &fQuitTop, &fQuitRight, &fQuitBottom ) ) {
-		FTextArea_t *pQuitArea = ftext_GetAttributes( _hMMQuitText );
-		if( pQuitArea ) {
+	if( _WprMesh_GetOrthoRect( &QuitLayout, fScaleMultiplier, &fQuitLeft, &fQuitTop, &fQuitRight, &fQuitBottom ) ) {
+		if( !_bMMQuitWordTried ) {
+			_bMMQuitWordTried = TRUE;
+			_pMMQuitWordTex = _MMQuitWord_Load();
+		}
+
+		FTextArea_t *pQuitArea = ( _pMMQuitWordTex || !_hMMQuitText ) ? NULL : ftext_GetAttributes( _hMMQuitText );
+		if( _pMMQuitWordTex ) {
+			_MMQuitWord_Draw( fQuitLeft, fQuitTop, fQuitRight, fQuitBottom, QuitLayout.fDrawZ );
+		} else if( pQuitArea ) {
 			// letters a little shorter than the row, as the word meshes are
 			f32 fCentreY = ( fQuitTop + fQuitBottom ) * 0.5f;
 			f32 fHalfHeight = ( fQuitTop - fQuitBottom ) * 0.5f * 0.62f;

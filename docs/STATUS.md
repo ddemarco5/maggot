@@ -520,10 +520,20 @@ lower resolution beside the real lettering; this carries retail's own
 outline, gradient and shadow. It lands in the empty lower half at the same
 left margin and size, leaving every retail pixel untouched.
 
-Still to do: draw that row as a textured quad in the row geometry
-`_MainMenu_DrawOrtho` already computes, from an override texture loaded
-beside the exe - retail data untouched, falling back to today's text when
-the file is absent.
+**Wired up (2026-09-20, untested in game).** `quitword.py` also writes
+`data\quitword.tga` (staged beside the exe by the post-build): the region
+of the sheet the "MultiPlayer" mesh samples - its UV rect, U 4-442 /
+V 256-319 - with our word laid 130 texels lower, where that word sits.
+`_MainMenu_DrawOrtho` draws it as a quad over that row's own rectangle
+(`_WprMesh_GetOrthoRect`, the mesh's bounding box), so it lands exactly
+where a mesh for this entry would have. Retail data is untouched and the
+row falls back to the old text when the file is missing or unreadable.
+
+**Watch on the next run:** the quad sets its own draw state
+(`_MMQuitWord_Draw`) and does not restore one afterwards - if the fade
+overlay or the mouse cursor on that screen looks wrong, that is the first
+place to look. Also check the row lines up with Campaign/MultiPlayer at
+more than one resolution, since the rect scales with `fScaleMultiplier`.
 
 ## Sound output: OpenAL Soft (2026-09-19, untested in game)
 

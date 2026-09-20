@@ -70,11 +70,16 @@ if ($Libs)    { [void]$sb.AppendLine("      <AdditionalDependencies>$Libs;%(Addi
 if ($LibDirs) { [void]$sb.AppendLine("      <AdditionalLibraryDirectories>$LibDirs;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>") }
 [void]$sb.AppendLine('    </Link>')
 if ($Type -eq 'exe') {
-    # Keep the game's runtime DLLs beside the executable: Bink for movies,
-    # OpenAL Soft for sound (loaded at run time, see port\openal\README.md).
+    # Keep the game's runtime files beside the executable: Bink for movies,
+    # OpenAL Soft for sound (loaded at run time, see port\openal\README.md),
+    # and data\ for the port's own art (the menu's Quit row - see
+    # port\menuart\quitword.py).
     [void]$sb.AppendLine('    <PostBuildEvent>')
-    [void]$sb.AppendLine('      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul &amp;&amp; copy /Y "$(ProjectDir)..\port\openal\bin\Win32\soft_oal.dll" "$(OutDir)" &gt;nul</Command>')
-    [void]$sb.AppendLine('      <Message>Staging binkw32.dll and soft_oal.dll</Message>')
+    # xcopy /I makes data\ when it is missing; "if not exist ... mkdir && copy"
+    # does not, because the && binds to the if and the copy is then skipped
+    # whenever the folder is already there.
+    [void]$sb.AppendLine('      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul &amp;&amp; copy /Y "$(ProjectDir)..\port\openal\bin\Win32\soft_oal.dll" "$(OutDir)" &gt;nul &amp;&amp; xcopy /Y /I /Q "$(ProjectDir)..\port\menuart\quitword.tga" "$(OutDir)data\" &gt;nul</Command>')
+    [void]$sb.AppendLine('      <Message>Staging binkw32.dll, soft_oal.dll and data\</Message>')
     [void]$sb.AppendLine('    </PostBuildEvent>')
 }
 if ($Mfc) {

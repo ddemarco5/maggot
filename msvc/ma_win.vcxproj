@@ -52,8 +52,8 @@
       <AdditionalLibraryDirectories>$(SolutionDir)..\..\build\$(Configuration);..\Lib\Bink;..\App\ma\win;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PostBuildEvent>
-      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul &amp;&amp; copy /Y "$(ProjectDir)..\port\openal\bin\Win32\soft_oal.dll" "$(OutDir)" &gt;nul</Command>
-      <Message>Staging binkw32.dll and soft_oal.dll</Message>
+      <Command>copy /Y "$(ProjectDir)..\App\pasm2\binkw32.dll" "$(OutDir)" &gt;nul &amp;&amp; copy /Y "$(ProjectDir)..\port\openal\bin\Win32\soft_oal.dll" "$(OutDir)" &gt;nul &amp;&amp; xcopy /Y /I /Q "$(ProjectDir)..\port\menuart\quitword.tga" "$(OutDir)data\" &gt;nul</Command>
+      <Message>Staging binkw32.dll, soft_oal.dll and data\</Message>
     </PostBuildEvent>
     <ResourceCompile>
       <PreprocessorDefinitions>_AFXDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
