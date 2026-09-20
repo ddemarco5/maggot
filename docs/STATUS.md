@@ -508,11 +508,22 @@ y=377 is fully transparent - room for a fourth word at the same size.
 formats in ftex.h, including DXT1/3/5.
 
 The PC port's "Quit Game" row is drawn as text because it has no mesh (see
-`_MainMenu_DrawOrtho`), which is why it looks out of place. Plan: the owner
-paints a matching "Quit Game" into the free space, and the port draws that
-row as a textured quad in the row geometry it already computes, from an
-override texture loaded beside the exe - leaving retail data untouched and
-falling back to today's text when the file is absent.
+`_MainMenu_DrawOrtho`), which is why it looks out of place.
+
+`src\port\menuart\quitword.py` builds that row's art from the sheet's own
+letters and writes a new sheet: "Game" lifts out whole, u/i/t come from
+"MultiPlayer", and the one glyph the game has nowhere - a capital Q - is
+built from C's bowl closed with D's right side (same cap height and oblique,
+so bar ends and corners line up) plus the bottom bar's finished terminal
+turned 40 degrees for the tail. Generated art was tried first and read as
+lower resolution beside the real lettering; this carries retail's own
+outline, gradient and shadow. It lands in the empty lower half at the same
+left margin and size, leaving every retail pixel untouched.
+
+Still to do: draw that row as a textured quad in the row geometry
+`_MainMenu_DrawOrtho` already computes, from an override texture loaded
+beside the exe - retail data untouched, falling back to today's text when
+the file is absent.
 
 ## Sound output: OpenAL Soft (2026-09-19, untested in game)
 
