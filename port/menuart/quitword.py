@@ -22,18 +22,23 @@ A capital Q exists nowhere in the game's textures, so it is built:
   bowl  D, lifted whole. In this squarish face D is already the O - a
         rounded-rectangle ring with the same chamfers - so nothing is
         spliced and there are no seams to mismatch.
-  tail  a short length of the 'l' stem, hung through the bottom of the bowl:
-        a notch inside the counter, and a tab protruding below the baseline.
+  tail  a short length of the 'l' stem, leaned to the right and hung through
+        the bottom of the bowl: a notch inside the counter, and a tab
+        protruding five rows below the baseline, measured off the reference.
+        The lean is whole-pixel per row, so the stroke keeps its full width
+        and crisp edges; the stem's own oblique leans the other way, which
+        is what made an unleaned stub look like it tipped backwards.
         Long diagonal tails were tried at length and all of them failed -
         rotated art blurs, sheared art loses its weight, and a hand-drawn
         slant had to push the 'u' out of line to clear it. The stub reads as
         a Q, keeps to the letter's own width so the spacing stays even, and
         is real lettering rather than a drawing.
 
-The tail goes over the bowl but is masked out of the bowl's body: the two are
-one letter, so the body hides the stub's middle - leaving the notch and the
-tab - while the bowl's drop shadow, which would otherwise lie across the tab
-as a dirty band, does not.
+Bowl and tail have to read as one object, so the merge is by pixel class,
+not by layer order: the bowl's body keeps its own shading, the stub's body
+covers the bowl's outline and drop shadow (otherwise a dark band sits
+between bowl and tab, and the tab looks like a separate piece behind the
+letter), and the stub's own outline is drawn only in open space.
 
 Everything therefore carries retail's outline, gradient and drop shadow, on
 the same baseline at the same size as the rows above. The result goes in the
@@ -49,7 +54,8 @@ GLYPH_GAP, WORD_GAP = 3, 31      # as measured between retail's own letters
 
 BOWL_WINDOW = (233, 277, 334, 382)   # x0, x1, y0, y1 - D and its shadow; the 'e' starts at 278
 STUB_WINDOW = (130, 144, 286, 307)   # the 'l' stem, ending in its baseline terminal
-STUB_AT = (247, 363)                 # through the bowl's bottom: notch in the counter, tab below
+STUB_AT = (245, 362)                 # through the bowl's bottom: notch in the counter, tab below
+STUB_LEAN = 0.3                      # rows slide right as it descends, in whole pixels
 
 
 def lift(atlas, window):
@@ -57,25 +63,47 @@ def lift(atlas, window):
     return atlas.crop((x0, y0, x1 + 1, y1 + 1))
 
 
+def lean_right(src, slope):
+    """Slide row y right by slope*y, in whole pixels so nothing is resampled."""
+    width, height = src.size
+    pad = int(abs(slope) * height) + 2
+    out = Image.new("RGBA", (width + pad, height), (0, 0, 0, 0))
+    src_px, out_px = src.load(), out.load()
+    for y in range(height):
+        shift = int(round(slope * y))
+        for x in range(width):
+            if src_px[x, y][3]:
+                out_px[min(width + pad - 1, x + shift), y] = src_px[x, y]
+    return out
+
+
 def build_q(atlas):
     bowl = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
     bowl.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
 
     stub = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
-    stub.alpha_composite(lift(atlas, STUB_WINDOW), STUB_AT)
+    stub.alpha_composite(lean_right(lift(atlas, STUB_WINDOW), STUB_LEAN), STUB_AT)
 
-    # The bowl's body covers the stub's middle, but its drop shadow must not
-    # touch the tab: bowl and tail are one letter, and the baked shadow laid
-    # over the tab reads as a dirty band. So the stub goes on top, minus body.
-    stub_px, bowl_px = stub.load(), bowl.load()
+    # "Body" has to mean lettering, not merely opaque: the outline around each
+    # stroke is opaque too (alpha 221), and testing alpha alone leaves it lying
+    # between bowl and tab as a dark seam - the tab then reads as a separate
+    # piece behind the letter instead of part of it.
+    def is_body(px):
+        return px[3] >= 200 and px[0] > 100        # opaque and gold, not outline
+
+    out = bowl.copy()
+    out_px, bowl_px, stub_px = out.load(), bowl.load(), stub.load()
     x0, x1, y0, y1 = BOWL_WINDOW
-    for x in range(x0, x1 + 8):
+    for x in range(x0, x1 + 12):
         for y in range(y0, y1 + 16):
-            if stub_px[x, y][3] and bowl_px[x, y][3] >= 200:
-                stub_px[x, y] = (0, 0, 0, 0)
-
-    bowl.alpha_composite(stub)
-    return bowl
+            pixel = stub_px[x, y]
+            if not pixel[3] or is_body(bowl_px[x, y]):
+                continue                      # the bowl's own lettering keeps its shading
+            if is_body(pixel):
+                out_px[x, y] = pixel          # the stub's lettering covers outline and shadow
+            elif bowl_px[x, y][3] == 0:
+                out_px[x, y] = pixel          # the stub's outline only in open space
+    return out
 
 
 def main(argv):
