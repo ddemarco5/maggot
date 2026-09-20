@@ -24,7 +24,11 @@ A capital Q exists nowhere in the game's textures, so it is built:
         spliced and there are no seams to mismatch.
   tail  a short length of the 'l' stem, leaned to the right and hung through
         the bottom of the bowl: a notch inside the counter, and a tab
-        protruding five rows below the baseline, measured off the reference.
+        protruding five rows below the baseline. Position is measured off
+        the owner's reference: the tab spans 30-57% of the bowl's width,
+        centred at 44%, and the notch sits at the counter's left. Its tab is
+        proportionally heavier than ours because that art has thicker
+        strokes; ours is one stroke wide, as this font's strokes are.
         The lean is whole-pixel per row, so the stroke keeps its full width
         and crisp edges; the stem's own oblique leans the other way, which
         is what made an unleaned stub look like it tipped backwards.
@@ -57,7 +61,7 @@ GLYPH_GAP, WORD_GAP = 3, 31      # as measured between retail's own letters
 
 BOWL_WINDOW = (233, 277, 334, 382)   # x0, x1, y0, y1 - D and its shadow; the 'e' starts at 278
 STUB_WINDOW = (130, 144, 286, 307)   # the 'l' stem, ending in its baseline terminal
-STUB_AT = (254, 362)                 # through the bowl's bottom: notch in the counter, tab below
+STUB_AT = (245, 362)                 # through the bowl's bottom: notch in the counter, tab below
 STUB_LEAN = 0.3                      # rows slide right as it descends, in whole pixels
 BOWL_BASELINE = 374                  # D's baseline row in the sheet
 
