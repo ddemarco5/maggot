@@ -31,7 +31,10 @@ possibly multi-core later.
 Builds on VS2022 (DX8->DX9 shim, SM1 shader assembler); boots through the
 dev shell; menus with an Xbox-style pad; level 1 plays through the elevator
 into combat; AI moves and fights; triggers, doors, checkpoints; F12 JPEG
-screenshots; crash/hang logs; 1080p.
+screenshots; crash/hang logs; 1080p. Sound plays through OpenAL (Automatic
+picked HRTF on the owner's headphones). Level 2 plays through. The main
+menu's "Quit Game" row draws as art matching Campaign and MultiPlayer
+(2026-09-20).
 
 ## Owner test run 2026-09-13 (two Runs in one shell session)
 
@@ -529,11 +532,21 @@ V 256-319 - with our word laid 130 texels lower, where that word sits.
 where a mesh for this entry would have. Retail data is untouched and the
 row falls back to the old text when the file is missing or unreadable.
 
-**Watch on the next run:** the quad sets its own draw state
-(`_MMQuitWord_Draw`) and does not restore one afterwards - if the fade
-overlay or the mouse cursor on that screen looks wrong, that is the first
-place to look. Also check the row lines up with Campaign/MultiPlayer at
-more than one resolution, since the rect scales with `fScaleMultiplier`.
+**Confirmed in game 2026-09-20.** Two things cost a run each and are worth
+remembering for any other 2D drawing added to these screens:
+
+- `fdraw_PrimList` opens with `FASSERT( frenderer_GetActive() ==
+  FRENDERER_DRAW )`. The menu rows are meshes, so the mesh renderer is
+  active there, and a Release build drops the assert - the call drew
+  nothing and said nothing. Push `FRENDERER_DRAW` around any fdraw work
+  in a screen that also draws meshes.
+- The ortho viewport is the supersampled render target, so the rectangles
+  `_WprMesh_GetOrthoRect` returns are render-target pixels - at render
+  scale 2 they are twice the screen's, which looks off-screen until you
+  account for it.
+
+Still unchecked: that the row lines up at other resolutions and render
+scales (the rect scales with `fScaleMultiplier`).
 
 ## Sound output: OpenAL Soft (2026-09-19, untested in game)
 
