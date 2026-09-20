@@ -38,7 +38,10 @@ Bowl and tail have to read as one object, so the merge is by pixel class,
 not by layer order: the bowl's body keeps its own shading, the stub's body
 covers the bowl's outline and drop shadow (otherwise a dark band sits
 between bowl and tab, and the tab looks like a separate piece behind the
-letter), and the stub's own outline is drawn only in open space.
+letter), and the stub's own outline is drawn only in open space. Its soft
+shadow is kept only below the letter - the stub is lifted from a standalone
+stem and carries that stem's shadow, which otherwise smudges the inside of
+the counter, since a letter's own tail casts nothing onto it.
 
 Everything therefore carries retail's outline, gradient and drop shadow, on
 the same baseline at the same size as the rows above. The result goes in the
@@ -54,8 +57,9 @@ GLYPH_GAP, WORD_GAP = 3, 31      # as measured between retail's own letters
 
 BOWL_WINDOW = (233, 277, 334, 382)   # x0, x1, y0, y1 - D and its shadow; the 'e' starts at 278
 STUB_WINDOW = (130, 144, 286, 307)   # the 'l' stem, ending in its baseline terminal
-STUB_AT = (245, 362)                 # through the bowl's bottom: notch in the counter, tab below
+STUB_AT = (254, 362)                 # through the bowl's bottom: notch in the counter, tab below
 STUB_LEAN = 0.3                      # rows slide right as it descends, in whole pixels
+BOWL_BASELINE = 374                  # D's baseline row in the sheet
 
 
 def lift(atlas, window):
@@ -99,10 +103,10 @@ def build_q(atlas):
             pixel = stub_px[x, y]
             if not pixel[3] or is_body(bowl_px[x, y]):
                 continue                      # the bowl's own lettering keeps its shading
-            if is_body(pixel):
-                out_px[x, y] = pixel          # the stub's lettering covers outline and shadow
-            elif bowl_px[x, y][3] == 0:
-                out_px[x, y] = pixel          # the stub's outline only in open space
+            if pixel[3] >= 200:
+                out_px[x, y] = pixel          # lettering and outline cover the bowl's shadow
+            elif bowl_px[x, y][3] == 0 and y > BOWL_BASELINE:
+                out_px[x, y] = pixel          # soft shadow only below the letter
     return out
 
 
