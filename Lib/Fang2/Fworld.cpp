@@ -387,6 +387,14 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 	FASSERT( _bModuleInitialized );
 	FASSERT( FWorld_pWorld );
 
+	// PC port: whether a level object receives shadows is authored per object
+	// (Maya's APE_OB_FLAG_ACCEPT_SHADOWS -> FMESHINST_FLAG_ACCEPT_SHADOWS in
+	// the world file). World/volume geometry receives them unconditionally
+	// (see frs_AddVolumeMesh*), so an object with no shadow on it is either an
+	// entity mesh the artists never flagged or a flag this port is misreading.
+	// The tally below says which: a level where nothing accepts is a port bug.
+	u32 nMeshShapes = 0, nAcceptShadows = 0, nCastShadows = 0, nNoShadow = 0;
+
 	// Fixup the pointers...
 	for( i=0, pShapeInit=pShapeInitArray; i<nShapeInitCount; i++, pShapeInit++ ) 
 	{
@@ -429,6 +437,17 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 						}
 					}
 
+					nMeshShapes++;
+					if( pMesh->m_nMeshInstFlags & FMESHINST_FLAG_ACCEPT_SHADOWS ) {
+						nAcceptShadows++;
+					}
+					if( pMesh->m_nMeshInstFlags & FMESHINST_FLAG_CAST_SHADOWS ) {
+						nCastShadows++;
+					}
+					if( pMesh->m_nMeshInstFlags & FMESHINST_FLAG_NOSHADOW ) {
+						nNoShadow++;
+					}
+
 					pMesh->m_paColorStreams = (ColorStream_t *)( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams );
 					for ( j = 0; j < pMesh->m_nColorStreamCount; j++ )
 					{
@@ -443,6 +462,9 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 
 		}
 	}
+
+	DEVPRINTF( "fworld_CreateGameObjects(): '%s': %u mesh shapes, %u accept shadows, %u cast, %u marked no-shadow.\n",
+			   pszWorldResName, nMeshShapes, nAcceptShadows, nCastShadows, nNoShadow );
 
 	if( _pFcnInitShapeArrayCallback ) 
 	{

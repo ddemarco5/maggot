@@ -758,6 +758,41 @@ Look at `build\Release\ma_win.log` and play level 1:
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
+## The object with no shadow on it (2026-09-20, needs one run to settle)
+
+Owner, 2026-09-19: "an object that did not have shadowing cast onto it"
+(the octagonal pad in the mines 2 screenshot). Traced how receiving works,
+because it is not the same rule for every object:
+
+- World/volume geometry always receives. `frs_AddVolumeMesh` and
+  `frs_AddVolumeMeshMaterial` (fRenderSort.cpp) both read
+  `if (flags & FMESHINST_FLAG_ACCEPT_SHADOWS || 1)` - Swingin' Ape forced
+  the check off there and left the dead test in.
+- Everything else - entity meshes, props, anything with its own transform -
+  goes through `frs_AddMeshMaterial`, where the same test has no `|| 1`. So
+  a non-world object receives a shadow only if the flag is set.
+- The flag is authored art data, not a runtime decision: Maya's
+  `APE_OB_FLAG_ACCEPT_SHADOWS` (0x1000) becomes `FMESHINST_FLAG_ACCEPT_SHADOWS`
+  (0x400000) in `CFWorldShapeMesh::m_nMeshInstFlags` in the compiled world
+  file, and the game copies it through (`entity.cpp` MeshInit,
+  `meshentity.cpp`). So the Xbox drew exactly the same objects unshadowed.
+
+That gives two possibilities and no way to pick between them by reading:
+retail never flagged that pad (so this is faithful), or this port misreads
+the flag out of retail's world file (so **nothing** accepts and every prop
+in the game is missing shadows). `fworld_CreateGameObjects` now tallies the
+mesh shapes per world and logs
+
+    fworld_CreateGameObjects(): 'levelname': N mesh shapes, N accept shadows,
+    N cast, N marked no-shadow
+
+**Next run: read that line.** A healthy mix means the pad is data and the
+fix is a per-object override list (or accepting shadows on everything, which
+is a look change, not a port fix). Zero accepting in a level full of props
+means the world-file struct has drifted from retail and the flags land in
+the wrong field - which would also throw off `m_fCullDist2` and the tint
+beside it, so check those in the same pass.
+
 ## Known remaining issues
 
 - `CDamage::FindDamageProfile` misses `Debris` and `SentinelCannon`: retail
