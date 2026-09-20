@@ -37,6 +37,12 @@ A capital Q exists nowhere in the game's textures, so it is built:
         a Q, keeps to the letter's own width so the spacing stays even, and
         is real lettering rather than a drawing.
 
+The tail also has to read as one piece with the bowl rather than as
+segments. Where it runs through, the bar's underside and the stub's own top
+edge leave dark rows across it, so a row inside the tail's run that is
+darker than the rows either side of it takes the colour above instead. Its
+own bottom edge survives, since nothing below it is darker.
+
 Bowl and tail have to read as one object, so the merge is by pixel class,
 not by layer order: the bowl's body keeps its own shading, the stub's body
 covers the bowl's outline and drop shadow (otherwise a dark band sits
@@ -110,6 +116,30 @@ def build_q(atlas):
                 out_px[x, y] = pixel          # lettering and outline cover the bowl's shadow
             elif bowl_px[x, y][3] == 0 and y > BOWL_BASELINE:
                 out_px[x, y] = pixel          # soft shadow only below the letter
+
+    # No dark rows cutting the tail into segments. Within each column the tail
+    # runs through, a stretch of dark pixels with lettering both above and
+    # below it is the bar's underside or the stub's own top edge crossing the
+    # tail; it takes the colour above. A dark stretch with nothing lettered
+    # below is the tail's own bottom edge, and stays.
+    def is_shade_break(px):
+        return px[3] >= 200 and px[0] <= 160
+
+    for x in range(x0, x1 + 12):
+        run = [y for y in range(y0, y1 + 16) if is_body(stub_px[x, y])]
+        if not run:
+            continue
+        y = run[0] + 1
+        while y < run[-1]:
+            if is_shade_break(out_px[x, y]):
+                end = y
+                while end < run[-1] and is_shade_break(out_px[x, end]):
+                    end += 1
+                if is_body(out_px[x, y - 1]) and is_body(out_px[x, end]):
+                    for fill in range(y, end):
+                        out_px[x, fill] = out_px[x, y - 1]
+                y = end
+            y += 1
     return out
 
 
