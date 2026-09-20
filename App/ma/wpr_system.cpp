@@ -4244,6 +4244,7 @@ static Wpr_DataTypes_NavCode_e _MainMenu_Work( void ) {
 static CFTexInst *_MMQuitWord_Load( void ) {
 	FILE *pFile = fopen( _QUIT_WORD_FILE, "rb" );
 	if( !pFile ) {
+		DEVPRINTF( "wpr_system: no '%s' beside the game; drawing the Quit row as text.\n", _QUIT_WORD_FILE );
 		return NULL;
 	}
 
@@ -4294,30 +4295,41 @@ static CFTexInst *_MMQuitWord_Load( void ) {
 		return NULL;
 	}
 	pTexInst->SetTexDef( pTexDef );		// no wrap flags: the row is clamped
+	DEVPRINTF( "wpr_system: drawing the Quit row from '%s'.\n", _QUIT_WORD_FILE );
 	return pTexInst;
 }
 
 // PC port: the Quit row's art over the rectangle that row's mesh would fill.
 // The texture holds the same region of the sheet that mesh samples, so the
 // word lands where a mesh for this entry would have put it.
-static void _MMQuitWord_Draw( f32 fLeft, f32 fTop, f32 fRight, f32 fBottom, f32 fZ ) {
+static void _MMQuitWord_Draw( f32 fLeft, f32 fTop, f32 fRight, f32 fBottom ) {
 	const f32 fS = (f32)_QUIT_WORD_USED_W / (f32)_QUIT_WORD_TEX_W;
 	const f32 fT = (f32)_QUIT_WORD_USED_H / (f32)_QUIT_WORD_TEX_H;
+	static BOOL bSaidWhere = FALSE;
 	FDrawVtx_t aVtx[4];
 
-	aVtx[0].Pos_MS.Set( fLeft, fTop, fZ );			aVtx[0].ST.Set( 0.0f, 0.0f );
-	aVtx[1].Pos_MS.Set( fRight, fTop, fZ );			aVtx[1].ST.Set( fS, 0.0f );
-	aVtx[2].Pos_MS.Set( fLeft, fBottom, fZ );		aVtx[2].ST.Set( 0.0f, fT );
-	aVtx[3].Pos_MS.Set( fRight, fBottom, fZ );		aVtx[3].ST.Set( fS, fT );
+	if( !bSaidWhere ) {
+		bSaidWhere = TRUE;
+		DEVPRINTF( "wpr_system: the Quit row's rectangle is %.1f,%.1f to %.1f,%.1f.\n",
+				   fLeft, fTop, fRight, fBottom );
+	}
+
+	// Vertex order, winding and z as wpr_drawutils_DrawTextureToScreen does it,
+	// which is what the rest of this screen draws through: bottom left, top
+	// left, bottom right, top right, at z=1.
+	aVtx[0].Pos_MS.Set( fLeft, fBottom, 1.0f );		aVtx[0].ST.Set( 0.0f, fT );
+	aVtx[1].Pos_MS.Set( fLeft, fTop, 1.0f );		aVtx[1].ST.Set( 0.0f, 0.0f );
+	aVtx[2].Pos_MS.Set( fRight, fBottom, 1.0f );	aVtx[2].ST.Set( fS, fT );
+	aVtx[3].Pos_MS.Set( fRight, fTop, 1.0f );		aVtx[3].ST.Set( fS, 0.0f );
 	for( u32 i = 0; i < 4; i++ ) {
 		aVtx[i].ColorRGBA.Set( 1.0f, 1.0f, 1.0f, 1.0f );
 	}
 
 	fdraw_Depth_EnableWriting( FALSE );
 	fdraw_Depth_SetTest( FDRAW_DEPTHTEST_ALWAYS );
-	fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE );
-	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AIAT );
 	fdraw_SetTexture( _pMMQuitWordTex );
+	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AIAT );
+	fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE );
 	fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 4 );
 }
 #endif
@@ -4374,7 +4386,7 @@ static void _MainMenu_DrawOrtho( f32 fScaleMultiplier, f32 fHalfXRes, f32 fHalfY
 
 		FTextArea_t *pQuitArea = ( _pMMQuitWordTex || !_hMMQuitText ) ? NULL : ftext_GetAttributes( _hMMQuitText );
 		if( _pMMQuitWordTex ) {
-			_MMQuitWord_Draw( fQuitLeft, fQuitTop, fQuitRight, fQuitBottom, QuitLayout.fDrawZ );
+			_MMQuitWord_Draw( fQuitLeft, fQuitTop, fQuitRight, fQuitBottom );
 		} else if( pQuitArea ) {
 			// letters a little shorter than the row, as the word meshes are
 			f32 fCentreY = ( fQuitTop + fQuitBottom ) * 0.5f;
