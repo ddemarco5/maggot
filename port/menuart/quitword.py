@@ -21,13 +21,17 @@ A capital Q exists nowhere in the game's textures, so it is built:
         spliced and there are no seams to mismatch. (Cutting an O out of C
         and D's stem was tried; their corners and bar ends differ by a pixel
         and the join shows.)
-  tail  a short length of the 'l' stem, sheared one row at a time so each
-        row keeps its own pixels and only slides sideways (a fractional
-        shift interpolated horizontally). Taking it from a stem rather than
-        a bar gives the diagonal the same weight as the letters' strokes,
-        and shearing rather than rotating keeps it crisp with its shading
-        upright. It leaves the bowl at the lower-right corner and drops
-        below the baseline, passing under the 'u' as a Q tail should.
+  tail  drawn pixel by pixel in the sheet's own palette, sampled from a
+        bar's vertical section. Cut from another letter it never sat right:
+        rotated it blurred, and sheared it kept a stem's proportions rather
+        than a tail's. Each column of the stroke is the font's ramp - a
+        thin dark top edge, two bright rows, body, then darkening - stepped
+        down per column, with the dark outline and its fade laid in around
+        the body afterwards so the edges hug the stroke instead of eating
+        into it. The end is one dark column, as the font's own cut ends are.
+        The tail is drawn first and the bowl over it, so it emerges from
+        behind the corner, and it drops below the baseline; the 'u' is
+        kerned away to leave it room.
 
 Everything therefore carries retail's outline, gradient and drop shadow, on
 the same baseline at the same size as the rows above. The result goes in the
@@ -42,8 +46,17 @@ DEST_X, DEST_BASELINE = 48, 436 # left margin of the other rows; free space belo
 GLYPH_GAP, WORD_GAP = 3, 31     # as measured between retail's own letters
 
 BOWL_WINDOW = (233, 279, 334, 382)      # x0, x1, y0, y1 - D and its shadow, clear of the 'e'
-TAIL_WINDOW = (130, 144, 291, 303)      # a length of the 'l' stem, ending at its terminal
-TAIL_SLOPE, TAIL_AT = 1.2, (261, 371)
+TAIL_AT = (270, 360)                    # where the drawn tail sits behind the bowl
+TAIL_LENGTH, TAIL_THICK, TAIL_RISE = 16, 11, 0.85
+KERN_AFTER_Q = 14                       # the 'u' clears the tail
+
+# Sampled from a bar's vertical section in the sheet: the ramp down a stroke,
+# the outline and shadow under it, and the dark edge fading above it.
+RAMP = [(148, 116, 35), (222, 174, 41), (222, 174, 41), (214, 166, 41),
+        (214, 166, 41), (214, 166, 41), (197, 146, 25), (156, 113, 0)]
+BELOW = [(0, 0, 41, 221), (0, 0, 41, 153), (0, 0, 41, 85), (0, 0, 54, 34)]
+ABOVE = [(0, 0, 25, 187), (0, 0, 46, 119), (0, 0, 52, 51), (0, 0, 58, 17)]
+CUT_END = (170, 124, 8)                 # last body column, easing into the cut
 
 
 def lift(atlas, window):
@@ -51,22 +64,38 @@ def lift(atlas, window):
     return atlas.crop((x0, y0, x1 + 1, y1 + 1))
 
 
-def shear_right(src, slope):
-    """Slide row y right by slope*y, interpolating horizontally only."""
-    width, height = src.size
-    pad = int(abs(slope) * height) + 2
-    out = Image.new("RGBA", (width + pad, height), (0, 0, 0, 0))
-    src_px, out_px = src.load(), out.load()
-    for y in range(height):
-        shift = slope * y
-        whole, frac = int(shift), shift - int(shift)
-        for x in range(width):
-            here = src_px[x, y]
-            left = src_px[x - 1, y] if x > 0 else (0, 0, 0, 0)
-            px = tuple(int(round(here[c] * (1 - frac) + left[c] * frac)) for c in range(4))
-            if px[3]:
-                out_px[min(width + pad - 1, x + whole), y] = px
-    return out
+def draw_tail(length, thick, rise):
+    """The Q's tail, drawn a column at a time in the font's own ramp."""
+    width = length + 3
+    height = thick + len(BELOW) + len(ABOVE) + int(length * rise) + 3
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    px = img.load()
+    tops = [int(round(x * rise)) + len(ABOVE) for x in range(length)]
+
+    for x in range(length):                                  # body
+        for i in range(thick):
+            colour = RAMP[min(len(RAMP) - 1, i * len(RAMP) // thick)]
+            if x == length - 1:
+                colour = CUT_END
+            px[x, tops[x] + i] = colour + (255,)
+
+    for i in range(thick):                                   # the cut end
+        px[length, tops[-1] + i] = (0, 4, 33, 200)
+        px[length + 1, tops[-1] + i] = (0, 0, 41, 96)
+
+    # Edges last, and only into empty pixels: stamped per column they would
+    # land on the body of the column before and eat the stroke away.
+    for x in range(width):
+        col = min(x, length - 1)
+        for i, colour in enumerate(ABOVE):
+            y = tops[col] - 1 - i
+            if 0 <= y < height and px[x, y][3] == 0:
+                px[x, y] = colour
+        for i, colour in enumerate(BELOW):
+            y = tops[col] + thick + i
+            if 0 <= y < height and px[x, y][3] == 0:
+                px[x, y] = colour
+    return img
 
 
 def build_q(atlas):
@@ -74,7 +103,7 @@ def build_q(atlas):
     # corner. Laid on top instead, its own outline cuts a seam across that
     # corner and its cut end shows inside the stroke.
     layer = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
-    layer.alpha_composite(shear_right(lift(atlas, TAIL_WINDOW), TAIL_SLOPE), TAIL_AT)
+    layer.alpha_composite(draw_tail(TAIL_LENGTH, TAIL_THICK, TAIL_RISE), TAIL_AT)
     layer.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
     return layer
 
@@ -89,7 +118,7 @@ def main(argv):
     # (source, window, solid left, advance right, baseline). The windows stop
     # short of the neighbouring letters; advance ignores the Q's tail.
     glyphs = [
-        (Q,     (233, 305, 334, 400), 235, 276, 374),       # Q  (advance ignores the tail)
+        (Q,     (233, 310, 334, 410), 235, 276, 374),       # Q  (advance ignores the tail)
         (atlas, (91, 129, 262, 320),  94, 128, 303),        # u  (M ends 92, l starts 130)
         (atlas, (177, 194, 262, 320), 180, 193, 303),       # i  (t ends 176, P starts 195)
         (atlas, (145, 179, 262, 320), 146, 176, 303),       # t  (l ends 144, i starts 180)
@@ -102,7 +131,13 @@ def main(argv):
         out.alpha_composite(lift(layer, window),
                             (pen - (solid_x0 - window[0]),
                              DEST_BASELINE - (baseline - window[2])))
-        pen += (advance_x1 - solid_x0 + 1) + (WORD_GAP if index == 3 else GLYPH_GAP)
+        if index == 0:
+            gap = KERN_AFTER_Q
+        elif index == 3:
+            gap = WORD_GAP
+        else:
+            gap = GLYPH_GAP
+        pen += (advance_x1 - solid_x0 + 1) + gap
 
     out.save(argv[2])
     print("%s -> %s (word ends at x=%u)" % (argv[1], argv[2], pen))
