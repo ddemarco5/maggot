@@ -70,9 +70,12 @@ def shear_right(src, slope):
 
 
 def build_q(atlas):
+    # Tail first, bowl over it: the tail then emerges from behind the bowl's
+    # corner. Laid on top instead, its own outline cuts a seam across that
+    # corner and its cut end shows inside the stroke.
     layer = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
-    layer.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
     layer.alpha_composite(shear_right(lift(atlas, TAIL_WINDOW), TAIL_SLOPE), TAIL_AT)
+    layer.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
     return layer
 
 
