@@ -16,17 +16,18 @@ loose window drags in slivers of the letter next door.
 
 A capital Q exists nowhere in the game's textures, so it is built:
 
-  bowl  C, cut at x=132 - well before its bar terminals - with D's right
-        side (stem and both corners) supplying everything from there right.
-        Same cap height and oblique, so bars and corners line up, and
-        cutting before C's terminals keeps their dark edges from doubling
-        up against D's.
-  tail  the bottom bar's end, including its finished terminal, sheared one
-        column at a time. Each column keeps its own pixels and only slides
-        down (a fractional shift interpolated vertically), so the stroke
-        stays crisp horizontally, its light-top/dark-bottom gradient stays
-        upright as the font has it, and the diagonal edge comes out smooth.
-        Rotating the bar instead blurs it and tips the gradient over.
+  bowl  D, lifted whole. In this squarish face D is already the O - a
+        rounded-rectangle ring with the same chamfers - so nothing is
+        spliced and there are no seams to mismatch. (Cutting an O out of C
+        and D's stem was tried; their corners and bar ends differ by a pixel
+        and the join shows.)
+  tail  a short length of the 'l' stem, sheared one row at a time so each
+        row keeps its own pixels and only slides sideways (a fractional
+        shift interpolated horizontally). Taking it from a stem rather than
+        a bar gives the diagonal the same weight as the letters' strokes,
+        and shearing rather than rotating keeps it crisp with its shading
+        upright. It leaves the bowl at the lower-right corner and drops
+        below the baseline, passing under the 'u' as a Q tail should.
 
 Everything therefore carries retail's outline, gradient and drop shadow, on
 the same baseline at the same size as the rows above. The result goes in the
@@ -37,15 +38,12 @@ import sys
 
 from PIL import Image
 
-BASELINE = 229                  # "Campaign" row, and so C's and the tail's
 DEST_X, DEST_BASELINE = 48, 436 # left margin of the other rows; free space below them
 GLYPH_GAP, WORD_GAP = 3, 31     # as measured between retail's own letters
 
-C_WINDOW = (95, 132, 186, 242)          # x0, x1, y0, y1 - C, cut before its terminals
-D_WINDOW = (261, 277, 334, 380)         # D's right side, stopping short of the 'e'
-D_OFFSET = (-135, -145)                 # D's cap box onto C's
-TAIL_WINDOW = (119, 134, 216, 234)      # bottom bar end + terminal
-TAIL_SLOPE, TAIL_AT = 0.75, (128, 218)
+BOWL_WINDOW = (233, 279, 334, 382)      # x0, x1, y0, y1 - D and its shadow, clear of the 'e'
+TAIL_WINDOW = (130, 144, 291, 303)      # a length of the 'l' stem, ending at its terminal
+TAIL_SLOPE, TAIL_AT = 1.2, (261, 371)
 
 
 def lift(atlas, window):
@@ -53,30 +51,28 @@ def lift(atlas, window):
     return atlas.crop((x0, y0, x1 + 1, y1 + 1))
 
 
-def shear_down(src, slope):
-    """Slide column x down by slope*x, interpolating vertically only."""
+def shear_right(src, slope):
+    """Slide row y right by slope*y, interpolating horizontally only."""
     width, height = src.size
-    pad = int(abs(slope) * width) + 2
-    out = Image.new("RGBA", (width, height + pad), (0, 0, 0, 0))
+    pad = int(abs(slope) * height) + 2
+    out = Image.new("RGBA", (width + pad, height), (0, 0, 0, 0))
     src_px, out_px = src.load(), out.load()
-    for x in range(width):
-        shift = slope * x
+    for y in range(height):
+        shift = slope * y
         whole, frac = int(shift), shift - int(shift)
-        for y in range(height):
+        for x in range(width):
             here = src_px[x, y]
-            above = src_px[x, y - 1] if y > 0 else (0, 0, 0, 0)
-            px = tuple(int(round(here[c] * (1 - frac) + above[c] * frac)) for c in range(4))
+            left = src_px[x - 1, y] if x > 0 else (0, 0, 0, 0)
+            px = tuple(int(round(here[c] * (1 - frac) + left[c] * frac)) for c in range(4))
             if px[3]:
-                out_px[x, min(height + pad - 1, y + whole)] = px
+                out_px[min(width + pad - 1, x + whole), y] = px
     return out
 
 
 def build_q(atlas):
     layer = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
-    layer.alpha_composite(lift(atlas, C_WINDOW), (C_WINDOW[0], C_WINDOW[2]))
-    layer.alpha_composite(lift(atlas, D_WINDOW),
-                          (D_WINDOW[0] + D_OFFSET[0], D_WINDOW[2] + D_OFFSET[1]))
-    layer.alpha_composite(shear_down(lift(atlas, TAIL_WINDOW), TAIL_SLOPE), TAIL_AT)
+    layer.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
+    layer.alpha_composite(shear_right(lift(atlas, TAIL_WINDOW), TAIL_SLOPE), TAIL_AT)
     return layer
 
 
@@ -90,7 +86,7 @@ def main(argv):
     # (source, window, solid left, advance right, baseline). The windows stop
     # short of the neighbouring letters; advance ignores the Q's tail.
     glyphs = [
-        (Q,     (95, 160, 186, 246), 101, 140, BASELINE),   # Q
+        (Q,     (233, 305, 334, 400), 235, 276, 374),       # Q  (advance ignores the tail)
         (atlas, (91, 129, 262, 320),  94, 128, 303),        # u  (M ends 92, l starts 130)
         (atlas, (177, 194, 262, 320), 180, 193, 303),       # i  (t ends 176, P starts 195)
         (atlas, (145, 179, 262, 320), 146, 176, 303),       # t  (l ends 144, i starts 180)
