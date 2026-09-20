@@ -453,6 +453,67 @@ Finding a file by searching for its name missed 1869 of 7622 entries
 the table now. `scriptnatives.pl` and `entityprops.pl` never depended on
 it.
 
+## Owner test run 2026-09-19, second report (all of level 2, crash loading 3)
+
+Played mines 2 through on OpenAL and crashed on the level 3 load screen.
+
+- **Crash (fixed).** Level 3's barter init failed and its cleanup faulted.
+  Two separate faults, both fixed:
+  1. *Why init failed:* retail's `BarterItems.csv` ends its
+     `Generic_Bot_Talks` table with `"BD_NOTHING", "NOSOUPFORYOU", 0,
+     "slim_look_and_shake", 0`. This source has 14 Shady states and no
+     `NOSOUPFORYOU` (a silent line with Slim shaking his head - a sale Shady
+     turns down), so `CBarterResponse::Init` refused the row and
+     `CreateResponseArrayFromTable` threw the **whole table** away, failing
+     every barter level. It now skips a row it cannot read and keeps the
+     rest, like the rest of the port's handling of retail data. Adding the
+     state instead would mean inventing FSM behaviour (Shady is a real state
+     machine with per-state callbacks and chain tables), so the line simply
+     never plays.
+  2. *Why cleanup crashed:* `_InitBarterLevel`'s error path calls
+     `bartersystem_UninitLevel()`, which deletes whatever the four statics
+     point at - but the failure happens before any of them is allocated.
+     `_pBoxMeshEntity` held `0x3F800000`, which is `1.0f`: **a float, not a
+     pointer**. `bartersystem_InitLevel()` clears it a few lines earlier, so
+     something scribbled over it during this init. Unexplained; the four are
+     now also cleared at the top of `_InitBarterLevel`, so its error path can
+     only free what it allocated. **If another static in that file turns up
+     holding nonsense, this is the thread to pull.**
+- Pinning the faulting instruction from an assembly listing worked again
+  here: `bartersystem_UninitLevel+0x26` is `test BYTE PTR [ecx+344]`, and
+  `0x3F800158 - 0x158` gives the pointer's value. Worth repeating for any
+  release-build crash (`cl /FAcs`, match the crash address).
+- Owner also reported, still open: glass not drawn from some angles (a
+  translucency cull/sort suspect - needs the level and two screenshots, one
+  good angle one bad); one object receiving no shadow; and wants
+  self-shadowing plus true dynamic lights casting shadows. The last two are
+  the remaster track by the owner's own split (see Direction) - worth a
+  prototype only after the port's list is done.
+
+## Menu art (2026-09-19)
+
+The whole main menu is one texture, `tehmalogo$.tga` - 512x512 DXT3,
+containing the logo, "Campaign", "MultiPlayer" and an unused "Game Demos"
+in the same lettering. `main_menu$` gives the three meshes that use it
+(`gfh_logo01` logo, `gfh_logo02` Campaign, `gfh_logo03` MultiPlayer);
+`gfh_logo05` is the selection highlight. There is no `gfh_logo04`, so
+"Game Demos" has art but no mesh - retail cut the entry and left the word.
+
+Word regions in the texture (x0,y0,x1,y1): Campaign 98,190-385,243;
+MultiPlayer 47,264-403,317; Game Demos 48,335-430,377. Everything below
+y=377 is fully transparent - room for a fourth word at the same size.
+
+`src\port\xbevocab\texdump.py` dumps any retail texture to PNG
+(`texdump.py <mst> <name>...`, `--list [substring]`); it decodes the DX8
+formats in ftex.h, including DXT1/3/5.
+
+The PC port's "Quit Game" row is drawn as text because it has no mesh (see
+`_MainMenu_DrawOrtho`), which is why it looks out of place. Plan: the owner
+paints a matching "Quit Game" into the free space, and the port draws that
+row as a textured quad in the row geometry it already computes, from an
+override texture loaded beside the exe - leaving retail data untouched and
+falling back to today's text when the file is absent.
+
 ## Sound output: OpenAL Soft (2026-09-19, untested in game)
 
 The launcher has **Sound Settings...** (the dev shell: **Sound...**), saved as

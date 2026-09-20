@@ -41,3 +41,6 @@ Lib/Fang2/dx/CompiledVShader*.h
 Lib/Fang2/dx/win/fdxsh_psprite.cvs
 port/shasm/shasm.exe
 port/shasm/shasm.obj
+
+# Assets pulled out of the retail master file for reference (texdump.py etc.)
+/extracted/

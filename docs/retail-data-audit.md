@@ -18,6 +18,7 @@ and what changed.
 | `scriptnatives.pl <mst> <src-root> [-v \| --calls <native>]` | Decodes retail's compiled scripts and lists natives nothing registers (a NULL call in `amx_Callback` - a hard crash) and calls whose argument count differs from `SCRIPT_CHECK_NUM_PARAMS` (which only prints; the native runs anyway). `-v` lists every native with the argument counts used; `--calls` prints each call of one native with its arguments - how a native missing from the source gets its real signature. |
 | `entityprops.pl <mst> <src-root> [-v]` | Lists the entity properties ("Max User Properties") retail's levels set that nothing in the source interprets - each one is a line of the level's data the game drops, with "Unknown command" in the log. Prefix-matched families (`goodie1`) and `include` show up as unhandled; they aren't. |
 | `xbadpcm2wav.pl stream <wvs> <wav>` / `bank <mst> <wvb> <dir>` | Retail Xbox ADPCM to .wav, same layout as the engine. |
+| `texdump.py <mst> <name>... [-o dir]` / `--list [substring]` | Retail textures to PNG - the FTexInfo_t header (ftex.h) and the DX8 texel formats, DXT1/3/5 included. Names match with or without the localised `$` and the `.tga`. |
 
 ## Current state
 

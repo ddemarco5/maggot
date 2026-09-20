@@ -2059,7 +2059,18 @@ static BOOL _WaitStateWork( void ) {
 static BOOL _InitBarterLevel( cchar *pszCSVFile ) {
 
 	FASSERT( !_bLevelOK );
-	
+
+	// PC port: this function owns these four, and its error path below hands
+	// them to bartersystem_UninitLevel(), which deletes whatever it finds. Any
+	// value here that this function did not put there is not ours to free -
+	// after a failed load in level 3 one held 1.0f (a float, not a pointer:
+	// something scribbled over it between bartersystem_InitLevel() clearing it
+	// and the failure), and the cleanup dereferenced it and crashed.
+	_pSlim = NULL;
+	_pShady = NULL;
+	_pBarterSound = NULL;
+	_pBoxMeshEntity = NULL;
+
 	FResFrame_t hResFrame = fres_GetFrame();
 
 	/////////////////////////////////////////

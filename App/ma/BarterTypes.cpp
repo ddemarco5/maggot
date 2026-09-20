@@ -520,6 +520,7 @@ CBarterResponse *CBarterItem::CreateResponseArrayFromTable( FGameDataTableHandle
 		FGameData_VarType_e nDataType;
 		cchar *pszFilename, *pszKeyword, *pszEventName;
 		f32 fPercent, fPercentCompleteBeforeEventTriggers;
+		u32 nGood = 0;
 		nIndex = 0;
 		for( i=0; i < rnNumItems; i++ ) {
 			pszFilename = (cchar *)fgamedata_GetPtrToFieldData( hBotTalkTable, nIndex, nDataType );
@@ -528,13 +529,27 @@ CBarterResponse *CBarterItem::CreateResponseArrayFromTable( FGameDataTableHandle
 			pszEventName = (cchar *)fgamedata_GetPtrToFieldData( hBotTalkTable, nIndex + 3, nDataType );
 			fPercentCompleteBeforeEventTriggers = *(f32 *)fgamedata_GetPtrToFieldData( hBotTalkTable, nIndex + 4, nDataType );
 
-			if( !paResponses[i].Init( pszFilename, fPercent, pszKeyword, pszEventName, fPercentCompleteBeforeEventTriggers ) ) {
-				DEVPRINTF( "CBarterItem::CreateResponseArrayFromTable() : Could not init a bot talk reponse, File = '%s', Keyword = '%s'.\n", pszFilename, pszKeyword );
-				fdelete_array( paResponses );
-				fres_ReleaseFrame( hResFrame );
-				return NULL;
+			// PC port: one bad row used to throw the whole table away, which took
+			// the barter system - and the level load - down with it. Retail's
+			// BarterItems.csv ends Generic_Bot_Talks with a "NOSOUPFORYOU" state
+			// this source version has no counterpart for (a silent BD_NOTHING
+			// line with Slim shaking his head, for a sale Shady turns down), so
+			// every barter level failed to init. Skip what we cannot read and
+			// keep the rest, the way the rest of the port treats retail data.
+			if( !paResponses[nGood].Init( pszFilename, fPercent, pszKeyword, pszEventName, fPercentCompleteBeforeEventTriggers ) ) {
+				DEVPRINTF( "CBarterItem::CreateResponseArrayFromTable() : Skipping bot talk response, File = '%s', Keyword = '%s'.\n", pszFilename, pszKeyword );
+			} else {
+				++nGood;
 			}
 			nIndex += 5;
+		}
+
+		rnNumItems = nGood;
+		if( !nGood ) {
+			DEVPRINTF( "CBarterItem::CreateResponseArrayFromTable() : No usable responses in table '%s'.\n", fgamedata_GetTableName( hBotTalkTable ) );
+			fdelete_array( paResponses );
+			fres_ReleaseFrame( hResFrame );
+			return NULL;
 		}
 		return paResponses;
 	}
