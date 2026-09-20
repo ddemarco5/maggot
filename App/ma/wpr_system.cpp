@@ -4325,12 +4325,21 @@ static void _MMQuitWord_Draw( f32 fLeft, f32 fTop, f32 fRight, f32 fBottom ) {
 		aVtx[i].ColorRGBA.Set( 1.0f, 1.0f, 1.0f, 1.0f );
 	}
 
+	// The rows above are meshes, so the mesh renderer is the active one here.
+	// fdraw draws nothing unless its own renderer is - it only says so through
+	// an assert, which a Release build drops, so this silently drew nothing.
+	FRenderer_e nPrevRenderer = frenderer_Push( FRENDERER_DRAW );
+
 	fdraw_Depth_EnableWriting( FALSE );
 	fdraw_Depth_SetTest( FDRAW_DEPTHTEST_ALWAYS );
+	fdraw_SetCullDir( FDRAW_CULLDIR_NONE );		// draw it whatever the meshes left culled
 	fdraw_SetTexture( _pMMQuitWordTex );
 	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AIAT );
 	fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE );
 	fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 4 );
+
+	frenderer_Pop();
+	(void)nPrevRenderer;
 }
 #endif
 
