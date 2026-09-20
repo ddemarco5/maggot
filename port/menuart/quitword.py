@@ -10,9 +10,11 @@ PC port adds a "Quit Game" row, and drawing it in the game's font never
 matched: the menu words are art, not text.
 
 So the word is assembled from the sheet's own pixels. "Game" lifts out whole
-and u / i / t come from "MultiPlayer" - each from a window that stops short
-of its neighbours, since the letters touch through their drop shadows and a
-loose window drags in slivers of the letter next door.
+and u / i / t come from "MultiPlayer". The letters touch through their drop
+shadows, so each window starts at the letter's own solid edge: a column
+further left is the previous letter's stem or shadow, and pasting it drops a
+sliver beside the new word. The shadow falls down and right, so nothing of a
+letter's own is lost by cutting there.
 
 A capital Q exists nowhere in the game's textures, so it is built:
 
@@ -29,8 +31,10 @@ A capital Q exists nowhere in the game's textures, so it is built:
         down per column, with the dark outline and its fade laid in around
         the body afterwards so the edges hug the stroke instead of eating
         into it. The end is one dark column, as the font's own cut ends are.
-        The tail is drawn first and the bowl over it, so it emerges from
-        behind the corner, and it drops below the baseline; the 'u' is
+        The tail goes over the bowl but is masked out of the bowl's body:
+        the two are one letter, so the body hides the tail's start while the
+        bowl's drop shadow - which would otherwise lie across the tail as a
+        dirty band - does not. It drops below the baseline, and the 'u' is
         kerned away to leave it room.
 
 Everything therefore carries retail's outline, gradient and drop shadow, on
@@ -45,7 +49,7 @@ from PIL import Image
 DEST_X, DEST_BASELINE = 48, 436 # left margin of the other rows; free space below them
 GLYPH_GAP, WORD_GAP = 3, 31     # as measured between retail's own letters
 
-BOWL_WINDOW = (233, 279, 334, 382)      # x0, x1, y0, y1 - D and its shadow, clear of the 'e'
+BOWL_WINDOW = (233, 277, 334, 382)      # x0, x1, y0, y1 - D and its shadow; the 'e' starts at 278
 TAIL_AT = (270, 360)                    # where the drawn tail sits behind the bowl
 TAIL_LENGTH, TAIL_THICK, TAIL_RISE = 16, 11, 0.85
 KERN_AFTER_Q = 14                       # the 'u' clears the tail
@@ -66,7 +70,7 @@ def lift(atlas, window):
 
 def draw_tail(length, thick, rise):
     """The Q's tail, drawn a column at a time in the font's own ramp."""
-    width = length + 3
+    width = length + 2                                       # body, cut edge, soft edge
     height = thick + len(BELOW) + len(ABOVE) + int(length * rise) + 3
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     px = img.load()
@@ -99,13 +103,24 @@ def draw_tail(length, thick, rise):
 
 
 def build_q(atlas):
-    # Tail first, bowl over it: the tail then emerges from behind the bowl's
-    # corner. Laid on top instead, its own outline cuts a seam across that
-    # corner and its cut end shows inside the stroke.
-    layer = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
-    layer.alpha_composite(draw_tail(TAIL_LENGTH, TAIL_THICK, TAIL_RISE), TAIL_AT)
-    layer.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
-    return layer
+    bowl = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
+    bowl.alpha_composite(lift(atlas, BOWL_WINDOW), (BOWL_WINDOW[0], BOWL_WINDOW[2]))
+
+    tail = Image.new("RGBA", atlas.size, (0, 0, 0, 0))
+    tail.alpha_composite(draw_tail(TAIL_LENGTH, TAIL_THICK, TAIL_RISE), TAIL_AT)
+
+    # The bowl's body covers the tail's start, but its drop shadow must not:
+    # tail and bowl are one letter, and the baked shadow laid across the tail
+    # reads as a dirty band. So the tail goes on top, minus the body.
+    tail_px, bowl_px = tail.load(), bowl.load()
+    x0, x1, y0, y1 = BOWL_WINDOW
+    for x in range(x0, x1 + TAIL_LENGTH + 8):
+        for y in range(y0, y1 + 12):
+            if tail_px[x, y][3] and bowl_px[x, y][3] >= 200:
+                tail_px[x, y] = (0, 0, 0, 0)
+
+    bowl.alpha_composite(tail)
+    return bowl
 
 
 def main(argv):
@@ -118,10 +133,10 @@ def main(argv):
     # (source, window, solid left, advance right, baseline). The windows stop
     # short of the neighbouring letters; advance ignores the Q's tail.
     glyphs = [
-        (Q,     (233, 310, 334, 410), 235, 276, 374),       # Q  (advance ignores the tail)
-        (atlas, (91, 129, 262, 320),  94, 128, 303),        # u  (M ends 92, l starts 130)
+        (Q,     (233, 300, 334, 410), 235, 276, 374),       # Q  (advance ignores the tail)
+        (atlas, (94, 129, 262, 320),  94, 128, 303),        # u  (the M's stem sits at 91-92)
         (atlas, (177, 194, 262, 320), 180, 193, 303),       # i  (t ends 176, P starts 195)
-        (atlas, (145, 179, 262, 320), 146, 176, 303),       # t  (l ends 144, i starts 180)
+        (atlas, (146, 179, 262, 320), 146, 176, 303),       # t  (the l's shadow reaches 145)
         (atlas, (48, 207, 331, 382),   51, 204, 374),       # "Game", lifted whole
     ]
 
