@@ -773,7 +773,7 @@ The PC build never had fog: `fsh_Fog_Enable` in fdx8sh.cpp was hard-wired
 off since the leaked source. 52 retail levels set a `Fog` table (level CSV:
 RGB, density, near/far depth, min/max height; mines 2 is one of the few
 without). Now on. How it works and what was wrong is in the comment in
-`fsh_Fog_Enable` and in commit d098d32; in short, destination-alpha fog
+`fsh_Fog_Enable` and in commit 94c6653; in short, destination-alpha fog
 needed an A8R8G8B8 back buffer (was X8R8G8B8) and a fog carrier a PC
 ps.1.1 `texcoord` can read (the Xbox read q as alpha; PC gives alpha 1),
 and the PC shader copies had lost the Xbox's fog clamps and five fog

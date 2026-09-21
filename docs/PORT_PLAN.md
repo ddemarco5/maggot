@@ -74,7 +74,7 @@ Port Metal Arms to modern PC using the leaked source, targeting:
 - [x] Audit source archive
 - [x] Set up folder structure in `L:\Metal Arms Glitch in the System PC` (see §8)
 - [ ] Get game assets from a retail copy (source zip has code + tools only, no game assets)
-- [x] Init git repo; commit pristine source as first commit *(src\, commit c68c8d1)*
+- [x] Init git repo; commit pristine source as first commit *(src\, commit 1cb5dcd)*
 
 **Phase 1 — Make it build (modern toolchain) — IN PROGRESS 2026-08-17**
 - [x] Port `ma_win` project files to VS 2022 *(generated vcxproj/sln in `src\msvc\`; generator + source lists in `src\port\projgen\`)*
