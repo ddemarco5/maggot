@@ -412,6 +412,23 @@ BOOL CWeaponBlaster::InitSystem( void )
 		goto _ExitWithError;
 	}
 
+	// PC port: retail's w_blaster.csv has only BlasterL1-L3. The Mil Grunt
+	// variants (BlasterMil, BlasterMil_Possessed) were cut from the data -
+	// the Rivet Gun, Flamer and Spew still ship theirs - but the map still
+	// asks for them, so their properties stayed zeroed: a NULL mesh name,
+	// which made Create() fail for every blaster (the player's included,
+	// which is what failed level 3's load from a save that owns one), a
+	// zero clip, and 1/0 for the reload time. A variant the file does not
+	// define takes Blaster L1's properties instead.
+	for( i=1; i<EUK_COUNT_BLASTER; i++ )
+	{
+		if( m_aUserProps[i].apszMeshName[_MESH_WEAPON] == NULL )
+		{
+			DEVPRINTF( "CWeaponBlaster::InitSystem(): '%s' has no table for variant %u; using BlasterL1's.\n", _USER_PROP_FILENAME, i );
+			m_aUserProps[i] = m_aUserProps[0];
+		}
+	}
+
 	// Do this for each EUK level...
 	for( i=0; i<EUK_COUNT_BLASTER; i++ )
 	{
