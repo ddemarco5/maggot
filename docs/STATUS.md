@@ -34,7 +34,9 @@ into combat; AI moves and fights; triggers, doors, checkpoints; F12 JPEG
 screenshots; crash/hang logs; 1080p. Sound plays through OpenAL (Automatic
 picked HRTF on the owner's headphones). Level 2 plays through. The main
 menu's "Quit Game" row draws as art matching Campaign and MultiPlayer
-(2026-09-20).
+(2026-09-20). MSAA works, including on top of render scale 2
+supersampling, and a save into level 3 loads (2026-09-21). Not yet
+retested: playing from mines 2 straight into mines 3.
 
 ## Owner test run 2026-09-13 (two Runs in one shell session)
 
