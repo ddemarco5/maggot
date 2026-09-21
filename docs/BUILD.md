@@ -29,7 +29,9 @@
    powershell -ExecutionPolicy Bypass -File src\port\shasm\validate_shaders.ps1
    ```
 
-   It should report all shaders accepted (122 of 122 as of 2026-09-21).
+   It builds `shvalid.cpp` and should report `0/123 shaders failed
+   validation`; a failing vertex shader is narrowed to its first rejected
+   instruction.
 
 2. Build (Release to play, Debug to diagnose - FASSERTs and /RTCu are Debug-only):
 
