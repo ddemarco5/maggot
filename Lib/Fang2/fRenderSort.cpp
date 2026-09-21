@@ -721,13 +721,39 @@ FINLINE _RL_Entry_t* _GetDLEntry( void )
 	
 	if ( !_pFreeDLEntries )
 	{
+#if !FANG_PRODUCTION_BUILD
+		// PC port: running dry drops the material without a word - it is
+		// simply not drawn this frame. That is what made glass vanish after
+		// explosions; say so once, with the size, if it ever happens again.
+		static BOOL _bSaidFull = FALSE;
+		if ( !_bSaidFull )
+		{
+			_bSaidFull = TRUE;
+			DEVPRINTF( "frs: the draw list is full (%u entries) - mesh materials past this are not drawn. Raise Fang_ConfigDefs.nWorld_MaxMeshesPerDraw.\n", _nMaxDLEntries );
+		}
+#endif
 		return NULL;
 	}
+
 
 	_RL_Entry_t *pReturn = _pFreeDLEntries;
 	_pFreeDLEntries = _pFreeDLEntries->pFreeNext;	
 	
 	_nUsedDLEntryCount++;
+#if !FANG_PRODUCTION_BUILD
+	// PC port: the Xbox's pool was 2000 entries (see ma_winDlg.cpp). Note the
+	// first frame that needs more, so a log shows whether that limit was
+	// what hid the glass.
+	if ( _nUsedDLEntryCount == 2001 )
+	{
+		static BOOL _bSaidPastXbox = FALSE;
+		if ( !_bSaidPastXbox )
+		{
+			_bSaidPastXbox = TRUE;
+			DEVPRINTF( "frs: a frame needed more than the Xbox's 2000 draw-list entries (pool is %u).\n", _nMaxDLEntries );
+		}
+	}
+#endif
 #if !FANG_PRODUCTION_BUILD
 	if ( _nUsedDLEntryCount > _nHighestUsedDLEntryCount )
 	{

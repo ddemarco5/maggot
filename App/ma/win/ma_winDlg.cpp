@@ -449,6 +449,7 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.pFang_FcnPrintf = _DevPrintf;
 	Fang_ConfigDefs.nAudio_MaxSoundBytes = (1024 * ( 256 * 1024));	// PC port: was 36MB, sized for the Xbox 64MB budget
 	Fang_ConfigDefs.nColl_MaxImpacts = 1000;	// PC port: the engine's 250 overflowed in the mines ("exceeded limit by 25 impacts"), dropping collision results
+	Fang_ConfigDefs.nWorld_MaxMeshesPerDraw = 2000;	// PC port: the engine's 500 gives a 2000-entry draw list, and every mesh material past it is silently not drawn (fRenderSort.cpp _GetDLEntry). The suspect for glass vanishing after explosions in a wide Hor+ view; the log says if a frame needs more than 2000
 	Fang_ConfigDefs.nShadow_ResolutionScale = CSettings::GetCurrent().GetShadowResolutionScale();	// PC port: [VIDEO] SHADOW RESOLUTION SCALE
 	Fang_ConfigDefs.fShadow_DistanceScale = 0.01f * (f32)CSettings::GetCurrent().GetShadowDistanceScale();	// PC port: [VIDEO] SHADOW DISTANCE SCALE
 	Fang_ConfigDefs.nAudio_Output = CSettings::GetCurrent().GetAudioOutput();	// PC port: [AUDIO] OUTPUT
