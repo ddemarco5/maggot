@@ -760,6 +760,42 @@ Look at `build\Release\ma_win.log` and play level 1:
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
+## Fog (2026-09-21, untested in game)
+
+The PC build never had fog: `fsh_Fog_Enable` in fdx8sh.cpp was hard-wired
+off since the leaked source. 52 retail levels set a `Fog` table (level CSV:
+RGB, density, near/far depth, min/max height; mines 2 is one of the few
+without). Now on. How it works and what was wrong is in the comment in
+`fsh_Fog_Enable` and in commit d098d32; in short, destination-alpha fog
+needed an A8R8G8B8 back buffer (was X8R8G8B8) and a fog carrier a PC
+ps.1.1 `texcoord` can read (the Xbox read q as alpha; PC gives alpha 1),
+and the PC shader copies had lost the Xbox's fog clamps and five fog
+multiplies. `port/shasm/validate_shaders.ps1` passes all 122 shaders
+through the D3D9 runtime - use it after any shader edit.
+
+**Owner to check:**
+- The log line `fvid: back buffer has destination alpha.` (if it says
+  "has no", fog stays off by design).
+- Mines 1: a grey-green haze (71,79,65) thickening to density 0.8 by
+  350 ft. Mines 3: dark blue (8,15,47), 250 ft, and only below y=70 -
+  full below 30. Compare with the Xbox if footage is handy.
+- **What would mean it's wrong:** the whole screen one flat colour
+  (dest alpha or carrier broken), fog on the HUD/menus (alpha writes
+  leaking), glowing parts fogged (EMask), fog that moves with the camera's
+  pitch rather than distance, or a hard edge at the screen sides (the fog
+  quad not covering a Hor+ view).
+- Characters are probably unfogged, as on the Xbox: skinned meshes read
+  the emissive constant's alpha as their fog amount, 0 unless a material
+  has an emissive motif.
+- Something may **appear** that was invisible before: `PassThru_VAlpha`
+  multiplies its alpha by 1 - fog, and with the old carrier that was zero.
+- Frame rate with fog on (one full-screen quad - should be nothing).
+
+Not done: the PC and Xbox shader copies differ in about 38 pixel and 38
+vertex shaders beyond fog (e.g. the oBase_Add_rbENV_P*D1 lighting, PassThru
+and oBase_Add_rbENV_Lit, which also drop the Xbox's translucent fog fade).
+Worth a pass for lighting parity - the fxb* sources are what shipped.
+
 ## Level 3 from a save, 2026-09-20 (owner's run) - cause found and fixed
 
 "There is a problem with the disc" again on loading the level-3 save. The

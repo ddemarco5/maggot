@@ -22,6 +22,15 @@
    NVIDIA's nvasm) and regenerates the 123 `CompiledPShader*/VShader*` headers
    plus `win\fdxsh_psprite.cvs` in `src\Lib\Fang2\dx\`.
 
+   After editing a shader, also run it past the real Direct3D 9 runtime -
+   the game creates shaders at startup and a rejected one fails silently:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File src\port\shasm\validate_shaders.ps1
+   ```
+
+   It should report all shaders accepted (122 of 122 as of 2026-09-21).
+
 2. Build (Release to play, Debug to diagnose - FASSERTs and /RTCu are Debug-only):
 
    ```powershell
