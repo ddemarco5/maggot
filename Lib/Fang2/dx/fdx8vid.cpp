@@ -64,6 +64,7 @@ FVidMode_t FVid_Mode;			// Current video mode
 FVidWin_t  FVid_Win;			// Current window info
 
 D3DMULTISAMPLE_TYPE FDX8Vid_nBackBufferMultisampleType;
+BOOL FDX8Vid_bDestAlpha;				// PC port: the colour buffer has an alpha channel (level fog needs it - fdx8sh.cpp fsh_Fog_Enable)
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -2693,6 +2694,32 @@ static BOOL _CreateWindow( void )
 	}
 
 	_PresentationParms.BackBufferFormat = _CurVidModeInfo.DisplayMode.Format;
+#if FANG_PLATFORM_WIN
+	// PC port: level fog is blended from destination alpha - the first diffuse
+	// pass writes each pixel's fog amount into the colour buffer's alpha and
+	// fsh_RenderFogPass() lerps toward the fog colour by it. The display modes
+	// are X8R8G8B8, whose back buffer has no alpha (DESTALPHA reads 1, which
+	// would paint the whole scene the fog colour), so ask for A8R8G8B8 where the
+	// card takes it. The offscreen target copies this format.
+	FDX8Vid_bDestAlpha = FALSE;
+	if( _PresentationParms.BackBufferFormat == D3DFMT_X8R8G8B8 )
+	{
+		BOOL bWindowed = !!(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED);
+		if( SUCCEEDED( FDX8_pD3D->CheckDeviceType( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, bWindowed ) ) &&
+			SUCCEEDED( FDX8_pD3D->CheckDepthStencilMatch( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, _CurVidModeInfo.nDepthFormat ) ) &&
+			( FDX8Vid_nBackBufferMultisampleType == D3DMULTISAMPLE_NONE ||
+			  SUCCEEDED( FDX8_pD3D->CheckDeviceMultiSampleType( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, D3DFMT_A8R8G8B8, bWindowed, FDX8Vid_nBackBufferMultisampleType ) ) ) )
+		{
+			_PresentationParms.BackBufferFormat = D3DFMT_A8R8G8B8;
+			FDX8Vid_bDestAlpha = TRUE;
+		}
+	}
+	else if( _PresentationParms.BackBufferFormat == D3DFMT_A8R8G8B8 )
+	{
+		FDX8Vid_bDestAlpha = TRUE;
+	}
+	DEVPRINTF( "fvid: back buffer %s destination alpha.\n", FDX8Vid_bDestAlpha ? "has" : "has no" );
+#endif
 	_PresentationParms.BackBufferCount = 1;
 	_PresentationParms.MultiSampleType = FDX8Vid_nBackBufferMultisampleType;
 	_PresentationParms.SwapEffect = D3DSWAPEFFECT_DISCARD;

@@ -2216,7 +2216,25 @@ void fsh_Fog_Enable( BOOL bEnable, BOOL bForce )
 #if FANG_PLATFORM_XB
 	_bFogEnabled = bEnable;
 #else
-	_bFogEnabled = FALSE;
+	// PC port: this was hard-wired FALSE, so no level ever had fog on PC
+	// (52 retail levels set some - level_LoadFogData). Two things made it
+	// unusable here, both fixed:
+	//
+	// 1. The fog amount is computed per vertex (depth x height, CV_FOG_DEPTH)
+	//    and the first diffuse pass writes it per pixel into the colour
+	//    buffer's alpha; fsh_RenderFogPass() then blends toward the fog colour
+	//    by DESTALPHA. The back buffer was X8R8G8B8 - no alpha, DESTALPHA reads
+	//    1 - so the whole scene would turn the fog colour. fdx8vid.cpp now asks
+	//    for A8R8G8B8 (FDX8Vid_bDestAlpha); without it, fog stays off.
+	// 2. The Xbox shaders carry that amount in oT2.w / oT3.w and read it with
+	//    'texcoord t2' as t2.a. On the Xbox texcoord brings in q as alpha; a
+	//    PC ps.1.1 texcoord gives (u,v,w,1) - alpha is always 1 - so again
+	//    everything was full fog. The vertex shaders now write the amount into
+	//    every component and the pixel shaders read it from blue (t2.b). The
+	//    emissive colour that used to ride in oT2.xyz comes in pixel constant
+	//    c7 (_SetMaterialEmissive). The PC copies of the shaders had also lost
+	//    the Xbox's fog clamps and five fog multiplies; those are back.
+	_bFogEnabled = bEnable && FDX8Vid_bDestAlpha;
 #endif
 
 	if (_bFogEnabled && !FSh_bAlphaOut)
@@ -3623,6 +3641,20 @@ void _SetupSimpleShader()
 	_SetPixelShader_Fast(PSHADER_COLOR);
 }
 
+// PC port: the emissive colour reaches the pixel shaders in c7 as well as
+// through CV_MAT_EMISSIVE. The Xbox shaders carried it in oT2.xyz next to the
+// fog amount in oT2.w, read as t2.rgb and t2.a - but a ps.1.1 texcoord
+// register gives alpha 1 on PC, so fog now fills oT2 and is read from blue,
+// and the three shaders that used t2.rgb (Color[EMask[_Inv]|Emissive]) take
+// the colour from here instead. See fsh_Fog_Enable.
+static void _SetMaterialEmissive( const D3DXVECTOR4 &vEmissive )
+{
+	FDX8_pDev->SetVertexShaderConstant( CV_MAT_EMISSIVE, &vEmissive, 1 );
+#if !FANG_PLATFORM_XB
+	FDX8_pDev->SetPixelShaderConstant( 7, &vEmissive, 1 );
+#endif
+}
+
 //Setup render states such as Blend mode, Alphatest, Ztest, Alpha/Color write and Material Constants
 void _SetRenderStates()
 {
@@ -3782,19 +3814,19 @@ void _SetRenderStates()
 						//If the emissive motif exists then load it into the proper register, note the value must be halved for 2X lighting.
 						((const CFColorMotif *)FSh_pnLightInputRegisters[FSHADERS_LIGHT_REG_EMOTIF])->ComputeColor( &pDestColor );
 	#if FANG_LIGHTING_2X
-						FDX8_pDev->SetVertexShaderConstant(CV_MAT_EMISSIVE, D3DXVECTOR4(pDestColor.fRed*0.5f, pDestColor.fGreen*0.5f, pDestColor.fBlue*0.5f, pDestColor.fAlpha), 1);
+						_SetMaterialEmissive( D3DXVECTOR4(pDestColor.fRed*0.5f, pDestColor.fGreen*0.5f, pDestColor.fBlue*0.5f, pDestColor.fAlpha) );
 	#else
-						FDX8_pDev->SetVertexShaderConstant(CV_MAT_EMISSIVE, D3DXVECTOR4(pDestColor.fRed, pDestColor.fGreen, pDestColor.fBlue, pDestColor.fAlpha), 1);
+						_SetMaterialEmissive( D3DXVECTOR4(pDestColor.fRed, pDestColor.fGreen, pDestColor.fBlue, pDestColor.fAlpha) );
 	#endif
 					}
 					else
 					{
-						FDX8_pDev->SetVertexShaderConstant(CV_MAT_EMISSIVE, D3DXVECTOR4(0,0,0,0), 1);
+						_SetMaterialEmissive( D3DXVECTOR4(0,0,0,0) );
 					}
 				}
 				else
 				{
-					FDX8_pDev->SetVertexShaderConstant(CV_MAT_EMISSIVE, D3DXVECTOR4(0,0,0,0), 1);
+					_SetMaterialEmissive( D3DXVECTOR4(0,0,0,0) );
 				}
 
 				if (_aShaderRenderStates[_nShaderID].nDiffuseReg < 0xff)
