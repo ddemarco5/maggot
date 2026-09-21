@@ -776,10 +776,16 @@ void _InitUserInterface(void)
 	_avtxButtonPurchase[1].ST.Set(fU2,fV1);
 	_avtxButtonPurchase[2].ST.Set(fU1,fV2);
 	_avtxButtonPurchase[3].ST.Set(fU2,fV2);
+	// PC port: these were [1]..[4] - one past the end of this 4-vertex array
+	// (the Leave button below does [0]..[3]). The fifth vertex's colour is
+	// four floats of 1.0f, and in this build's .bss they land on _pShady,
+	// _pBarterSound, _pBoxMeshEntity and _apBarterPts[0] - the 1.0f found in
+	// _pBoxMeshEntity after level 3's failed barter init. Vertex [0] was never
+	// coloured at all, so one corner of the Purchase button was transparent.
+	_avtxButtonPurchase[0].ColorRGBA.OpaqueWhite();
 	_avtxButtonPurchase[1].ColorRGBA.OpaqueWhite();
 	_avtxButtonPurchase[2].ColorRGBA.OpaqueWhite();
 	_avtxButtonPurchase[3].ColorRGBA.OpaqueWhite();
-	_avtxButtonPurchase[4].ColorRGBA.OpaqueWhite();
 
 #if FANG_PLATFORM_DX
 	const f32 fAcceptX = (-272.0f / 272.0f) * fHalfResX;
