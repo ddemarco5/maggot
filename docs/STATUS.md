@@ -758,6 +758,37 @@ Look at `build\Release\ma_win.log` and play level 1:
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
+## Mines 3 direct load, 2026-09-20 (dev autorun, owner watching)
+
+`LAST FILE=wedmmines03`, `SKIP LEVEL SELECT=1`, windowed, `ma_win.exe
+autorun`; ini restored byte-for-byte afterwards, log kept in the session
+scratchpad. **The level loads and plays** (owner confirmed they were in
+it). What the log shows:
+
+- **Mines 3's barter shop is dead.** `NOSOUPFORYOU` is now skipped, and then
+  all 28 shop items fail `CBarterItem::Init`: "Failed to find item 'EUK
+  Laser' in collectables", `EUK Laser 2/3`, `EUK Ripper/Rivet Gun/Rocket/
+  Blaster/Tether/Spew` 1-3, `EUK Scope`, `EUK Scope 2`, `Battery 2`..`6`.
+  `game.cpp:1773` ignores `bartersystem_InitLevel`'s result, so the level
+  carries on without Slim and Shady.
+- **Cause: retail's collectable types are a different enum.** Retail's
+  name table, decoded from `default.xbe` (file 0x348f28, 72 rows of
+  {name VA, type}): 1 Washer, 2 **MegaWasher**, 3 Chip, 4 Pup_Hijump,
+  5 Pup_Speed, 6 Pup_Armor, 7 Pup_Weapon, 8 Pup_Energy, 9 Det Pack,
+  10 Battery, 11 Mega Health, 12 Secret Chip, 13-15 **goffhead, goffleg,
+  gofftorso**, 16-18 Arm Servo L1-L3, **19-41 EUK Laser, EUK Laser 2, EUK
+  Laser 3, EUK Ripper.., EUK Rivet Gun.., EUK Rocket.., EUK Blaster.., EUK
+  Tether.., EUK Spew.. (1-3 each), EUK Scope, EUK Scope 2**, 42-64 Laser
+  L1..Scope L2 (the source's weapon names), 65 Mortar L1, 66 Flamer L1,
+  67 Coring Charge, 68 EMP Grenade, 69 Magma Bomb, 70 Cleaner, 71 Wrench,
+  72 Recruiter Grenade. The source's table stops at Laser L1.. with none of
+  the bold ones. `Battery N` is in no table - retail must parse the number.
+- Also: windowed mode opened a 320x200 client area (`rendering at 640x400,
+  scaled into a 320x200 back buffer`) - a windowed sizing bug. The new
+  offscreen MSAA path worked: `offscreen buffers 640x400, multisample
+  type 8`. `wedmmines03`: 460 mesh shapes, 0 accept/0 cast shadows, same
+  as mines 2.
+
 ## Owner test run 2026-09-20 (mines 2 replayed twice, level 3 not reached)
 
 Owner: level 3 still doesn't load (a save into it gives "problem with the
