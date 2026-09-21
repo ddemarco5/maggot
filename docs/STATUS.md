@@ -758,6 +758,37 @@ Look at `build\Release\ma_win.log` and play level 1:
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
+## Level 3 from a save, 2026-09-20 (owner's run) - cause found and fixed
+
+"There is a problem with the disc" again on loading the level-3 save. The
+log (`ma_win.prev.log` - the owner's next launch only opened and closed, and
+that rotates the logs) reads:
+
+    CWeaponBlaster::Create(): Could not find mesh '(null)'.
+    CWeaponBlaster::Create(): Could not find bone '(null)' on blaster launcher L3.
+    CCollectable::PostPlayerCreationSetup(): Failed to allocate memory for weapon.
+    game::_PostWorldLoadGameInit(): CCollectable::PostPlayerCreationSetup() failed.
+    launcher_LoadFailure() : There was a load failure, entering the failure screen.
+
+"L3" is loop index 3 - `BlasterMil`, not the player's L3. Retail's
+`w_blaster.csv` has only BlasterL1-L3, the Mil variants were cut, their
+props stayed zeroed, and one CWeaponBlaster builds all five variants, so no
+blaster could be created at all. Mines 3 is where the Scatter Blaster first
+appears, and `PostPlayerCreationSetup` pre-builds each weapon the player
+could pick up. "Failed to allocate memory" was never memory. Fixed: variants
+without a table take BlasterL1's properties. The direct load worked
+because no profile meant that path never needed the weapon.
+
+**Owner to check:** load the level-3 save, and play into mines 3 from mines 2
+(the hard crash - probably this failure on a path that does not survive
+it; send `ma_win.log` + `crash.log` if it still happens). The Scatter
+Blaster pickup should work.
+
+**Landmines found by the same sweep** (`port/xbevocab/mapsweep.py`, see
+retail-data-audit.md): `w_staff.csv` does not exist in retail, so the first
+Elite Guard may fail its weapon (and possibly the level); `snd_light.csv`
+does not exist (light bots, no footsteps, non-fatal).
+
 ## Mines 3 direct load, 2026-09-20 (dev autorun, owner watching)
 
 `LAST FILE=wedmmines03`, `SKIP LEVEL SELECT=1`, windowed, `ma_win.exe

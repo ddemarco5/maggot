@@ -19,6 +19,7 @@ and what changed.
 | `entityprops.pl <mst> <src-root> [-v]` | Lists the entity properties ("Max User Properties") retail's levels set that nothing in the source interprets - each one is a line of the level's data the game drops, with "Unknown command" in the log. Prefix-matched families (`goodie1`) and `include` show up as unhandled; they aren't. |
 | `xbadpcm2wav.pl stream <wvs> <wav>` / `bank <mst> <wvb> <dir>` | Retail Xbox ADPCM to .wav, same layout as the engine. |
 | `texdump.py <mst> <name>... [-o dir]` / `--list [substring]` | Retail textures to PNG - the FTexInfo_t header (ftex.h) and the DX8 texel formats, DXT1/3/5 included. Names match with or without the localised `$` and the `.tga`. |
+| `mapsweep.py <mst> <src-root>` | Every `fgamedata_ReadFileUsingMap` in App/ma: the tables its map asks for that retail's CSV does not have. The loader skips a missing table silently and leaves the destination as it was (usually zeroes). `vocabcmp.pl` checks fields, not whether a table exists at all. |
 
 ## Current state
 
@@ -70,6 +71,24 @@ staff beam-impact sound, Rat armor profiles.
 (`[22]` primary PC, `[23]` primary NPC, `[24]` secondary PC, `[25]` secondary NPC).
 The source read `[23]` as the secondary weapon, so the Sentinel machine gun used
 the NPC cannon profile. Now selected by the damager's player index.
+
+**Tables retail cut** (`mapsweep.py`, 2026-09-20):
+- `w_blaster.csv` has only BlasterL1-L3; BlasterMil and BlasterMil_Possessed
+  are gone (the Rivet Gun, Flamer and Spew kept their Mil tables). Zeroed
+  props made every blaster unbuildable and failed level 3's load. Fixed:
+  variants without a table take BlasterL1's properties.
+- `w_staff.csv` does not exist in retail, and the XBE has no StaffL1/ImpactL1
+  vocab. `CWeaponStaff::ClassHierarchyLoadSharedResources` fails without it,
+  so the first level with an Elite Guard is at risk. Retail must read the
+  staff's data from somewhere else (the Elite Guard's bot table gained a
+  staff beam-impact sound) - **not yet fixed**.
+- `snd_light.csv` does not exist (retail has snd_bot/snd_lev/snd_veh
+  instead); light bots log "Could not load 'snd_light.csv'" and have no
+  footsteps. Non-fatal, not yet fixed.
+- `w_emp.csv` GrenMil_Possessed is a hit inside a comment - not real.
+
+**Collectable types:** retail's enum differs - see STATUS ("Mines 3 direct
+load") for the 72-row table decoded from the XBE.
 
 ## Binary formats
 
