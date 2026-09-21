@@ -758,7 +758,61 @@ Look at `build\Release\ma_win.log` and play level 1:
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
-## The object with no shadow on it (2026-09-20, needs one run to settle)
+## Owner test run 2026-09-20 (mines 2 replayed twice, level 3 not reached)
+
+Owner: level 3 still doesn't load (a save into it gives "problem with the
+disc"; replaying mines 2 into it hard-crashes); a black quad follows the
+player in one room; glass vanishes from some angles, but only after an
+explosion in view; MSAA shows no difference side by side.
+
+- **The "level 3" crash was the Quit row (fixed).** Both logs end the same
+  way: mines 2 finishes, the wrappers load, crash in `_MainMenu_DrawOrtho` ->
+  `fdraw_SetTexture` reading 0x3F400023. `ftex_CreateTexture` makes a
+  texture in the current `fres` frame; `wpr_system_End()` releases the
+  wrappers' frame on the way into a level; the static `CFTexInst` survived
+  it and the second visit to the menu drew through freed memory (0.75f,
+  whatever landed there). `wpr_system_End()` now deletes it and resets the
+  statics before the release. Level 3's load itself has **not run yet** in
+  any log. The "problem with the disc" run's log was overwritten (only
+  `ma_win.log` and `.prev.log` are kept) - **next run: load that save first
+  and keep the log.**
+- **MSAA (fixed).** The log said `multisample type 0` with `UNIT FSAA=0.47`
+  in the ini: `RENDER SCALE=2` (and any window whose client area differs
+  from the mode) draws the scene offscreen, and that setup cleared the
+  multisample type to keep the back buffer plain. AA now moves to the
+  offscreen colour/depth pair; since D3D9 can only resolve a multisampled
+  surface 1:1, a plain same-size surface takes the resolve and that is what
+  `_SwapBuffers` scales down. Check: the log's new `fvid: offscreen buffers
+  3840x2160, multisample type N` line, edges with AA on vs off at render
+  scale 2, the frame rate cost, and F12 screenshots.
+- **Black quad (fix to confirm).** `_BuildShadowMtx` fits the frustum with
+  half angle `atan(r/d) * 1.5`; past 90 degrees (light within 0.58 radii
+  of the caster's centre) `_LightPerspective`'s `0.5/tan` collapses or
+  mirrors and the whole map footprint darkens - a square that moves with
+  the caster. A bot carrying its own light has one there permanently. The
+  source already rejected a light within 0.1 ft of the centre; now any
+  light inside the bounding sphere is rejected, and the first eight are
+  logged (`fshadow: light (type N) is X ft from a caster of radius R`). If
+  the quad is gone and those lines appear, confirmed. If it persists, try
+  `SHADOW DISTANCE SCALE=100` to see whether the port's longer shadow
+  distances expose it.
+- **Glass (fix to confirm).** The render sort takes one entry per mesh
+  material from `nWorld_MaxMeshesPerDraw * 4` = 2000; when empty,
+  `_GetDLEntry` returns NULL and the material is silently not drawn. An
+  explosion fills a frame, Hor+ puts more of the room in view than the
+  Xbox's 4:3, and whatever comes after the pool runs dry is lost. Raised to
+  2000 (8000 entries) in `ma_winDlg.cpp`. The log now says once if the pool
+  is ever full, and once when a frame first passes the Xbox's 2000 - **that
+  second line is what confirms it.** If the glass still vanishes with
+  neither line in the log, this was not it; next suspects are a dynamic
+  explosion light changing the glass's shader path, or a render state an
+  explosion effect leaves behind.
+- Also noticed, not fixed: the Xbox scissored each shadow map 2 texels
+  inside its edges (`FANG_PLATFORM_XB` in the shadow render callback); the
+  PC relies on BORDER addressing instead. D3D9 has scissor rects, so parity
+  is available if shadow-edge streaks ever show up.
+
+## The object with no shadow on it (2026-09-20, settled: faithful)
 
 Owner, 2026-09-19: "an object that did not have shadowing cast onto it"
 (the octagonal pad in the mines 2 screenshot). Traced how receiving works,
@@ -786,12 +840,15 @@ mesh shapes per world and logs
     fworld_CreateGameObjects(): 'levelname': N mesh shapes, N accept shadows,
     N cast, N marked no-shadow
 
-**Next run: read that line.** A healthy mix means the pad is data and the
-fix is a per-object override list (or accepting shadows on everything, which
-is a look change, not a port fix). Zero accepting in a level full of props
-means the world-file struct has drifted from retail and the flags land in
-the wrong field - which would also throw off `m_fCullDist2` and the tint
-beside it, so check those in the same pass.
+**Result (owner's run, 2026-09-20):** `WEDMmines02`: 405 mesh shapes, 0
+accept shadows, 0 cast, 0 no-shadow. `wfhu_droid` (the droid-shop wrapper):
+168 shapes, 0 accept, **4 cast** - the four bots on that screen. So the field
+reads correctly (the one place bots are level shapes, they carry the cast
+flag), and retail simply never flagged a single prop in mines 2 to receive
+shadows: only world geometry does, on the Xbox as here. The pad is faithful.
+Making props receive would be a look change - drop the flag test in
+`frs_AddMeshMaterial` the way the volume paths already do - so it belongs
+behind an option if the owner wants it, not in the parity build.
 
 ## Known remaining issues
 
