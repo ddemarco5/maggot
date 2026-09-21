@@ -35,7 +35,8 @@ screenshots; crash/hang logs; 1080p. Sound plays through OpenAL (Automatic
 picked HRTF on the owner's headphones). Level 2 plays through. The main
 menu's "Quit Game" row draws as art matching Campaign and MultiPlayer
 (2026-09-20). MSAA works, including on top of render scale 2
-supersampling, and a save into level 3 loads (2026-09-21). Not yet
+supersampling, and a save into level 3 loads (2026-09-21) Level fog
+works (mines 1, 2026-09-21). Not yet
 retested: playing from mines 2 straight into mines 3.
 
 ## Owner test run 2026-09-13 (two Runs in one shell session)
@@ -760,7 +761,13 @@ Look at `build\Release\ma_win.log` and play level 1:
 
 Samples decoded with the engine's ADPCM layout: see `xbadpcm2wav.pl`.
 
-## Fog (2026-09-21, untested in game)
+## Fog (2026-09-21, confirmed in mines 1)
+
+Owner's screenshot, 2026-09-21: distant rock and the tunnel mouth fade into
+the grey-green haze, near rock keeps its colour, sky, Glitch and HUD are
+untouched. Log: `fvid: back buffer has destination alpha.` Still to see:
+mines 3's height-banded blue fog, glowing parts staying unfogged, and
+anything that newly appears (PassThru_VAlpha).
 
 The PC build never had fog: `fsh_Fog_Enable` in fdx8sh.cpp was hard-wired
 off since the leaked source. 52 retail levels set a `Fog` table (level CSV:
