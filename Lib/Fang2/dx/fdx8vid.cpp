@@ -189,6 +189,8 @@ static IDirect3DSurface8 *_pRealBackBuffer, *_pRealDepthStencil;	// non-NULL whi
 static RECT _OffscreenDestRect;
 static BOOL _bOffscreenLetterbox;
 static D3DTEXTUREFILTERTYPE _nOffscreenFilter;
+static D3DMULTISAMPLE_TYPE _nOffscreenMultisampleType;	// PC port: the AA the player asked for, moved onto the offscreen target
+static IDirect3DSurface8 *_pOffscreenResolve;			// its resolve surface, when it is multisampled
 static D3DPRESENT_PARAMETERS _PresentationParms;
 
 static D3DGAMMARAMP _GammaRamp;
@@ -2289,12 +2291,32 @@ static void _AcquireOffscreenSurfaces( void )
 	}
 
 	D3DSURFACE_DESC BackDesc;
-	IDirect3DSurface8 *pColor = NULL, *pDepth = NULL;
+	IDirect3DSurface8 *pColor = NULL, *pDepth = NULL, *pResolve = NULL;
 
 	FDX8_pSurfBack->GetDesc( &BackDesc );
 
-	if( FAILED( FDX8_pDev->CreateRenderTarget( _nRenderWidth, _nRenderHeight, BackDesc.Format, D3DMULTISAMPLE_NONE, FALSE, &pColor ) ) ||
-		FAILED( FDX8_pDev->CreateDepthStencilSurface( _nRenderWidth, _nRenderHeight, _CurVidModeInfo.nDepthFormat, D3DMULTISAMPLE_NONE, &pDepth ) ) )
+	// The scene is drawn here, so this is where multisampling has to live.
+	// D3D9 will not stretch a multisampled surface - it can only resolve it
+	// 1:1 - so a plain surface of the same size takes the resolve, and that
+	// is what gets scaled into the back buffer (_SwapBuffers). Screenshots
+	// already resolve a multisampled FDX8_pSurfBack (fvid_ScreenGrab).
+	if( _nOffscreenMultisampleType != D3DMULTISAMPLE_NONE )
+	{
+		if( FAILED( FDX8_pDev->CreateRenderTarget( _nRenderWidth, _nRenderHeight, BackDesc.Format, _nOffscreenMultisampleType, FALSE, &pColor ) ) ||
+			FAILED( FDX8_pDev->CreateDepthStencilSurface( _nRenderWidth, _nRenderHeight, _CurVidModeInfo.nDepthFormat, _nOffscreenMultisampleType, &pDepth ) ) ||
+			FAILED( FDX8_pDev->CreateRenderTarget( _nRenderWidth, _nRenderHeight, BackDesc.Format, D3DMULTISAMPLE_NONE, FALSE, &pResolve ) ) )
+		{
+			DEVPRINTF( "fvid: could not multisample (type %d) the %ux%u offscreen buffers - rendering them without AA.\n",
+					   (int)_nOffscreenMultisampleType, _nRenderWidth, _nRenderHeight );
+			FDX8_SAFE_RELEASE( pColor );
+			FDX8_SAFE_RELEASE( pDepth );
+			FDX8_SAFE_RELEASE( pResolve );
+			_nOffscreenMultisampleType = D3DMULTISAMPLE_NONE;
+		}
+	}
+
+	if( !pColor && ( FAILED( FDX8_pDev->CreateRenderTarget( _nRenderWidth, _nRenderHeight, BackDesc.Format, D3DMULTISAMPLE_NONE, FALSE, &pColor ) ) ||
+		FAILED( FDX8_pDev->CreateDepthStencilSurface( _nRenderWidth, _nRenderHeight, _CurVidModeInfo.nDepthFormat, D3DMULTISAMPLE_NONE, &pDepth ) ) ) )
 	{
 		DEVPRINTF( "fvid: could not create %ux%u offscreen buffers - rendering at the back buffer size.\n", _nRenderWidth, _nRenderHeight );
 		FDX8_SAFE_RELEASE( pColor );
@@ -2321,6 +2343,8 @@ static void _AcquireOffscreenSurfaces( void )
 	_pRealDepthStencil = FDX8_pSurfDepthStencil;
 	FDX8_pSurfBack = pColor;
 	FDX8_pSurfDepthStencil = pDepth;
+	_pOffscreenResolve = pResolve;
+	DEVPRINTF( "fvid: offscreen buffers %ux%u, multisample type %d.\n", _nRenderWidth, _nRenderHeight, (int)_nOffscreenMultisampleType );
 	fdx9_SetRenderTarget( FDX8_pDev, FDX8_pSurfBack, FDX8_pSurfDepthStencil );
 }
 
@@ -2340,6 +2364,7 @@ static void _ReleaseOffscreenSurfaces( void )
 	}
 	FDX8_SAFE_RELEASE( _pRealBackBuffer );
 	FDX8_SAFE_RELEASE( _pRealDepthStencil );
+	FDX8_SAFE_RELEASE( _pOffscreenResolve );
 }
 
 // Returns TRUE if successful, or FALSE if a catastrophic error
@@ -2351,12 +2376,19 @@ static BOOL _SwapBuffers( void )
 #if FANG_PLATFORM_WIN
 	if( _pRealBackBuffer )
 	{
-		// PC port: scale the offscreen scene into the back buffer.
+		// PC port: scale the offscreen scene into the back buffer - resolving
+		// it first when it is multisampled, since that can only be copied 1:1.
+		IDirect3DSurface8 *pScene = FDX8_pSurfBack;
+		if( _pOffscreenResolve )
+		{
+			FDX8_pDev->StretchRect( FDX8_pSurfBack, NULL, _pOffscreenResolve, NULL, D3DTEXF_NONE );
+			pScene = _pOffscreenResolve;
+		}
 		if( _bOffscreenLetterbox )
 		{
 			FDX8_pDev->ColorFill( _pRealBackBuffer, NULL, D3DCOLOR_XRGB( 0, 0, 0 ) );
 		}
-		FDX8_pDev->StretchRect( FDX8_pSurfBack, NULL, _pRealBackBuffer, &_OffscreenDestRect, _nOffscreenFilter );
+		FDX8_pDev->StretchRect( pScene, NULL, _pRealBackBuffer, &_OffscreenDestRect, _nOffscreenFilter );
 	}
 
 	if( FDX8_pDev->Present( NULL, NULL, NULL, NULL ) == D3DERR_DEVICELOST )
@@ -2636,9 +2668,12 @@ static BOOL _CreateWindow( void )
 	// the desktop, and a render scale multiplies the mode; either way the scene
 	// is drawn offscreen at the requested size and scaled into the back buffer
 	// (see _AcquireOffscreenSurfaces). The scaling needs a plain back buffer,
-	// so multisampling is dropped - supersampling already antialiases.
+	// so the multisampling the player asked for is applied to the offscreen
+	// target instead - dropping it here is what made the AA setting look
+	// like it did nothing whenever a render scale was set.
 	{
 		u32 nRenderScale = ( Fang_ConfigDefs.nVid_RenderScale == 2 ) ? 2 : 1;
+		_nOffscreenMultisampleType = D3DMULTISAMPLE_NONE;
 		_nRenderWidth = (u32)FVid_Mode.nPixelsAcross * nRenderScale;
 		_nRenderHeight = (u32)FVid_Mode.nPixelsDown * nRenderScale;
 		_bOffscreenWanted = ( _nRenderWidth != _PresentationParms.BackBufferWidth || _nRenderHeight != _PresentationParms.BackBufferHeight );
@@ -2649,8 +2684,11 @@ static BOOL _CreateWindow( void )
 		if( _bOffscreenWanted ) {
 			DEVPRINTF( "fvid: rendering at %ux%u, scaled into a %ux%u back buffer (render scale %u).\n",
 					   _nRenderWidth, _nRenderHeight, _PresentationParms.BackBufferWidth, _PresentationParms.BackBufferHeight, nRenderScale );
+			// Multisampling moves to the offscreen target: that is what the
+			// scene is drawn into, while the back buffer is only the
+			// destination of a StretchRect and has to stay plain.
+			_nOffscreenMultisampleType = FDX8Vid_nBackBufferMultisampleType;
 			FDX8Vid_nBackBufferMultisampleType = D3DMULTISAMPLE_NONE;
-			FVid_Win.fUnitFSAA = 0.0f;
 		}
 	}
 
