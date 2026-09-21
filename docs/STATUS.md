@@ -765,17 +765,35 @@ disc"; replaying mines 2 into it hard-crashes); a black quad follows the
 player in one room; glass vanishes from some angles, but only after an
 explosion in view; MSAA shows no difference side by side.
 
-- **The "level 3" crash was the Quit row (fixed).** Both logs end the same
-  way: mines 2 finishes, the wrappers load, crash in `_MainMenu_DrawOrtho` ->
-  `fdraw_SetTexture` reading 0x3F400023. `ftex_CreateTexture` makes a
-  texture in the current `fres` frame; `wpr_system_End()` releases the
-  wrappers' frame on the way into a level; the static `CFTexInst` survived
-  it and the second visit to the menu drew through freed memory (0.75f,
-  whatever landed there). `wpr_system_End()` now deletes it and resets the
-  statics before the release. Level 3's load itself has **not run yet** in
-  any log. The "problem with the disc" run's log was overwritten (only
-  `ma_win.log` and `.prev.log` are kept) - **next run: load that save first
-  and keep the log.**
+- **Quit row crash (fixed) - not the level 3 crash.** Both logs end the
+  same way: mines 2 finishes, the wrappers load, crash in
+  `_MainMenu_DrawOrtho` -> `fdraw_SetTexture` reading 0x3F400023.
+  `ftex_CreateTexture` makes a texture in the current `fres` frame;
+  `wpr_system_End()` releases the wrappers' frame on the way into a level;
+  the static `CFTexInst` survived it and the second visit to the menu drew
+  through freed memory. `wpr_system_End()` now deletes it and resets the
+  statics before the release. The owner confirmed these two runs went back
+  to the menu after mines 2 and did **not** try level 3 - that crash (and
+  the "problem with the disc" on loading a save into level 3) has no
+  surviving log; only `ma_win.log` and `.prev.log` are kept.
+- **The 1.0f in `_pBoxMeshEntity` (fixed).** Found with `dumpbin /symbols`
+  on `BarterSystem.obj`: `_avtxButtonPurchase[4]` ends at .bss 0x360 and
+  the barter pointers follow. `_InitUserInterface` coloured vertices
+  `[1]..[4]` (a Swingin' Ape off-by-one; the Leave button does `[0]..[3]`),
+  so the fifth vertex's colour - four floats of 1.0f - landed on `_pShady`,
+  `_pBarterSound`, `_pBoxMeshEntity` and `_apBarterPts[0]`. A successful
+  init overwrites all four, and the reset at the top of `_InitBarterLevel`
+  covered the failure path, so it was masked, not the current level 3
+  failure. Vertex `[0]` had no colour (a transparent corner on the Purchase
+  button). A sweep for other constant indices equal to an array's size
+  found nothing else.
+- **Level 3 still to diagnose.** A save gives the disc screen (a load
+  failure handled cleanly) and playing in from mines 2 crashes (the same
+  failure on a path that doesn't survive it) - most likely one fault in
+  `WEDMmines03`'s load. Fastest capture: `LAST FILE=wedmmines03` and
+  `SKIP LEVEL SELECT=1` in `ma_win.ini`, then `ma_win.exe autorun` goes
+  straight to `launcher_StartGame( LAUNCHER_FROM_QUICK_SKIP )` for that
+  level (restore the ini afterwards).
 - **MSAA (fixed).** The log said `multisample type 0` with `UNIT FSAA=0.47`
   in the ini: `RENDER SCALE=2` (and any window whose client area differs
   from the mode) draws the scene offscreen, and that setup cleared the
