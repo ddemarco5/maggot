@@ -1371,6 +1371,23 @@ void wpr_system_End( void ) {
 			eparticlepool_UninitLevel();
 			CGColl::ClearMaterialTable();
 	
+
+			#if FANG_PLATFORM_WIN
+				// PC port: the Quit row's texture was created in this fres frame -
+				// ftex_CreateTexture puts a texture in the frame that is current when
+				// it is called - so it dies with the frame. Its CFTexInst is an
+				// ordinary heap object and has to go first, and the statics have to
+				// forget both: keeping the pointer across the release drew from freed
+				// memory the second time the menu came up (a crash inside
+				// fdx8tex_SetTexture, reading a float that had landed where the
+				// texture used to be).
+				if( _pMMQuitWordTex ) {
+					fdelete( _pMMQuitWordTex );
+					_pMMQuitWordTex = NULL;
+				}
+				_bMMQuitWordTried = FALSE;
+			#endif
+
 			fres_ReleaseFrame( _ResFrame );
 
 			fparticle_KillAllEmitters();
