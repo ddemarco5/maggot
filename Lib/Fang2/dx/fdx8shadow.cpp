@@ -719,6 +719,31 @@ BOOL _BuildShadowMtx(Shadow_Buffer_Data_t *pData, u32 nIdx, u32 nType)
 		pData->vViewUp.Set(1, 0, 0);
 	}
 
+	// PC port: a light inside the caster's bounding sphere cannot be fitted
+	// with a frustum. The half angle below passes 90 degrees once the light
+	// is within 0.58 radii of the centre, the receive projection
+	// (_LightPerspective: 0.5/tan) collapses or mirrors, every receiver
+	// samples the caster's own texels, and the map's whole footprint goes
+	// dark - a hard-edged black square that moves with the caster. A bot
+	// carrying its own light has one there permanently, which is how the
+	// owner saw a black quad following the player's Loader. The check above
+	// only catches a light within 0.1 ft of the centre; this is the same
+	// rule for anywhere inside the bounds. That light still lights the
+	// caster and every other light still shadows it.
+	if ( fMag < pData->pMesh->m_BoundSphere_MS.m_fRadius )
+	{
+#if !FANG_PRODUCTION_BUILD
+		static u32 _nInsideReported = 0;
+		if ( _nInsideReported < 8 )
+		{
+			_nInsideReported++;
+			DEVPRINTF( "fshadow: light (type %u) is %.2f ft from a caster of radius %.2f - inside its bounds, so it casts no shadow of it.\n",
+					   (u32)pData->pLight->m_nType, fMag, pData->pMesh->m_BoundSphere_MS.m_fRadius );
+		}
+#endif
+		return FALSE;
+	}
+
 	pData->fHalfAngRad = fmath_Atan( pData->pMesh->m_BoundSphere_MS.m_fRadius, fMag ) * 1.5f;
 
 	if (pData->fHalfAngRad < 0.000001f)
