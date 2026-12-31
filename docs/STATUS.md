@@ -5,14 +5,45 @@ holds the goals and the steps; this file holds where things actually stand.
 
 ## Where the fork stands
 
-Forked from metal-arms-pc at `ae8acae`. Only the docs have changed since, so
-the code and the build are still upstream's: 32-bit, Visual Studio, Direct3D 9.
+Forked from metal-arms-pc at `ae8acae`. The build is now CMake with Visual
+Studio 2026. No game or engine source has changed, so the code is still
+upstream's: 32-bit, Direct3D 9.
 
 | # | Step | State |
 |---|---|---|
-| 1 | Compile with CMake | **Next.** Not started |
-| 2 | Compile as 64-bit | Not started. Blockers surveyed, see the plan |
+| 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
+| 2 | Compile as 64-bit | **Next.** Not started. Blockers surveyed, see the plan |
 | 3 | DX8 -> Vulkan shim | Not started. Which shim is still open |
+
+<a id="step-1-cmake"></a>
+
+### Step 1: what was checked (2026-12-31)
+
+The reference was the Visual Studio 2022 projects inherited from metal-arms-pc,
+built with the 2026 toolset (v145) because Visual Studio 2022 on this machine has
+no MFC. They needed no source changes. Those projects and their scripts (`msvc/`,
+`port/projgen/`, `port/gen_shaders.ps1`, `port/shasm/validate_shaders.ps1`) have
+since been removed; they are in git history up to commit `ab9e197`.
+
+- **Builds:** Debug and Release, 0 errors, from a tree with no generated files in
+  it. About 12,700 warnings each, the same as the old projects.
+- **Same settings:** the compiler, linker and resource options were compared.
+  What differs only restates compiler defaults, apart from `_DEBUG` now also
+  reaching the resource compiler, which sets the debug flag in the Debug exe's
+  version info.
+- **Same code:** built from the same source folder, all but 4 of 842 object files
+  (421 per configuration) match the old projects' in code and data. `WinPrintf`
+  (Debug) differs by its file name's case. `PauseScreen` (Release), `bot` and
+  `Fworld` (Debug) differ because the compiler's output for them changes with
+  the paths it is given: compiling `PauseScreen.cpp` twice with the same options
+  but another output file name is enough.
+- **Same shaders:** all 123 match the old script's, and all pass the validator.
+- **Runs:** old and new, Debug and Release, each booted into mines 1 for 12 to 25
+  seconds, with the maintainer playing a little in each. The level draws the
+  same way, the logs match apart from timings and streaming waits, and there was
+  no crash log.
+- **Play test:** the maintainer played the CMake build and reported that it went
+  well.
 
 **Canine**, our own engine, has a folder (`Lib/Canine/`) but no code. It starts in
 step 2, with the modules in [`FIRST.md`](../Lib/Canine/FIRST.md). No Fang2 module
@@ -53,7 +84,9 @@ Carried over from metal-arms-pc:
   and retail assets (`assets\`) are in folders beside the repository.
 - Docs, in `docs\`: PORT_PLAN.md, BUILD.md, STATUS.md (this),
   retail-data-audit.md, laser-field-mapping.md, retail-vocab-tables.txt.
-- Port-specific code: `port\` (dx9shim, shasm, crashlog, projgen, xbevocab,
+- Build: `CMakeLists.txt` and `CMakePresets.json`, plus one `CMakeLists.txt` in
+  each of `Lib\SmallAMX\`, `Lib\Fang2\`, `App\ma\` and `port\shasm\`.
+- Port-specific code: `port\` (dx9shim, shasm, crashlog, xbevocab,
   audio, openal, menuart). Engine changes are marked `PC port:` in comments.
 - Engine: `Lib\Fang2\` (original) and `Lib\Canine\` (ours, no code yet).
 
@@ -821,7 +854,7 @@ without). Now on. How it works and what was wrong is in the comment in
 needed an A8R8G8B8 back buffer (was X8R8G8B8) and a fog carrier a PC
 ps.1.1 `texcoord` can read (the Xbox read q as alpha; PC gives alpha 1),
 and the PC shader copies had lost the Xbox's fog clamps and five fog
-multiplies. `port/shasm/validate_shaders.ps1` passes all 122 shaders
+multiplies. The shader validator passes all 122 shaders
 through the D3D9 runtime - use it after any shader edit.
 
 **Owner to check:**

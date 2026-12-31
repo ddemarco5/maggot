@@ -1,3 +1,0 @@
-../Lib/SmallAMX/amx.c
-../Lib/SmallAMX/amxcons.c
-../Lib/SmallAMX/amxcore.c

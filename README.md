@@ -24,7 +24,7 @@ The first three steps, in this order:
 
 | # | Step | State |
 |---|---|---|
-| 1 | Set up CMake and compile successfully with it | Not started |
+| 1 | Set up CMake and compile successfully with it | Done |
 | 2 | Compile as 64-bit | Not started |
 | 3 | Install a DirectX 8 -> Vulkan shim | Not started |
 
@@ -34,8 +34,8 @@ Canine. Canine starts in step 2, as a drop-in replacement. Modernising its
 interfaces, removing the old Fang2 code and bringing the rest of the code up to
 C++23 come later.
 
-Until those land, the code is what was forked: a 32-bit Windows program, built
-with Visual Studio, that draws through Direct3D 9.
+Apart from the build, the code is still what was forked: a 32-bit Windows
+program that draws through Direct3D 9.
 
 ## What works
 
@@ -63,17 +63,17 @@ fixed but untested, and what is known to be broken.
 You need **your own copy of the Xbox game's files**: the master file
 `mettlearms_xb.mst` and the files beside it. No game data is included here.
 
-Today's build needs Windows 10/11, Visual Studio 2022 with MFC, and a
-Direct3D 9 capable GPU. From the repository root:
+The build needs Windows 10/11, Visual Studio 2026 with MFC, CMake 4.2 or newer
+and a Direct3D 9 capable GPU. From the repository root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File port\gen_shaders.ps1
-msbuild msvc\ma.sln /p:Configuration=Release /p:Platform=Win32 /m
+cmake --preset win32
+cmake --build --preset release
 ```
 
 The output goes to a `build` folder beside the repository, not inside it.
 [`docs/BUILD.md`](docs/BUILD.md) has the prerequisites, folder layout, logs
-and shader validator. Step 1 of the roadmap replaces this build with CMake.
+and shader validator.
 
 ## Repository layout
 
@@ -85,7 +85,8 @@ and shader validator. Step 1 of the roadmap replaces this build with CMake.
   shader assembler and validator, crash logging, OpenAL Soft, and the
   retail-data tools
 - `docs/` - the plan, status, build notes and retail data audit
-- `msvc/` - the Visual Studio solution (generated; see `docs/BUILD.md`)
+- `CMakeLists.txt`, `CMakePresets.json` - the build. Each library has its own
+  `CMakeLists.txt` listing what is compiled
 
 ## Legal
 

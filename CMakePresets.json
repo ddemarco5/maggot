@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 4, "minor": 2, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "win32",
+      "displayName": "Windows 32-bit, Visual Studio 2026",
+      "description": "Builds in a 'build' folder beside the repository, where the game expects ../../assets to be.",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "Win32",
+      "toolset": "v145",
+      "binaryDir": "${sourceParentDir}/build",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "displayName": "Release (to play)", "configurePreset": "win32", "configuration": "Release" },
+    { "name": "debug", "displayName": "Debug (to diagnose)", "configurePreset": "win32", "configuration": "Debug" },
+    {
+      "name": "validate-shaders",
+      "displayName": "Check every shader against Direct3D 9",
+      "configurePreset": "win32",
+      "configuration": "Release",
+      "targets": [ "validate_shaders" ]
+    }
+  ]
+}

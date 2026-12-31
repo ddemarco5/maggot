@@ -26,7 +26,7 @@ modern interfaces, and [C++23](#later-c23) for the code Canine has not replaced.
 |---|---|---|
 | Aim | Faithful "hypothetical 2003 PC port" | Modern, portable codebase |
 | Engine | Fang2, patched in place | Fang2, replaced module by module by Canine |
-| Build | Generated VS2022 projects | CMake |
+| Build | Generated VS2022 projects | CMake, with VS2026 |
 | Architecture | 32-bit only | 64-bit |
 | Graphics | DX8 calls mapped onto Direct3D 9 | DX8 calls mapped onto Vulkan |
 | 64-bit and Vulkan | Left to a later, separate project | Two of the first three steps |
@@ -202,7 +202,10 @@ linking. The plan for it is in [step 2](#pawn).
 
 ## Step 1: compile with CMake
 
-Reproduce today's 32-bit build first and change nothing else, so any difference
+**State:** done on 2026-12-31. [`STATUS.md`](STATUS.md#step-1-cmake) has what was
+checked. The old projects and scripts named below have been removed.
+
+Reproduce the inherited 32-bit build first and change nothing else, so any difference
 is the build system's fault.
 
 **To carry over** (settings live in `port/projgen/genvcx.ps1` and
@@ -214,13 +217,13 @@ is the build system's fault.
 - Compiler settings the 2003 code relies on: conformance mode off,
   `/Zc:wchar_t-`, multi-byte character set, exceptions off, MFC as a DLL
   (`_AFXDLL`), and the `_FANGDEF_*` defines.
-- The language standard. Today's projects set none, so they get MSVC's C++14
+- The language standard. The old projects set none, so they got MSVC's C++14
   default. Set that explicitly, per target, so Canine can use C++23 later.
 - `/SAFESEH:NO`, because the bundled Bink and Intel JPEG libraries have no
   SAFESEH data. It applies to 32-bit only.
 - Shader generation as a build step: compile `port/shasm/shasm.cpp` as a host
-  tool, then assemble 68 pixel and 55 vertex shaders. Today this is a separate
-  script with the VS2022 Community path written into it.
+  tool, then assemble 68 pixel and 55 vertex shaders. In the old build this is a
+  separate script with the VS2022 Community path written into it.
 - Staging `binkw32.dll`, `soft_oal.dll` and `data\quitword.tga` beside the
   executable.
 

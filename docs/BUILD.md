@@ -1,20 +1,19 @@
 # Building maggot
 
-This describes the build as it is today: the Visual Studio solution inherited
-from metal-arms-pc, 32-bit Windows only. CMake replaces it in step 1 of
-[`PORT_PLAN.md`](PORT_PLAN.md), 64-bit follows in step 2, and this file should
-change with each. Step 2 also adds a second engine library, Canine, built from
-`Lib\Canine\` and linked together with Fang2. It has no code yet. FFmpeg is
-planned to replace Bink for movies, also in step 2.
+The build is CMake, for 32-bit Windows only. 64-bit follows in step 2 of
+[`PORT_PLAN.md`](PORT_PLAN.md), and this file should change with it. Step 2
+also adds a second engine library, Canine, built from `Lib\Canine\` and linked
+together with Fang2. It has no code yet. FFmpeg is planned to replace Bink for
+movies, also in step 2.
 
 ## Prerequisites
 
-- Visual Studio 2022 with Desktop development with C++ and
-  **C++ MFC for latest v143 build tools (x86 & x64)** (the shell `ma_win`
+- Visual Studio 2026 with Desktop development with C++ and
+  **C++ MFC for the v145 build tools (x86 & x64)** (the shell `ma_win`
   is an MFC dialog app, and two engine files include MFC headers). Without it
-  the build stops at `Cannot open include file: 'afxwin.h'`. The shader scripts look for the Community edition in
-  its default folder; for another edition, edit `$vsDevCmd` in
-  `port\gen_shaders.ps1` and `port\shasm\validate_shaders.ps1`.
+  the build stops at `Cannot open include file: 'afxwin.h'`.
+- CMake 4.2 or newer, the first version that knows Visual Studio 2026. The copy
+  that comes with Visual Studio will do.
 - Windows 10/11 SDK (d3d9, dsound, dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -39,43 +38,54 @@ has to be unpacked first, for example with extract-xiso.
 
 ## Steps
 
-Run these from the repository root, in a Developer PowerShell so `msbuild` is
-on the path.
+Run these from the repository root. Any terminal with `cmake` on the path will
+do.
 
-1. Generate the compiled shader headers (once, or after editing `.nvp/.nvv/.vsh`):
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File port\gen_shaders.ps1
-   ```
-
-   Builds `port\shasm\shasm.exe` (a ps.1.1/vs.1.1 assembler replacing
-   NVIDIA's nvasm) and generates 123 shaders in `Lib\Fang2\dx\`: 122
-   `CompiledPShader*/VShader*` headers plus `win\fdxsh_psprite.cvs`.
-
-   After editing a shader, also run it past the real Direct3D 9 runtime -
-   the game creates shaders at startup and a rejected one fails silently:
+1. Configure (once; later builds redo it by themselves when needed):
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File port\shasm\validate_shaders.ps1
+   cmake --preset win32
    ```
 
-   It builds `shvalid.cpp` and should report `0/123 shaders failed
-   validation`; a failing vertex shader is narrowed to its first rejected
-   instruction.
+   This also writes a solution, `..\build\maggot.slnx`, for working in Visual
+   Studio. Don't edit it or its projects: change the `CMakeLists.txt` files.
 
-2. Build (Release to play, Debug to diagnose - FASSERTs and /RTCu are Debug-only):
+2. Build (Release to play, Debug to diagnose - FASSERTs and /RTC1 are Debug-only):
 
    ```powershell
-   msbuild msvc\ma.sln /p:Configuration=Release /p:Platform=Win32 /m
+   cmake --build --preset release
    ```
 
-   Outputs land in `..\build\<Configuration>\` (`ma_win.exe`, `fang2win.lib`,
-   `smallamx.lib`); intermediates in `..\build\obj\`. A post-build step copies
+   ```powershell
+   cmake --build --preset debug
+   ```
+
+   `ma_win.exe` and its `.pdb` land in `..\build\<Configuration>\`, everything
+   else elsewhere in `..\build\`. A post-build step copies
    `binkw32.dll` (movies), `soft_oal.dll` (OpenAL Soft, sound output) and
    `data\quitword.tga` (the menu's Quit row) beside the exe. Without
    `soft_oal.dll` the game still runs, on the DirectSound path.
 
-3. Runtime: `ma_win.exe` finds `..\..\assets\mettlearms_xb.mst` by itself.
+   Expect about 12,700 warnings from a full build, nearly all C5208 and C4091
+   from the 2003 headers.
+
+   Shaders are part of the build. It compiles `port\shasm\shasm.cpp` (a
+   ps.1.1/vs.1.1 assembler replacing NVIDIA's nvasm), then assembles 123 shaders
+   from `Lib\Fang2\dx\` into `..\build\Lib\Fang2\shaders\`: 122
+   `CompiledPShader*/VShader*` headers plus `win\fdxsh_psprite.cvs`. An edited
+   shader is assembled again by the next build.
+
+3. After editing a shader, also run it past the real Direct3D 9 runtime - the
+   game creates shaders at startup and a rejected one fails silently:
+
+   ```powershell
+   cmake --build --preset validate-shaders
+   ```
+
+   It should report `0/123 shaders failed validation`; a failing vertex shader
+   is narrowed to its first rejected instruction.
+
+4. Runtime: `ma_win.exe` finds `..\..\assets\mettlearms_xb.mst` by itself.
    Loose `.wvs` streams and movies are read from the master file's directory.
    `ma_win.ini` sits beside the exe; the log is teed to `ma_win.log` (previous
    run kept as `ma_win.prev.log`); crash and hang reports go to `crash.log` /
@@ -83,10 +93,12 @@ on the path.
 
 ## Project structure
 
-- `msvc\` - VS2022 solution + projects, generated by
-  `port\projgen\genvcx.ps1` from the `*_src.txt` lists. Edit those and
-  run `port\projgen\regen.ps1` (it holds each project's settings)
-  rather than hand-editing a vcxproj. Both folders go once CMake replaces them.
+- `CMakeLists.txt` - compiler settings shared by the engine and the game, with
+  the reason for each
+- `Lib\SmallAMX\`, `Lib\Fang2\`, `App\ma\`, `port\shasm\` - one `CMakeLists.txt`
+  each. To add or remove a source file, edit the list in the one it belongs to.
+  Windows-only sources are in a list of their own
+- `CMakePresets.json` - the commands above
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 3
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)
 - `port\crashlog\` - crash/hang capture
@@ -94,7 +106,5 @@ on the path.
 - `port\xbevocab\` - retail-data tools (see [`retail-data-audit.md`](retail-data-audit.md))
 - `port\audio\` - `xbadpcm2wav.pl`, retail audio to .wav
 - `port\openal\` - OpenAL Soft 1.25.2 headers and DLL (see its README)
-- Generated (gitignored): `CompiledPShader*.h`, `CompiledVShader*.h`,
-  `fdxsh_psprite.cvs`, `shasm.exe`, `shvalid.exe`
 - `make_ma.bat` and the `.dsp`/`.vcproj` files under `App\` and `Lib\` are the
   studio's originals and are not used
