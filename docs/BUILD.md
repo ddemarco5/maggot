@@ -3,7 +3,9 @@
 This describes the build as it is today: the Visual Studio solution inherited
 from metal-arms-pc, 32-bit Windows only. CMake replaces it in step 1 of
 [`PORT_PLAN.md`](PORT_PLAN.md), 64-bit follows in step 2, and this file should
-change with each.
+change with each. Step 2 also adds a second engine library, Canine, built from
+`Lib\Canine\` and linked together with Fang2. It has no code yet. FFmpeg is
+planned to replace Bink for movies, also in step 2.
 
 ## Prerequisites
 

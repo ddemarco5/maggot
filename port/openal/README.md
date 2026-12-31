@@ -10,6 +10,8 @@ load. Step 2 of [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md) needs the 64-bit
 `soft_oal.dll` added, with its hash in the table below. Until then a 64-bit
 build would fall back to DirectSound.
 
+1.25.2 was still the latest stable release when last checked, on 2026-12-31.
+
 | | |
 |---|---|
 | Version | 1.25.2 (2026-05-12) |

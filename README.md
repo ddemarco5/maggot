@@ -14,6 +14,9 @@ Its goals are to:
 - **Build with CMake**, set up for cross-platform builds.
 - **Remove the 32-bit dependency**, so the game compiles and runs as a 64-bit
   program.
+- **Grow our own engine, Canine**: parts of the original Fang2 engine that need
+  more than a simple change are rewritten in Canine, module by module. The game
+  keeps using Fang2 for everything else. Game code stays separate, in `App/ma/`.
 
 ## Roadmap
 
@@ -26,8 +29,10 @@ The first three steps, in this order:
 | 3 | Install a DirectX 8 -> Vulkan shim | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
-known to be in the way, and what counts as done. Bringing the code up to C++23,
-one section at a time, is a later goal and not part of these steps.
+known to be in the way, and what counts as done, along with the rules for
+Canine. Canine starts in step 2, as a drop-in replacement. Modernising its
+interfaces, removing the old Fang2 code and bringing the rest of the code up to
+C++23 come later.
 
 Until those land, the code is what was forked: a 32-bit Windows program, built
 with Visual Studio, that draws through Direct3D 9.
@@ -74,6 +79,8 @@ and shader validator. Step 1 of the roadmap replaces this build with CMake.
 
 - `App/`, `Lib/` - the original game and Fang2 engine source, with the port's
   changes (marked `PC port:` in comments)
+- `Lib/Canine/` - our own engine, next to `Lib/Fang2/`. No code yet; see
+  [`FIRST.md`](Lib/Canine/FIRST.md) for where it starts
 - `port/` - the port's own code and tools: the DirectX 8-on-9 layer, a
   shader assembler and validator, crash logging, OpenAL Soft, and the
   retail-data tools

@@ -7,7 +7,9 @@ and what changed.
 
 **64-bit:** every layout and size here was checked for a 32-bit build. The files
 also store pointers as 4 bytes, so a 64-bit build cannot cast most of them onto
-the same structs. See step 2 of [`PORT_PLAN.md`](PORT_PLAN.md).
+the same structs. The plan is for Canine, our own engine, to read these layouts
+and build separate in-memory structs, so what is recorded here stays the
+reference for the disc side. See step 2 of [`PORT_PLAN.md`](PORT_PLAN.md).
 
 ## Tools (`port/xbevocab/`, `port/audio/`)
 

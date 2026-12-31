@@ -14,14 +14,27 @@ the code and the build are still upstream's: 32-bit, Visual Studio, Direct3D 9.
 | 2 | Compile as 64-bit | Not started. Blockers surveyed, see the plan |
 | 3 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
+**Canine**, our own engine, has a folder (`Lib/Canine/`) but no code. It starts in
+step 2, with the modules in [`FIRST.md`](../Lib/Canine/FIRST.md). No Fang2 module
+has been replaced yet; list them here as they are:
+
+| Module | Canine files | Replaces | State |
+|---|---|---|---|
+| *(none yet)* | | | |
+
 ## Working rules
 
 - **Coding assistants never commit.** Make one self-contained change, verify
   it, and report back. The maintainer reviews it, commits it, and says what
   comes next.
 - Take the steps in order, and don't mix them in one change.
-- C++23 compliance is a later phase, done one section at a time. It is not a
-  goal of the three steps, so don't mix it into them.
+- Fix Fang2 in place when the change is simple. Otherwise rewrite the module in
+  Canine, following the rules for a swap in the plan: a whole module, drop-in,
+  with the old files kept, marked deprecated and not built.
+- Game code stays in `App/ma` and never moves into Canine.
+- Canine's `.cpp` files are C++23; headers shared with Fang2 or the game stay
+  C++14. Bringing the remaining old code up to C++23 is a later phase, so don't
+  mix it into the three steps.
 - Say what was verified and how. Building is not the same as running,
   especially for 64-bit.
 - Retail data is ground truth; check it with the tools in
@@ -42,6 +55,7 @@ Carried over from metal-arms-pc:
   retail-data-audit.md, laser-field-mapping.md, retail-vocab-tables.txt.
 - Port-specific code: `port\` (dx9shim, shasm, crashlog, projgen, xbevocab,
   audio, openal, menuart). Engine changes are marked `PC port:` in comments.
+- Engine: `Lib\Fang2\` (original) and `Lib\Canine\` (ours, no code yet).
 
 ---
 
