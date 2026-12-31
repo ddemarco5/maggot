@@ -6,6 +6,10 @@ set(CANINE_SOURCES
     # CPU, and later the timer and other parts of the system underneath
     system/fcpu.cpp
 
+    # Layouts of the game's files, and a safe way to read them
+    disc/fdisc_font.cpp
+    disc/fdisc_tex.cpp
+
     # Maths
     math/fmath.cpp
     math/fmath_geo.cpp
@@ -17,6 +21,7 @@ set(CANINE_SOURCES
 add_library(canine STATIC ${CANINE_SOURCES})
 
 target_include_directories(canine PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/disc
     ${CMAKE_CURRENT_SOURCE_DIR}/math
     ${CMAKE_CURRENT_SOURCE_DIR}/system)
 

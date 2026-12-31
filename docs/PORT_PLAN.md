@@ -29,10 +29,10 @@ modern interfaces, and [C++23](#later-c23) for the code Canine has not replaced.
 | Build | Generated VS2022 projects | CMake, with VS2026 |
 | Architecture | 32-bit only | 64-bit |
 | Graphics | DX8 calls mapped onto Direct3D 9 | DX8 calls mapped onto Vulkan |
-| 64-bit and Vulkan | Left to a later, separate project | Two of the first three steps |
+| 64-bit and Vulkan | Left to a later, separate project | Two of the first four steps |
 
 What carries over: retail Xbox data is still ground truth, game logic still
-runs on the fixed 60 Hz tick, and the port's fixes all stay. None of the three
+runs on the fixed 60 Hz tick, and the port's fixes all stay. None of the four
 steps below is meant to change how the game looks or plays, so the inherited
 32-bit Direct3D 9 build is the reference to compare against.
 
@@ -204,7 +204,7 @@ Which build to use:
 Pawn 4.2.7707 (October 2026) is the latest release. Development has moved to
 [Codeberg](https://codeberg.org/compuphase/pawn); the GitHub repository is
 archived. The licence is Apache 2.0, with an exception that allows static
-linking. The plan for it is in [step 2](#pawn).
+linking. The plan for it is in [step 3](#pawn).
 
 ## Step 1: compile with CMake
 
@@ -235,7 +235,7 @@ is the build system's fault.
 
 **For cross-platform use later:** keep Windows-only sources, libraries and
 flags in clearly separated blocks. A non-Windows build cannot link until the
-pieces under [After step 3](#after-step-3) are replaced, so it is not part of
+pieces under [After step 4](#after-step-4) are replaced, so it is not part of
 this step.
 
 **Canine is not part of this step.** Its target is added with its first module,
@@ -251,68 +251,18 @@ Compiling is only half of it. Casting a pointer through `u32` is a warning
 (C4311, C4312), not an error, so code can build cleanly and then crash. Treat
 this as two milestones: **2a** it compiles and links, **2b** it runs.
 
+This step is only about getting the game running as a 64-bit program. The script VM
+keeps its 32-bit cells until [step 3](#pawn), which the [2 GB limit](#2gb-limit)
+should make possible.
+
 This is where Canine starts. For each blocker below, use the table in
 [When code moves to Canine](#when-code-moves-to-canine) to decide between a fix
 in place and a rewrite.
 
 **Swap modules while the build is still 32-bit.** Loaders that separate disc and
-memory layouts, script handles and maths without assembly all work in a 32-bit
-build too. Each swap can then be checked against the reference build on its own,
-before the switch to x64 changes everything at once.
-
-<a id="pawn"></a>
-
-### Move the script VM to Pawn
-
-SmallAMX is the 2002 runtime of a language called Small, which was later renamed
-[Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Canine
-uses current Pawn as its script runtime instead of rewriting the old one. Do
-this while the build is still 32-bit, so both runtimes can be compared.
-
-**The catch:** current Pawn cannot load the disc's scripts as they are. It
-accepts only compiled-file version 11. All 200 retail scripts are version 5, and
-their source is not in this repository, so they can't simply be recompiled.
-
-**The way round it:** convert each script as it loads. Retail uses only 55
-different instructions, and each one has a match in Pawn 4.2 or a short
-replacement. Checked on 2026-12-31 by reading Pawn's source and decoding all 200
-scripts: every jump, call, case table and address passes the checks Pawn makes
-when it loads a file, and every native function they call is registered. No
-converted script has been run yet.
-
-1. **Add Pawn 4.2** in its own folder under `Lib/Canine/`, unmodified and built as
-   C. Only the runtime (`amx.c` and its headers) is needed; retail's scripts use
-   none of Pawn's own function libraries. Set `PAWN_CELL_SIZE` to 32 explicitly,
-   because 64-bit builds default to 64 and retail's scripts need 32.
-2. **Write the converter** in Canine. It has to:
-   - unpack the compressed code, and build the new header and name table;
-   - renumber the instructions, and drop the line-number ones. `STACK` leaves a
-     different value in a register than it used to, but no retail script reads it;
-   - make jumps, calls and case tables relative instead of absolute;
-   - put a `HALT` at address 0, where Pawn 4 returns to when a script function
-     ends. Retail's scripts have a function there.
-3. **Adapt `FScript*`** to the new interface:
-   - arguments are pushed one by one before `amx_Exec`;
-   - a script won't start if any native it lists is unregistered, so missing
-     ones need a stub that reports and returns 0, as today;
-   - `amx_GetAddr` is gone, so Canine supplies its own. Converted scripts pass
-     natives an offset into script data, where Pawn 4's compiler passes an
-     address.
-4. **Replace pointers with handles.** Pawn does not solve this one: natives still
-   pass engine objects through 32-bit cells. See
-   [below](#in-the-way-of-running-2b).
-5. **Compare the two runtimes.** Run all 200 scripts through both with stub
-   natives, and check that they make the same calls with the same arguments.
-   Then play level 1.
-
-**Done when:** the 32-bit build runs retail's scripts on Pawn, the comparison
-matches, and SmallAMX is out of the build.
-
-**Watch for:** Pawn's own CMake file forces a 32-bit build on macOS, citing 64-bit
-issues. Test 32-bit cells in a 64-bit program early.
-
-**Left for later:** new scripts written for Pawn 4. They would need natives to
-accept addresses as well as offsets.
+memory layouts and maths without assembly both work in a 32-bit build too. Each
+swap can then be checked against the reference build on its own, before the switch
+to x64 changes everything at once.
 
 ### In the way of compiling and linking (2a)
 
@@ -345,7 +295,123 @@ far in:
 The engine loaders go to Canine. The AI graph is game code, so it is fixed
 where it is, in the same way.
 
-**The script VM stores pointers in 32-bit cells.** Two separate problems:
+**Game data tables assume structs have no gaps.** About 175 tables in 124 files
+describe a struct field by field, and `fgamedata.cpp` writes the fields back to
+back. In 64-bit the compiler leaves gaps so that pointers sit on 8-byte
+addresses, so every field after a gap would land in the wrong place. It also
+stores some pointers through a `u32 *`, which fills only half of an 8-byte one.
+Found by reading the code. The x64 build crashes earlier in the same file, on the
+pointers.
+
+**General pointer arithmetic through `u32`**, notably in `flinklist.cpp`,
+`fang.cpp`, `fheap.cpp` and the collision code. Many of these are simple fixes
+in place.
+
+**`long` is 64-bit on 64-bit Linux and macOS** but not on Windows.
+`fangtypes.h` defines `cu32` and `cs32` as `long`, which will be wrong there.
+
+<a id="2b-pieces"></a>
+
+#### The pieces
+
+2b is done in eight pieces, in the order the game needs them as it starts. Each is
+reviewed and committed on its own.
+
+| # | Piece | Main files | State |
+|---|---|---|---|
+| 1 | The [2 GB limit](#2gb-limit), the shared file reader in Canine, textures and fonts | `CMakeLists.txt`, `dx/fdx8tex.cpp`, `ftext.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-1) |
+| 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | |
+| 3 | Meshes, collision and shader registers. Registers hold pointers in 32-bit slots, so the slots have to widen | `dx/fdx8load.cpp`, `fshaders.cpp`, `Fmesh.cpp`, `dx/fdx8sh.cpp` | |
+| 4 | Animations and camera animations | `fanim.cpp`, `fcamanim.cpp` | |
+| 5 | World and visibility data | `Fworld.cpp`, `fvis.cpp` | |
+| 6 | Sound banks, sound effects and particles | `dx/fdx8audio.cpp`, `fsndfx.cpp`, `fparticle.cpp` | |
+| 7 | AI pathfinding data. A level should mostly run from here | `App/ma/Ai/AIGraph.cpp`, `AIMain.cpp` | |
+| 8 | Pointers cut to 32 bits: about 1,230 lines in 124 files, so several commits. The script natives' casts wait for [step 3](#pawn) | Throughout | |
+
+More may turn up as the game gets further.
+
+**How the loaders are fixed (pieces 1 to 7).** Canine describes each file's layout
+as it is on disc, with 4-byte offsets where the old structs had pointers, and
+reads it with bounds checks. The Fang2 loader then fills its existing struct from
+that instead of treating the file as the struct. The 32-bit build uses the same
+code, so old and new loading can be compared there on retail's data. The AI graph
+is game code and is fixed in `App/ma`.
+
+<a id="2gb-limit"></a>
+
+**The 2 GB limit is temporary.** The 64-bit game is linked with
+`/LARGEADDRESSAWARE:NO`, which keeps all of its memory below 2 GB, where a pointer
+cut to 32 bits still works. Without it the game crashes in its first memory
+allocation, before any loader runs. It hides the cut pointers rather than fixing
+them, so new code must not rely on it. It stays until the end of
+[step 3](#pawn): even with every other cut pointer fixed, scripts still hold
+objects in 32-bit cells.
+
+**Done when:** the x64 build loads retail data and plays level 1 like the
+32-bit build, with the 2 GB limit still on.
+
+<a id="pawn"></a>
+
+## Step 3: move the script VM to Pawn
+
+SmallAMX is the 2002 runtime of a language called Small, which was later renamed
+[Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Canine
+uses current Pawn as its script runtime instead of rewriting the old one. It
+comes after step 2, once the game runs as 64-bit. The 32-bit build still works
+then, so both runtimes can be compared there first.
+
+**The catch:** current Pawn cannot load the disc's scripts as they are. It
+accepts only compiled-file version 11. All 200 retail scripts are version 5, and
+their source is not in this repository, so they can't simply be recompiled.
+
+**The way round it:** convert each script as it loads. Retail uses only 55
+different instructions, and each one has a match in Pawn 4.2 or a short
+replacement. Checked on 2026-12-31 by reading Pawn's source and decoding all 200
+scripts: every jump, call, case table and address passes the checks Pawn makes
+when it loads a file, and every native function they call is registered. No
+converted script has been run yet.
+
+1. **Add Pawn 4.2** in its own folder under `Lib/Canine/`, unmodified and built as
+   C. Only the runtime (`amx.c` and its headers) is needed; retail's scripts use
+   none of Pawn's own function libraries. Set `PAWN_CELL_SIZE` to 32 explicitly,
+   because 64-bit builds default to 64 and retail's scripts need 32.
+2. **Write the converter** in Canine. It has to:
+   - unpack the compressed code, and build the new header and name table;
+   - renumber the instructions, and drop the line-number ones. `STACK` leaves a
+     different value in a register than it used to, but no retail script reads it;
+   - make jumps, calls and case tables relative instead of absolute;
+   - put a `HALT` at address 0, where Pawn 4 returns to when a script function
+     ends. Retail's scripts have a function there.
+3. **Adapt `FScript*`** to the new interface:
+   - arguments are pushed one by one before `amx_Exec`;
+   - a script won't start if any native it lists is unregistered, so missing
+     ones need a stub that reports and returns 0, as today;
+   - `amx_GetAddr` is gone, so Canine supplies its own. Converted scripts pass
+     natives an offset into script data, where Pawn 4's compiler passes an
+     address.
+4. **Replace pointers with handles.** Pawn does not solve this one: natives still
+   pass engine objects through 32-bit cells. See [below](#script-pointers).
+5. **Compare the two runtimes.** Run all 200 scripts through both with stub
+   natives, and check that they make the same calls with the same arguments.
+   Then play level 1, 32-bit and 64-bit.
+6. **Remove the [2 GB limit](#2gb-limit)** from the 64-bit build, and check that
+   nothing else still depended on it.
+
+**Done when:** both builds run retail's scripts on Pawn, the comparison matches,
+SmallAMX is out of the build, and the x64 build plays level 1 without the 2 GB
+limit.
+
+**Watch for:** Pawn's own CMake file forces a 32-bit build on macOS, citing 64-bit
+issues. Test 32-bit cells in a 64-bit program early.
+
+**Left for later:** new scripts written for Pawn 4. They would need natives to
+accept addresses as well as offsets.
+
+<a id="script-pointers"></a>
+
+### Pointers in script cells
+
+The VM stores pointers in 32-bit cells. Two separate problems:
 
 - `Lib/SmallAMX/amx.c` relocates jump targets and native function addresses
   into 32-bit slots in the script image.
@@ -355,22 +421,12 @@ where it is, in the same way.
   cells, so cells cannot simply be widened. A handle table is the obvious
   replacement.
 
-Moving to [Pawn](#pawn) solves the first: it stores native addresses in two halves
-and keeps jumps relative. The second is still ours to fix. The handle table goes
-in Canine; the natives in `App/ma` stay there and switch from casts to handles.
+Moving to Pawn solves the first: it stores native addresses in two halves and
+keeps jumps relative. The second is still ours to fix. The handle table goes in
+Canine; the natives in `App/ma` stay there and switch from casts to handles.
 Retail's files on disc stay as they are.
 
-**General pointer arithmetic through `u32`**, notably in `flinklist.cpp`,
-`fang.cpp`, `fheap.cpp` and the collision code. Many of these are simple fixes
-in place.
-
-**`long` is 64-bit on 64-bit Linux and macOS** but not on Windows.
-`fangtypes.h` defines `cu32` and `cs32` as `long`, which will be wrong there.
-
-**Done when:** the x64 build loads retail data and plays level 1 like the
-32-bit build.
-
-## Step 3: DX8 -> Vulkan shim
+## Step 4: DX8 -> Vulkan shim
 
 The engine is written against the DirectX 8 API. Today `port/dx9shim/` maps
 that onto Direct3D 9: the DX8 type names are aliases for the DX9 ones, and
@@ -404,9 +460,9 @@ rewrite. If it does, that part goes to Canine under the same rules.
 runtime, and matches the reference build side by side (shadows, fog, MSAA,
 render scale, movies, menus).
 
-## After step 3
+## After step 4
 
-Still tied to Windows or to legacy middleware once the three steps are done.
+Still tied to Windows or to legacy middleware once the four steps are done.
 All of it has to be replaced or made optional before a non-Windows build can
 work. None of it is scheduled yet. The engine pieces are candidates for Canine;
 the shell is game code.

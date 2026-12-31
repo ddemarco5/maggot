@@ -1,4 +1,4 @@
-# The 2002 script VM. Pawn replaces it in step 2 (docs/PORT_PLAN.md).
+# The 2002 script VM. Pawn replaces it in step 3 (docs/PORT_PLAN.md).
 add_library(smallamx STATIC
     amx.c
     amxcons.c

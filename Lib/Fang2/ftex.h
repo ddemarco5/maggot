@@ -734,6 +734,11 @@ extern BOOL ftex_IsPointerValid( const FTexDef_t *pTexDef, BOOL bNullPointerIsVa
 extern FTexDef_t *ftex_CreateTexture( const FTexInfo_t *pTexInfo, const void *pSrcImage, const FTexPalette_t *pPalette, FResHandle_t hRes=FRES_NULLHANDLE, FResHandle_t *phRes=NULL );
 extern BOOL ftex_ModifyTexture( FTexDef_t *pTexDef, const void *pSrcImage, const FTexPalette_t *pPalette );
 
+// PC port: fills pTexInfo from a texture as it is on the disc, header first, and returns
+// its image, or NULL if the data is damaged. The image is not copied. It starts at the
+// first multiple of nImageAlign after the header.
+extern const void *ftex_ReadTexture( const void *pFile, u32 nFileBytes, u32 nImageAlign, FTexInfo_t *pTexInfo );
+
 #if FANG_PLATFORM_WIN
 extern u32 ftex_ComputeConversion( FTexFmt_e nSrcTexFmt, u32 nSrcLodCount, u32 nSrcWidth, u32 nSrcHeight,
 								   FTexFmt_e *pnDstTexFmt, u32 *pnDstLodCount, u32 *pnDstWidth, u32 *pnDstHeight );

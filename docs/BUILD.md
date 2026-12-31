@@ -1,7 +1,7 @@
 # Building maggot
 
 The build is CMake, for Windows. The 32-bit build is the one to play. The 64-bit
-one [compiles but doesn't run yet](#64-bit); making it run is step 2b of
+one [starts but doesn't reach the game yet](#64-bit); making it run is step 2b of
 [`PORT_PLAN.md`](PORT_PLAN.md). There are
 two engine libraries, linked together: Fang2, the original, and Canine, which is
 taking over from it module by module. FFmpeg is planned to replace Bink for
@@ -96,9 +96,11 @@ do.
 
 ## The 64-bit build
 
-It compiles and links, but **don't expect it to run**: it has never been started,
-and the data loaders still assume 4-byte pointers. It goes in its own folder, so
-it doesn't touch the 32-bit one:
+It compiles and links, but **you can't play it yet**: most of the data loaders
+still assume 4-byte pointers. Release starts and then crashes while loading the
+game's data. Debug stops straight away with a "Debug Assertion Failed" box, from an
+old check that refuses 8-byte pointers. It goes in its own folder, so it doesn't
+touch the 32-bit one:
 
 ```powershell
 cmake --preset x64
@@ -128,7 +130,7 @@ which mark places that cut a pointer to 32 bits: the to-do list for step 2b.
   it belongs to.
   Windows-only sources are in a list of their own
 - `CMakePresets.json` - the commands above
-- `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 3
+- `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 4
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)
 - `port\crashlog\` - crash/hang capture
 - `port\menuart\` - the menu's "Quit Game" art and the script that builds it

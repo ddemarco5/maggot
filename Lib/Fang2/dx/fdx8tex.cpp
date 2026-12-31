@@ -29,7 +29,9 @@
 #include "fvis.h"
 #include "fclib.h"
 #include "fdatastreaming.h"
+#include "fdisc_tex.h"
 
+#include <stddef.h>
 #include <xgraphics.h>
 
 #if FANG_PLATFORM_WIN
@@ -3343,24 +3345,77 @@ static void _ResLoadFree( void *pMemory )
 }
 
 
+// PC port: with 4-byte pointers FTexInfo_t is the same as the header on the disc, so
+// this checks the offsets in fdisc_tex.h.
+#define _SAME_ON_DISC( Field, DiscField )	\
+	( sizeof(void *) != 4 || offsetof( FTexInfo_t, Field ) == offsetof( FDiscTexHeader, DiscField ) )
+static_assert( _SAME_ON_DISC( szName, szName ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( pUserData, nUserPointer ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nTexFmt, nFormat ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nPalFmt, nPaletteFormat ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nFlags, nFlags ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nLodCount, nLevels ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nRenderTargetStencilBitCount, nStencilBits ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nRenderTargetDepthBitCount, nDepthBits ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nTexelsAcross, nWidth ), "fdisc_tex.h is wrong" );
+static_assert( _SAME_ON_DISC( nTexelsDown, nHeight ), "fdisc_tex.h is wrong" );
+static_assert( sizeof(void *) != 4 || sizeof(FTexInfo_t) == sizeof(FDiscTexHeader), "fdisc_tex.h is wrong" );
+#undef _SAME_ON_DISC
+static_assert( (int)FTEX_FMT_A8R8G8B8 == FDISC_TEX_ARGB_8888 && (int)FTEX_FMT_X8R8G8B8 == FDISC_TEX_XRGB_8888 &&
+			   (int)FTEX_FMT_A4R4G4B4 == FDISC_TEX_ARGB_4444 && (int)FTEX_FMT_A1R5G5B5 == FDISC_TEX_ARGB_1555 &&
+			   (int)FTEX_FMT_X1R5G5B5 == FDISC_TEX_XRGB_1555 && (int)FTEX_FMT_R5G6B5 == FDISC_TEX_RGB_565 &&
+			   (int)FTEX_FMT_DXT1 == FDISC_TEX_DXT1 && (int)FTEX_FMT_DXT3 == FDISC_TEX_DXT3 &&
+			   (int)FTEX_FMT_DXT5 == FDISC_TEX_DXT5 && (int)FTEX_FMT_X8L8V8U8 == FDISC_TEX_XLVU_8888 &&
+			   (int)FTEX_FMT_COUNT == FDISC_TEX_FORMAT_COUNT, "fdisc_tex.h is wrong" );
+
+
+// PC port: see ftex.h.
+const void *ftex_ReadTexture( const void *pFile, u32 nFileBytes, u32 nImageAlign, FTexInfo_t *pTexInfo ) 
+{
+	FDiscTex Tex;
+
+	if( !fdisc_ReadTex( FDiscView( pFile, nFileBytes ), nImageAlign, &Tex ) ) 
+	{
+		return NULL;
+	}
+
+	fang_MemZero( pTexInfo, sizeof(FTexInfo_t) );	// Leaves pUserData NULL
+	fang_MemCopy( pTexInfo->szName, Tex.pHeader->szName, sizeof(pTexInfo->szName) );
+	pTexInfo->nTexFmt = Tex.pHeader->nFormat;
+	pTexInfo->nPalFmt = Tex.pHeader->nPaletteFormat;
+	pTexInfo->nFlags = Tex.pHeader->nFlags;
+	pTexInfo->nLodCount = Tex.pHeader->nLevels;
+	pTexInfo->nRenderTargetStencilBitCount = Tex.pHeader->nStencilBits;
+	pTexInfo->nRenderTargetDepthBitCount = Tex.pHeader->nDepthBits;
+	pTexInfo->nTexelsAcross = Tex.pHeader->nWidth;
+	pTexInfo->nTexelsDown = Tex.pHeader->nHeight;
+
+	return Tex.pImage;
+}
+
+
 //
 //
 //
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName ) 
 {
 	FTexDef_t *pTexDef;
-	FTexInfo_t *pTexInfo;
-	void *pSrcImage;
+	FTexInfo_t TexInfo;
+	const void *pSrcImage;
 
 	FASSERT( _bWindowCreated );
 
-	pTexInfo = (FTexInfo_t *)pLoadedBase;
-	pSrcImage = (u8 *)pLoadedBase + FMATH_BYTE_ALIGN_UP( sizeof(FTexInfo_t), 128 );
+	pSrcImage = ftex_ReadTexture( pLoadedBase, nLoadedBytes, FDISC_TEX_FILE_IMAGE_ALIGN, &TexInfo );
+	if( pSrcImage == NULL ) 
+	{
+		DEVPRINTF( "ftex: texture '%s' is damaged.\n", pszResName );
+		return FALSE;
+	}
 
 	FASSERT( strlen( pszResName ) <= FDATA_TEXNAME_LEN );
-	strcpy( pTexInfo->szName, pszResName );
+	strcpy( TexInfo.szName, pszResName );
 
-	pTexDef = ftex_CreateTexture( pTexInfo, pSrcImage, NULL, hRes );
+	pTexDef = ftex_CreateTexture( &TexInfo, pSrcImage, NULL, hRes );
 	if( pTexDef == NULL ) 
 	{
 		// Texture could not be created...
@@ -3368,6 +3423,12 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 	}
 
 	// Texture created successfully...
+
+	if( pTexDef->pTexData->pImageData ) 
+	{
+		// PC port: this was set to TexInfo, which is about to go. It should be the loaded file.
+		pTexDef->pTexData->pImageData = pLoadedBase;
+	}
 
 	fres_SetBase( hRes, pTexDef->pTexData );
 

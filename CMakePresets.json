@@ -20,8 +20,8 @@
     {
       "name": "x64",
       "inherits": "windows",
-      "displayName": "Windows 64-bit, Visual Studio 2026 (does not run yet)",
-      "description": "Builds in a 'build-x64' folder beside the repository. Compiles and links only.",
+      "displayName": "Windows 64-bit, Visual Studio 2026 (not playable yet)",
+      "description": "Builds in a 'build-x64' folder beside the repository. Starts, but does not reach the game yet.",
       "architecture": "x64",
       "binaryDir": "${sourceParentDir}/build-x64"
     }
@@ -29,8 +29,8 @@
   "buildPresets": [
     { "name": "release", "displayName": "Release (to play)", "configurePreset": "win32", "configuration": "Release" },
     { "name": "debug", "displayName": "Debug (to diagnose)", "configurePreset": "win32", "configuration": "Debug" },
-    { "name": "x64-release", "displayName": "64-bit Release (does not run yet)", "configurePreset": "x64", "configuration": "Release" },
-    { "name": "x64-debug", "displayName": "64-bit Debug (does not run yet)", "configurePreset": "x64", "configuration": "Debug" },
+    { "name": "x64-release", "displayName": "64-bit Release (not playable yet)", "configurePreset": "x64", "configuration": "Release" },
+    { "name": "x64-debug", "displayName": "64-bit Debug (not playable yet)", "configurePreset": "x64", "configuration": "Debug" },
     {
       "name": "validate-shaders",
       "displayName": "Check every shader against Direct3D 9",

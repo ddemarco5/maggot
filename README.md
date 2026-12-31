@@ -20,13 +20,14 @@ Its goals are to:
 
 ## Roadmap
 
-The first three steps, in this order:
+The first four steps, in this order:
 
 | # | Step | State |
 |---|---|---|
 | 1 | Set up CMake and compile successfully with it | Done |
-| 2 | Compile as 64-bit | In progress: it compiles, but does not run yet |
-| 3 | Install a DirectX 8 -> Vulkan shim | Not started |
+| 2 | Compile as 64-bit | In progress: it compiles and starts, but does not reach the game yet |
+| 3 | Move the script VM to Pawn | Not started |
+| 4 | Install a DirectX 8 -> Vulkan shim | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
 known to be in the way, and what counts as done, along with the rules for
@@ -36,7 +37,7 @@ C++23 come later.
 
 Apart from the build and the modules Canine has replaced, the code is still what
 was forked: a 32-bit Windows program that draws through Direct3D 9. A 64-bit
-build exists, but does not run yet.
+build exists, but does not reach the game yet.
 
 ## What works
 

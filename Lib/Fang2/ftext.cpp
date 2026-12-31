@@ -32,6 +32,9 @@
 #include "fclib.h"
 #include "fdraw.h"
 #include "frenderer.h"
+#include "fdisc_font.h"
+
+#include <stddef.h>
 
 #if FANG_PLATFORM_GC
 #include "fgcviewport.h"
@@ -140,6 +143,7 @@ static u32 _nLettersInCurrentWord;
 
 // Fonts.
 static FDataFntFile_Font_t *_poFontsHead;
+static FDataFntFile_Font_t _oFontDefault;
 
 // View.
 static CFXfm _oCamera;
@@ -185,11 +189,11 @@ static BOOL _bTempFixedWidthFont, _bTempItalicFont, _bTempOTOTexelPixelAlignment
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 #if( FANG_PLATFORM_WIN )
-	static u8 _auDefaultFnt[] =
+	alignas( 4 ) static u8 _auDefaultFnt[] =
 	{
 	#include "dx\fdx8fontdata.h"
 	};
-	static u8 _auDefaultTga[] = // Lucida Sans Typewriter 10 pts.
+	alignas( 4 ) static u8 _auDefaultTga[] = // Lucida Sans Typewriter 10 pts.
 	{
 	#include "dx\fdx8fonttex.h"
 	};
@@ -430,6 +434,7 @@ static BOOL _ParseLetter( const _FTextPrintf_e oType,
 static void _CalculateHorizontalAlignmentOffset( const _FTextPrintf_e oType, const f32 fX, BOOL bWordWrapping = FALSE );
 static void _ClearTexturePageLengthAttributes( u32 nClearMask );
 static u16 _FindFntLetterIndex( FDataFntFile_Font_t *pFont, u16 uCharCode );
+static BOOL _ReadFont( const void *pFile, u32 nFileBytes, FDataFntFile_Font_t *pFont );
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -533,23 +538,21 @@ FTextError_e ftext_Install( void )
 
 	//// Fonts.
 	//
-	_poFontsHead = (FDataFntFile_Font_t *)_auDefaultFnt;
-
-	_poFontsHead->poFontNext = NULL;
-	_poFontsHead->oHandle = '0';
+	_poFontsHead = &_oFontDefault;
 
 	if( ! _bStaticFontFixedup )
 	{
-		//// Fixup ( offsets -> pointers ).
-		//
-		_poFontsHead->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)( (u32)_poFontsHead->paoLetterBuckets + (u32)_poFontsHead );
-		_poFontsHead->paoBucketLetters = (FDataFntFile_BucketLetter_t *)( (u32)_poFontsHead->paoBucketLetters + (u32)_poFontsHead );
-		_poFontsHead->paoFntLetters = (FDataFntFile_Letter_t *)( (u32)_poFontsHead->paoFntLetters + (u32)_poFontsHead );
-		//
-		////
+		if( ! _ReadFont( _auDefaultFnt, sizeof( _auDefaultFnt ), _poFontsHead ) )
+		{
+			DEVPRINTF( "[ FTEXT ] Error %u: Default font is damaged.\n", __LINE__ );
+			return FTEXT_ERROR;
+		}
 
 		_bStaticFontFixedup = TRUE;
 	}
+
+	_poFontsHead->poFontNext = NULL;
+	_poFontsHead->oHandle = '0';
 
 	FResFrame_t ohTempResFrame = fres_GetFrame();
 
@@ -566,7 +569,10 @@ FTextError_e ftext_Install( void )
 
 	//// Create the font texture.
 	//
-	_poFontsHead->paoTexInsts[ 0 ].SetTexDef( ftex_CreateTexture( (FTexInfo_t *)_auDefaultTga, (void *)( (u32)_auDefaultTga + sizeof( FTexInfo_t ) ), NULL ) );
+	FTexInfo_t oDefaultTexInfo;
+	const void *pDefaultImage = ftex_ReadTexture( _auDefaultTga, sizeof( _auDefaultTga ), 1, &oDefaultTexInfo );
+
+	_poFontsHead->paoTexInsts[ 0 ].SetTexDef( pDefaultImage ? ftex_CreateTexture( &oDefaultTexInfo, pDefaultImage, NULL ) : NULL );
 	if( ! _poFontsHead->paoTexInsts[ 0 ].GetTexDef() )
 	{
 		fres_ReleaseFrame( ohTempResFrame );
@@ -644,6 +650,7 @@ FTextError_e ftext_Install( void )
 																sizeof( FText_paoPrintfLetters ) +
 																( Fang_ConfigDefs.nText_MaxCharsPerFrame * sizeof( FText_FTextPrintfLetter_t ) ) +
 																sizeof( _poFontsHead ) +
+																sizeof( _oFontDefault ) +
 																sizeof( _oCamera ) +
 																sizeof( _poViewportPrevious ) +
 																sizeof( _poViewportDefault ) +
@@ -2442,8 +2449,8 @@ FTextError_e ftext_Load( FDataFntFile_Handle_t ohFont, cchar *pszName )
 
 	//// Read and alloc mem for font info.
 	//
-	uTotalBytesAllocatedNontexture = ffile_GetFileSize( ohFile );
-	if( ! uTotalBytesAllocatedNontexture )
+	s32 nFileBytes = ffile_GetFileSize( ohFile );
+	if( nFileBytes <= 0 )
 	{
 		DEVPRINTF( "[ FTEXT ] Error %u: Invalid font file !!!\n", __LINE__ );
 		ffile_Close( ohFile );
@@ -2458,18 +2465,22 @@ FTextError_e ftext_Load( FDataFntFile_Handle_t ohFont, cchar *pszName )
 		return FTEXT_ERROR;
 	}
 
-	FDataFntFile_Font_t *poNewFont = (FDataFntFile_Font_t *)fres_Alloc( uTotalBytesAllocatedNontexture );
-	if( ! poNewFont )
+	// PC port: the file is kept, because the font points at the arrays in it.
+	FDataFntFile_Font_t *poNewFont = (FDataFntFile_Font_t *)fres_Alloc( sizeof( FDataFntFile_Font_t ) );
+	void *pFile = poNewFont ? fres_Alloc( nFileBytes ) : NULL;
+	if( ! pFile )
 	{
 		DEVPRINTF( "[ FTEXT ] Error %u: Can't allocate memory for font !!!\n", __LINE__ );
 		ffile_Close( ohFile );
+		fres_ReleaseFrame( ohTempResFrame );
 		return FTEXT_ERROR;
 	}
+	uTotalBytesAllocatedNontexture = sizeof( FDataFntFile_Font_t ) + nFileBytes;
 
 	// Set resource base pointer...
 	fres_SetBase( hRes, poNewFont );
 
-	if( (s32)uTotalBytesAllocatedNontexture != ffile_Read( ohFile, uTotalBytesAllocatedNontexture, poNewFont ) )
+	if( nFileBytes != ffile_Read( ohFile, nFileBytes, pFile ) )
 	{
 		DEVPRINTF( "[ FTEXT ] Error %u: Can't read font !!!\n", __LINE__ );
 		ffile_Close( ohFile );
@@ -2481,15 +2492,14 @@ FTextError_e ftext_Load( FDataFntFile_Handle_t ohFont, cchar *pszName )
 	//
 	////
 
-	poNewFont->oHandle = ohFont;
+	if( ! _ReadFont( pFile, nFileBytes, poNewFont ) )
+	{
+		fres_ReleaseFrame( ohTempResFrame );
+		DEVPRINTF( "[ FTEXT ] Error %u: Font file \"%s\" is damaged.\n", __LINE__, _pszTemp );
+		return FTEXT_ERROR;
+	}
 
-	//// Fixup ( offsets -> pointers ).
-	//
-	poNewFont->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)( (u32)poNewFont->paoLetterBuckets + (u32)poNewFont );
-	poNewFont->paoBucketLetters = (FDataFntFile_BucketLetter_t *)( (u32)poNewFont->paoBucketLetters + (u32)poNewFont );
-	poNewFont->paoFntLetters = (FDataFntFile_Letter_t *)( (u32)poNewFont->paoFntLetters + (u32)poNewFont );
-	//
-	////
+	poNewFont->oHandle = ohFont;
 
 	//// Alloc mem for texture resource pointers.
 	//
@@ -3447,6 +3457,84 @@ u16 _FindFntLetterIndex( FDataFntFile_Font_t *pFont, u16 uCharCode ) {
 	}
 
 	return uRetIndex;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+// PC port: with 4-byte pointers the font struct is the same as the header on the disc,
+// so this checks the offsets in fdisc_font.h.
+#define _SAME_ON_DISC( Field, DiscField )	\
+	( sizeof(void *) != 4 || offsetof( FDataFntFile_Font_t, Field ) == offsetof( FDiscFontHeader, DiscField ) )
+static_assert( _SAME_ON_DISC( poFontNext, nNextPointer ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( oHandle, nHandle ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( szName, szName ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( fLetterSpacing, fLetterSpacing ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( fWordSpacing, fWordSpacing ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( fItalicSlant, fItalicSlant ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( fVerticalRuler, fRuler ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( fWidth, fWidth ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( fHeight, fHeight ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( auLetterToBucketIndex, anBucket ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( uBucketLetters, nChars ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( uFntLetters, nGlyphs ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( uBuckets, nBuckets ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( uTexPages, nPages ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( paoLetterBuckets, nBucketsOffset ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( paoBucketLetters, nCharsOffset ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( paoFntLetters, nGlyphsOffset ), "fdisc_font.h is wrong" );
+static_assert( _SAME_ON_DISC( paoTexInsts, anMemoryPointers ), "fdisc_font.h is wrong" );
+static_assert( sizeof(void *) != 4 || sizeof( FDataFntFile_Font_t ) == sizeof( FDiscFontHeader ), "fdisc_font.h is wrong" );
+#undef _SAME_ON_DISC
+
+// The arrays hold no pointers, so the engine's structs match the file in any build and
+// _ReadFont can point at it.
+#define _SAME_ARRAY( Struct, Field, DiscStruct, DiscField )	\
+	( sizeof( Struct ) == sizeof( DiscStruct ) && offsetof( Struct, Field ) == offsetof( DiscStruct, DiscField ) )
+static_assert( _SAME_ARRAY( FDataFntFile_LetterBucket_t, nNumLettersInBucket, FDiscFontBucket, nChars ), "font bucket differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_LetterBucket_t, nBucketLetterBaseIndex, FDiscFontBucket, nFirstChar ), "font bucket differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_BucketLetter_t, uCharCode, FDiscFontChar, nCode ), "font character differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_BucketLetter_t, uFntLetterIndex, FDiscFontChar, nGlyph ), "font character differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, uTexurePage, FDiscFontGlyph, nPage ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fVertAlign, FDiscFontGlyph, fTop ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fHorzAlign, FDiscFontGlyph, fLeft ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fUVUpperLeftX, FDiscFontGlyph, fU0 ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fUVUpperLeftY, FDiscFontGlyph, fV0 ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fUVLowerRightX, FDiscFontGlyph, fU1 ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fUVLowerRightY, FDiscFontGlyph, fV1 ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fWidth, FDiscFontGlyph, fWidth ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fHeight, FDiscFontGlyph, fHeight ), "font glyph differs from the file" );
+static_assert( _SAME_ARRAY( FDataFntFile_Letter_t, fItalicPositiveSlantTop, FDiscFontGlyph, afSlant ), "font glyph differs from the file" );
+#undef _SAME_ARRAY
+
+// PC port: fills pFont from a font file, or returns FALSE if the file is damaged. The font
+// points at the arrays in the file, so the file has to stay in memory as long as the font.
+BOOL _ReadFont( const void *pFile, u32 nFileBytes, FDataFntFile_Font_t *pFont )
+{
+	FDiscFont Font;
+
+	if( ! fdisc_ReadFont( FDiscView( pFile, nFileBytes ), &Font ) )
+	{
+		return FALSE;
+	}
+
+	fang_MemZero( pFont, sizeof( FDataFntFile_Font_t ) );
+	fang_MemCopy( pFont->szName, Font.pHeader->szName, sizeof( pFont->szName ) );
+	pFont->fLetterSpacing = Font.pHeader->fLetterSpacing;
+	pFont->fWordSpacing = Font.pHeader->fWordSpacing;
+	pFont->fItalicSlant = Font.pHeader->fItalicSlant;
+	pFont->fVerticalRuler = Font.pHeader->fRuler;
+	pFont->fWidth = Font.pHeader->fWidth;
+	pFont->fHeight = Font.pHeader->fHeight;
+	fang_MemCopy( pFont->auLetterToBucketIndex, Font.pHeader->anBucket, sizeof( pFont->auLetterToBucketIndex ) );
+	pFont->uBucketLetters = Font.pHeader->nChars;
+	pFont->uFntLetters = Font.pHeader->nGlyphs;
+	pFont->uBuckets = Font.pHeader->nBuckets;
+	pFont->uTexPages = Font.pHeader->nPages;
+	pFont->paoLetterBuckets = (FDataFntFile_LetterBucket_t *)Font.pBuckets;
+	pFont->paoBucketLetters = (FDataFntFile_BucketLetter_t *)Font.pChars;
+	pFont->paoFntLetters = (FDataFntFile_Letter_t *)Font.pGlyphs;
+
+	return TRUE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

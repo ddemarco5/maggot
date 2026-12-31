@@ -13,8 +13,9 @@ else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, has not started |
-| 3 | DX8 -> Vulkan shim | Not started. Which shim is still open |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); [piece 1](#step-2b-1) is done and awaiting review |
+| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
+| 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
 <a id="step-1-cmake"></a>
 
@@ -51,8 +52,8 @@ since been removed; they are in git history up to commit `ab9e197`.
 ### Step 2a: what was checked (2026-12-31)
 
 `ma_win.exe` compiles and links for x64, in Debug and Release, with 0 errors.
-**The 64-bit exe has not been started.** It is expected to crash, because the
-data loaders and scripts still assume 4-byte pointers.
+**The 64-bit exe was not started in this step.** It was expected to crash, because the
+data loaders and scripts still assumed 4-byte pointers.
 
 What changed, apart from the maths:
 
@@ -79,8 +80,42 @@ What changed, apart from the maths:
 
 For 2b, the x64 compiler points at about 1,230 lines in 124 files that squeeze a
 pointer through 32 bits (warnings C4311 and C4312). `MAScriptTypes.cpp` alone has
-249, from the [script natives](PORT_PLAN.md#in-the-way-of-running-2b). It does
+249, from the [script natives](PORT_PLAN.md#script-pointers). It does
 **not** warn about structs read straight from disc, which is the bigger problem.
+
+<a id="step-2b-1"></a>
+
+### Step 2b, piece 1: textures and fonts (2026-12-31, awaiting review)
+
+The 64-bit Release exe now starts, opens the master file, sets up Direct3D and
+creates the built-in font. **It still doesn't reach a menu.** It crashes in
+`_FixupPtrsAndValidateData` (`fgamedata.cpp:913`), loading the first game data
+table. That is piece 2.
+
+| What | Change |
+|---|---|
+| 2 GB limit | The 64-bit `ma_win` is linked with `/LARGEADDRESSAWARE:NO` and `/HIGHENTROPYVA:NO`. [Why, and until when](PORT_PLAN.md#2gb-limit) |
+| File reader | `disc/fdisc_view.h` in Canine: looks up data in a loaded file, and returns NULL if it's outside the file or misaligned |
+| Textures | The header is described in `disc/fdisc_tex.h`. `ftex_ReadTexture` fills `FTexInfo_t` from it, for texture files and for the built-in font's texture |
+| Fonts | The file is described in `disc/fdisc_font.h`. `ftext.cpp` fills the font struct from it and points at the letter arrays in the file, which hold no pointers. The struct is now separate from the file, so each font takes 604 bytes more in the 32-bit build |
+| Damaged files | A texture or font that is cut short or refers to something it doesn't have now fails to load, instead of being read past its end |
+
+- **Every retail texture and font:** all 4,009 textures and 6 fonts in the master
+  file were loaded the old way and the new way in a 32-bit test program. Every
+  field, image position and letter is the same, and so is the built-in font. The
+  new code gives identical values as x64.
+- **Damaged input:** 36,081 textures cut short and 24,100 fonts cut short were all
+  rejected. 200,180 more with random bytes changed were rejected or read without
+  going outside the file. `ftext_Load` gave its memory back after every kind of
+  failure tried, including running out of it.
+- **32-bit game:** Debug and Release each ran mines 1 for 25 to 40 seconds with no
+  crash log, and textures and the HUD look right. The main menu does too,
+  and the level picker is the same as in a build from before this change.
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **64-bit Debug does not get this far.** It stops as it starts, with a "Debug
+  Assertion Failed" box: `ffile.cpp:141` refuses to run with 8-byte pointers. The
+  check is from the original source and is still there.
+- **Not checked:** the pause menu, and any level other than the one above.
 
 ### Canine: modules replaced so far
 
@@ -91,6 +126,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 |---|---|---|---|
 | Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Not yet run in the game |
 | CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Not yet run in the game |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the Fang2 loaders use it to read their files. Textures and fonts so far | Built and [compared on all retail files](#step-2b-1) (2026-12-31) |
 
 <a id="canine-maths"></a>
 
@@ -155,7 +191,7 @@ rounding in the last digits, these are the differences:
 - Game code stays in `App/ma` and never moves into Canine.
 - Canine's `.cpp` files are C++23; headers shared with Fang2 or the game stay
   C++14. Bringing the remaining old code up to C++23 is a later phase, so don't
-  mix it into the three steps.
+  mix it into the four steps.
 - Say what was verified and how. Building is not the same as running,
   especially for 64-bit.
 - Retail data is ground truth; check it with the tools in
@@ -192,7 +228,7 @@ code is the same. When reading it:
 - "The owner" is metal-arms-pc's owner, and "confirmed" means on their
   machine. Nothing below has been retested in this fork.
 - It describes the 32-bit Direct3D 9 build. Its "Next work" list is the
-  game-side backlog, behind the three steps above.
+  game-side backlog, behind the four steps above.
 - Commit messages carry the detailed reasoning for each change.
 
 ## Working (confirmed in game by the owner)
