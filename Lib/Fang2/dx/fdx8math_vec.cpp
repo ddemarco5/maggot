@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_vec.cpp. Not built; kept for reference
+// until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fdx8math_vec.cpp - Fang vector library.
 //

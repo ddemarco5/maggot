@@ -1,9 +1,9 @@
 # Building maggot
 
 The build is CMake, for 32-bit Windows only. 64-bit follows in step 2 of
-[`PORT_PLAN.md`](PORT_PLAN.md), and this file should change with it. Step 2
-also adds a second engine library, Canine, built from `Lib\Canine\` and linked
-together with Fang2. It has no code yet. FFmpeg is planned to replace Bink for
+[`PORT_PLAN.md`](PORT_PLAN.md), and this file should change with it. There are
+two engine libraries, linked together: Fang2, the original, and Canine, which is
+taking over from it module by module. FFmpeg is planned to replace Bink for
 movies, also in step 2.
 
 ## Prerequisites
@@ -95,8 +95,9 @@ do.
 
 - `CMakeLists.txt` - compiler settings shared by the engine and the game, with
   the reason for each
-- `Lib\SmallAMX\`, `Lib\Fang2\`, `App\ma\`, `port\shasm\` - one `CMakeLists.txt`
-  each. To add or remove a source file, edit the list in the one it belongs to.
+- `Lib\SmallAMX\`, `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\shasm\` - one
+  `CMakeLists.txt` each. To add or remove a source file, edit the list in the one
+  it belongs to.
   Windows-only sources are in a list of their own
 - `CMakePresets.json` - the commands above
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 3

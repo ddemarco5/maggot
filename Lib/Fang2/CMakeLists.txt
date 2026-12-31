@@ -44,8 +44,6 @@ set(FANG2_SOURCES
     flinklist.cpp
     fliquid.cpp
     fmasterfile.cpp
-    fmath.cpp
-    fmath_geo.cpp
     fmath_rand.cpp
     Fmesh.cpp
     fmesh_coll.cpp
@@ -84,7 +82,6 @@ set(FANG2_SOURCES
     FScriptTypes.cpp
     fshaders.cpp
     fshadow.cpp
-    fsintbl.cpp
     fsndfx.cpp
     fsound.cpp
     fstringtable.cpp
@@ -121,10 +118,6 @@ set(FANG2_WIN_SOURCES
     dx/fxbforce.cpp
     dx/fdx8load.cpp
     dx/fdx8loop.cpp
-    dx/fdx8math.cpp
-    dx/fdx8math_mtx.cpp
-    dx/fdx8math_quat.cpp
-    dx/fdx8math_vec.cpp
     dx/fdx8mesh.cpp
     dx/fdx8mesh_coll.cpp
     dx/fdx8movie2.cpp
@@ -149,7 +142,7 @@ set(FANG2_WIN_SOURCES
 add_library(fang2win STATIC ${FANG2_SOURCES})
 
 target_include_directories(fang2win PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(fang2win PRIVATE maggot_settings PUBLIC smallamx)
+target_link_libraries(fang2win PRIVATE maggot_settings PUBLIC canine smallamx)
 
 set_target_properties(fang2win PROPERTIES
     CXX_STANDARD 14

@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath.cpp. Not built; kept for reference
+// until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fmath.cpp - Fang math module.
 //

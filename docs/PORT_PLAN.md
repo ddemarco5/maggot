@@ -90,6 +90,12 @@ they are rewritten.
   #endif
   ```
 
+- **No Fang2 code in Canine.** Fang2 is proprietary and Canine should be free to
+  distribute, so nothing is copied across: no functions, tables, macros or
+  comments. The same goes for sample code whose licence isn't known to allow it.
+  Use a compiler intrinsic or the standard library where one gives the right
+  results, checked against the old code, and write the rest from scratch. Until
+  the pivot a drop-in still has to share names, parameters and type layouts.
 - **Same observable behaviour.** Same results, same retail data, same
   `ModuleStartup`/`ModuleShutdown` pair, since the startup table in
   `Lib/Fang2/dx/fdx8.cpp` calls them by name and in order.
@@ -113,7 +119,7 @@ easy ones to begin with are described in
 
 | Module | Files | Why | Where |
 |---|---|---|---|
-| Maths | `fmath*`, `dx/fdx8math*`, `dx/fdx8gcmath_*` | Holds most of the engine's inline assembly | Canine |
+| Maths | `fmath*`, `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Held most of the engine's inline assembly | Canine. **Done**, see [STATUS.md](STATUS.md#canine-maths) |
 | Script VM | `Lib/SmallAMX/`, `FScript*` | Keeps pointers in 32-bit cells, and the VM dates from 2002 | Canine: [current Pawn](#pawn), a converter for retail's scripts, and the handle table |
 | Data loaders | `dx/fdx8load`, `Fworld`, `fvis`, `fshaders`, `fanim`, `fcamanim`, `fgamedata`, `fsndfx`, `ftext` (fonts) | Use the file as the live struct, with 4-byte pointers inside | Canine: read the disc layout, build separate native structs |
 | CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Inline assembly that still tests for an 8086, 286 and 386 | Canine, first |
@@ -312,7 +318,7 @@ accept addresses as well as offsets.
 
 | What | Where |
 |---|---|
-| Inline `__asm`, which MSVC does not support for x64 | Nine files in `Lib/Fang2/dx/`: `fdx8cpu.cpp`, `fdx8timer.cpp`, and the `fdx8math*.inl` and `fdx8gcmath_*.inl` headers. About 130 lines mention it, mostly in the vector, matrix and quaternion maths. Canine |
+| Inline `__asm`, which MSVC does not support for x64 | `fdx8cpu.cpp` and `fdx8timer.cpp` in `Lib/Fang2/dx/`. The maths had most of it, and is in Canine now |
 | Crash logger reads 32-bit registers | `port/crashlog/crashlog.cpp` (`Eip`, `Ebp`, `IMAGE_FILE_MACHINE_I386`) |
 | Bink, 32-bit only: movies | `Lib/Bink/binkw32.lib`, used by `fdx8movie2.cpp`. No 64-bit Windows copy in the tree. Replaced by [FFmpeg](#libraries) in Canine; a stub that plays nothing can stand in until then |
 | Intel JPEG, 32-bit only: screenshots | `App/ma/win/ijl15l.lib`, used by `ScreenGrab.cpp` |
@@ -458,8 +464,9 @@ Fang2 headers. In VS 2022 the C++23 flag is `/std:c++23preview`.
 - **Two engines at once.** Until the pivot, Canine and Fang2 share types and call
   each other. A type that differs between them corrupts memory without a compile
   error, which is what the forwarding-header rule is there to prevent.
-- **Canine is a rewrite, not a clean break.** Drop-in modules follow Fang2's
-  interfaces closely, so don't assume the legal position below changes.
+- **Canine is a rewrite, not a clean break.** It contains no Fang2 code, but
+  drop-in modules follow Fang2's interfaces closely, include some of its headers
+  and don't build without it. Get legal advice before distributing Canine alone.
 - **Legal.** The source is proprietary and came with no licence. See the Legal
   section of the [README](../README.md) before distributing any build.
 - **Middleware.** Bink and Intel JPEG are proprietary binaries that ship in

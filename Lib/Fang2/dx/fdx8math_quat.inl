@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_quat.h. Not built; kept for reference
+// until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fquat.inl - Fang quaternion library.
 //

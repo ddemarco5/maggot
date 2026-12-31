@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../../Canine/math/fmath.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fdx8math.h - 
 //
@@ -27,3 +31,4 @@
 
 #endif
 
+#endif

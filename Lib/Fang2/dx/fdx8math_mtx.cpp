@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_mtx.cpp. Not built; kept for reference
+// until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fmath_mtx.cpp - Fang matrix library.
 //

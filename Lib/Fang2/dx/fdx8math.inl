@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_scalar.h. Not built; kept for reference
+// until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fdx8math.inl - Fang math module (DX version).
 //

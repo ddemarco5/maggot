@@ -1,0 +1,27 @@
+# Canine, maggot's own engine. It replaces Fang2 one module at a time; the
+# rules are in docs/PORT_PLAN.md. Take a module's old sources out of
+# Lib/Fang2/CMakeLists.txt in the same change that adds the new ones here.
+
+set(CANINE_SOURCES
+    # Maths
+    math/fmath.cpp
+    math/fmath_geo.cpp
+    math/fmath_mtx.cpp
+    math/fmath_quat.cpp
+    math/fmath_vec.cpp
+)
+
+add_library(canine STATIC ${CANINE_SOURCES})
+
+target_include_directories(canine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/math)
+
+# Canine and Fang2 use each other's modules. CMake allows such a cycle between
+# static libraries.
+target_link_libraries(canine PRIVATE maggot_settings fang2win)
+
+# The headers are shared with Fang2 and the game, so they stay valid C++14.
+set_target_properties(canine PROPERTIES
+    CXX_STANDARD 23
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    VS_JUST_MY_CODE_DEBUGGING $<CONFIG:Debug>)

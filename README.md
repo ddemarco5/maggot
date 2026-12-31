@@ -25,12 +25,12 @@ The first three steps, in this order:
 | # | Step | State |
 |---|---|---|
 | 1 | Set up CMake and compile successfully with it | Done |
-| 2 | Compile as 64-bit | Not started |
+| 2 | Compile as 64-bit | In progress |
 | 3 | Install a DirectX 8 -> Vulkan shim | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
 known to be in the way, and what counts as done, along with the rules for
-Canine. Canine starts in step 2, as a drop-in replacement. Modernising its
+Canine. For now Canine is a drop-in replacement. Modernising its
 interfaces, removing the old Fang2 code and bringing the rest of the code up to
 C++23 come later.
 
@@ -79,8 +79,8 @@ and shader validator.
 
 - `App/`, `Lib/` - the original game and Fang2 engine source, with the port's
   changes (marked `PC port:` in comments)
-- `Lib/Canine/` - our own engine, next to `Lib/Fang2/`. No code yet; see
-  [`FIRST.md`](Lib/Canine/FIRST.md) for where it starts
+- `Lib/Canine/` - our own engine, next to `Lib/Fang2/`. It has the maths so
+  far; see [`FIRST.md`](Lib/Canine/FIRST.md) for small modules to do next
 - `port/` - the port's own code and tools: the DirectX 8-on-9 layer, a
   shader assembler and validator, crash logging, OpenAL Soft, and the
   retail-data tools

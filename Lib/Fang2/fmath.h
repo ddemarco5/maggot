@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../Canine/math/fmath.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fmath.h - Fang math module.
 //
@@ -695,3 +699,4 @@ FINLINE void fmath_ScatterUnitVec( CFVec3A *pDestUnitVec, const CFVec3A *pSrcUni
 
 #endif
 
+#endif

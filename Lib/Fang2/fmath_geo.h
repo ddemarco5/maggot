@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_geo.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../Canine/math/fmath_geo.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fmath_geo.h - Fang geometry math library.
 //
@@ -380,3 +384,4 @@ public:
 
 #endif
 
+#endif

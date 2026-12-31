@@ -1,8 +1,9 @@
 # Easy first candidates
 
-Small Fang2 modules to rewrite first, to prove the swap process before taking
-on anything hard. There is no Canine code yet. The rules for a swap, and the
-longer candidate list, are in [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md).
+Small Fang2 modules to rewrite early, before taking on anything hard. The maths
+went first after all, because it held most of the assembly in the way of 64-bit;
+[`STATUS.md`](../../docs/STATUS.md) lists what has moved. The rules for
+a swap, and the longer candidate list, are in [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md).
 
 Everything here comes from reading the source. Nothing has been compiled or run.
 Paths are relative to `Lib/Fang2/`.
@@ -92,8 +93,8 @@ Do this after CPU detection, because it includes `fcpu.h`.
 - **Today:** the Mersenne Twister reference code (MT19937), seeded with fixed
   values, so every run draws the same sequence. It works in 64-bit as it is.
 - **Why do it anyway:** it is the safest test of the whole process. It has no
-  header of its own (it is declared in `fmath.h` and `fmath.cpp`), so there is
-  no forwarding header to get wrong.
+  header of its own (it is declared in Canine's `math/fmath_random.h` and
+  `math/fmath.cpp`), so there is no forwarding header to get wrong.
 - **Rewrite:** fixed-width state instead of `unsigned long`, which is 8 bytes on
   64-bit Linux, and one copy of the output step instead of three.
 - **Keep:** the exact sequence. `std::mt19937` uses the same algorithm, but its
@@ -121,9 +122,9 @@ Do this after CPU detection, because it includes `fcpu.h`.
 |---|---|
 | `fhash`, `ff32hash`, `fbitstream` | Built, but nothing in the game or engine uses them. Drop them from the build once CMake works |
 | `flinklist` | Used in 50+ files, but its 64-bit fix is a few casts. Fix it in Fang2 |
-| `fclib`, `fguid`, `fversion`, `fsintbl` | Nothing found that breaks in 64-bit |
+| `fclib`, `fguid`, `fversion` | Nothing found that breaks in 64-bit |
 
 ## Leave for later
 
-Maths, the script VM ([Pawn](../../docs/PORT_PLAN.md#pawn)), the data loaders,
+The script VM ([Pawn](../../docs/PORT_PLAN.md#pawn)), the data loaders,
 movies and sound all belong in Canine too, but none of them is an easy start.

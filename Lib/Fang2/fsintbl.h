@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by the C library's sine in Lib/Canine/math/fmath.cpp. Not built;
+// kept for reference until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fsintbl.h - 
 //

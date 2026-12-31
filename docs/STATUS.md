@@ -6,13 +6,13 @@ holds the goals and the steps; this file holds where things actually stand.
 ## Where the fork stands
 
 Forked from metal-arms-pc at `ae8acae`. The build is now CMake with Visual
-Studio 2026. No game or engine source has changed, so the code is still
-upstream's: 32-bit, Direct3D 9.
+Studio 2026, and the maths is the first module replaced by Canine. Everything
+else is still upstream's code: 32-bit, Direct3D 9.
 
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **Next.** Not started. Blockers surveyed, see the plan |
+| 2 | Compile as 64-bit | **In progress** (2a, compile and link). [Maths](#canine-maths) moved to Canine; the other blockers are in the plan |
 | 3 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
 <a id="step-1-cmake"></a>
@@ -45,13 +45,66 @@ since been removed; they are in git history up to commit `ab9e197`.
 - **Play test:** the maintainer played the CMake build and reported that it went
   well.
 
-**Canine**, our own engine, has a folder (`Lib/Canine/`) but no code. It starts in
-step 2, with the modules in [`FIRST.md`](../Lib/Canine/FIRST.md). No Fang2 module
-has been replaced yet; list them here as they are:
+### Canine: modules replaced so far
+
+**Canine**, our own engine, lives in `Lib/Canine/`. Small candidates for the next
+swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 
 | Module | Canine files | Replaces | State |
 |---|---|---|---|
-| *(none yet)* | | | |
+| Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Not yet run in the game |
+
+<a id="canine-maths"></a>
+
+### Maths: what was checked (2026-12-31)
+
+**None of Fang2's code is in it.** Every function uses a compiler intrinsic or
+the C++ standard library where one does the job, and is newly written where none
+does. What it still shares with Fang2 is the interface: names, parameters, member
+layouts and constant values, which a drop-in needs until the pivot. The people
+who wrote it had read the original, so it is a rewrite, not a clean-room one.
+
+- **From the standard library:** sine, cosine, arctangent, arccosine, `fmod`,
+  `pow`, the bit functions (`<bit>`) and the float checks. These replace Fang2's
+  tables, including `fsintbl`, which is no longer built.
+- **From SSE intrinsics:** vector, matrix and quaternion products, square roots,
+  and the fast approximate `1/x` and `1/sqrt(x)`.
+- **Newly written:** matrix inverses, matrix to quaternion, slerp, building
+  rotations, the shapes in `fmath_geo`, the random directions and points, CRC-32
+  and table lookups.
+
+A test program ran every public function, old and new, on the same random and
+extreme inputs: 7.7 million values in 1,780 cases, at both x87 precisions, and
+again unoptimised and as x64. Class sizes and member offsets match. Apart from
+rounding in the last digits, these are the differences:
+
+| What | Difference |
+|---|---|
+| Sine, cosine | Up to 4.2e-7 within half a turn, all of it the old table's error. The old error grows with the angle: 0.0008 at 10,000 radians |
+| Arctangent, arccosine | Up to 0.00015 and 0.00084 radians, the old tables' error |
+| Slerp | Up to 0.0004, from the arctangent. Against exact answers the new one is slightly closer |
+| Matrix inverse | Rounding only, unless the matrix can hardly be inverted. Old and new are then equally far off |
+| `fmath_Abs` on a negative `s32` | The old one only cleared the sign bit, which is wrong. `fDataStreaming.cpp` is the only user, on ages that are normally positive |
+| `fmath_ApproxUnitPow` | Exact now, where the old one was off by 0.025 or more. Nothing calls it |
+| `CFMtx44A::MulPoint` and `MulDir` on a `CFVec4A` | The old assembly used x and y again in place of z and w. Nothing calls them |
+| `CFMtx44 * f32` | The old one set the fourth column to zero. Nothing calls it |
+| `Cross`, with the x87 unit at 53 bits | Rounding. At 24 bits it matches exactly. Which one the game thread runs at was not checked |
+
+- **Kept on purpose:** oddities that callers may rely on, each with a comment.
+  `CFQuatA::Negate` gives the inverse rotation, `CFQuat::m_Identity` is all zeros,
+  and `CFMtx43A::ReceiveInverse` leaves a 1 in the position's `w`.
+- **Left out:** functions, macros and tables that nothing uses, such as the slerp
+  with two weights.
+- **Speed:** the library calls are slower than the old tables. Sine takes 14 ns
+  instead of 4, arctangent 45 instead of 5, `fmod` 15 instead of 2. The effect on
+  the frame rate was not measured.
+- **Start-up order:** Debug sets the maths constants at run time, and moving them
+  to another library made them run after `FQuatSLERP_aoPool`, which copies one.
+  They now use `#pragma init_seg( lib )`, so they come first.
+- **Builds:** 32-bit Debug and Release, 0 errors, no warnings from Canine's own
+  files. The x64 test needed `fangalign.h`'s `operator new` patched in a scratch
+  copy.
+- **Not checked:** the game has not been run with it.
 
 ## Working rules
 
@@ -85,10 +138,12 @@ Carried over from metal-arms-pc:
 - Docs, in `docs\`: PORT_PLAN.md, BUILD.md, STATUS.md (this),
   retail-data-audit.md, laser-field-mapping.md, retail-vocab-tables.txt.
 - Build: `CMakeLists.txt` and `CMakePresets.json`, plus one `CMakeLists.txt` in
-  each of `Lib\SmallAMX\`, `Lib\Fang2\`, `App\ma\` and `port\shasm\`.
+  each of `Lib\SmallAMX\`, `Lib\Canine\`, `Lib\Fang2\`, `App\ma\` and
+  `port\shasm\`.
 - Port-specific code: `port\` (dx9shim, shasm, crashlog, xbevocab,
   audio, openal, menuart). Engine changes are marked `PC port:` in comments.
-- Engine: `Lib\Fang2\` (original) and `Lib\Canine\` (ours, no code yet).
+- Engine: `Lib\Fang2\` (original) and `Lib\Canine\` (ours, taking over
+  module by module).
 
 ---
 

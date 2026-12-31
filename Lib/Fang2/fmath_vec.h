@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_vec.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../Canine/math/fmath_vec.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fmath_vec.h - Fang vector library.
 //
@@ -748,3 +752,4 @@ public:
 
 #endif
 
+#endif

@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/math/fmath_mtx.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../Canine/math/fmath_mtx.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fmath_mtx.h - Fang matrix library.
 //
@@ -488,3 +492,4 @@ extern const CFMtx43A FMath_aRotMtx43A[FMTX_ROTTYPE_COUNT];
 
 #endif
 
+#endif
