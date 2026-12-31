@@ -25,7 +25,7 @@ public:
 	CFColorRGB m_3DBGColorRGB;
 	static CMa_winDlg *m_pMainDialog;
 
-	long OnGameloopExit( WPARAM wParam, LPARAM lParam );	
+	LRESULT OnGameloopExit( WPARAM wParam, LPARAM lParam );
 	
 // Dialog Data
 	//{{AFX_DATA(CMa_winDlg)

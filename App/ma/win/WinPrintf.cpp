@@ -220,7 +220,7 @@ void CWinPrintf::OnKeyUp(UINT nChar, UINT nRepCnt, UINT nFlags) {
 	CEdit::OnKeyUp(nChar, nRepCnt, nFlags);
 }
 
-long CWinPrintf::OnPrintf( WPARAM wParam, LPARAM lParam ) {
+LRESULT CWinPrintf::OnPrintf( WPARAM wParam, LPARAM lParam ) {
 	CString s;
 
 	m_CriticalSection.Lock();

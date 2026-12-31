@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/system/fcpu.cpp. Not built; kept for reference
+// until the Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fdx8cpu.cpp - Fang CPU module (DX8 version).
 //

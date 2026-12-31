@@ -6,13 +6,14 @@ holds the goals and the steps; this file holds where things actually stand.
 ## Where the fork stands
 
 Forked from metal-arms-pc at `ae8acae`. The build is now CMake with Visual
-Studio 2026, and the maths is the first module replaced by Canine. Everything
-else is still upstream's code: 32-bit, Direct3D 9.
+Studio 2026, and Canine has replaced the maths and the CPU detection. Everything
+else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
+64-bit, and **only the 32-bit build is meant to be run**.
 
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress** (2a, compile and link). [Maths](#canine-maths) moved to Canine; the other blockers are in the plan |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, has not started |
 | 3 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
 <a id="step-1-cmake"></a>
@@ -45,6 +46,42 @@ since been removed; they are in git history up to commit `ab9e197`.
 - **Play test:** the maintainer played the CMake build and reported that it went
   well.
 
+<a id="step-2a"></a>
+
+### Step 2a: what was checked (2026-12-31)
+
+`ma_win.exe` compiles and links for x64, in Debug and Release, with 0 errors.
+**The 64-bit exe has not been started.** It is expected to crash, because the
+data loaders and scripts still assume 4-byte pointers.
+
+What changed, apart from the maths:
+
+| What | Change |
+|---|---|
+| CPU detection | Rewritten in Canine, using the compiler's CPUID intrinsic |
+| Timer | The two `rdtsc` assembly blocks are now an intrinsic. The code that calls them is still switched off |
+| `new` in every engine class | Takes `size_t`. The Debug check on `delete[]` no longer cuts pointers to 32 bits |
+| Window and MFC calls | Pointer-sized versions of the same calls and handlers |
+| Crash logger | Walks 64-bit stacks as well |
+| Movies | The 64-bit build plays none (`dx/fdx8movie2_none.cpp`), because Bink is 32-bit only. The game's own handling of missing movies skips them |
+| Screenshots | The 64-bit build saves TGA, because Intel JPEG is 32-bit only |
+| Sound | The 64-bit build has no OpenAL Soft DLL yet, so it would use DirectSound |
+
+- **The 32-bit build is unchanged where it should be.** Its object files were
+  compared with ones built from commit `8533617`. In Release only `gameloop` and
+  `ScreenGrab` have different code; in Debug also `fdx8timer`. `fcpu` replaces
+  `fdx8cpu`. Six other Release files, and more in Debug, only place their global
+  variables in a different order.
+- **Crash logger:** tried in a small program of its own, as 32-bit and x64, with
+  a bad write and a call through a NULL pointer. All four stacks were right.
+- **CPU detection:** the same way. Both name the CPU and report its rated speed.
+- **Not checked:** this change has not been run in the game, 32-bit or 64-bit.
+
+For 2b, the x64 compiler points at about 1,230 lines in 124 files that squeeze a
+pointer through 32 bits (warnings C4311 and C4312). `MAScriptTypes.cpp` alone has
+249, from the [script natives](PORT_PLAN.md#in-the-way-of-running-2b). It does
+**not** warn about structs read straight from disc, which is the bigger problem.
+
 ### Canine: modules replaced so far
 
 **Canine**, our own engine, lives in `Lib/Canine/`. Small candidates for the next
@@ -53,6 +90,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Module | Canine files | Replaces | State |
 |---|---|---|---|
 | Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Not yet run in the game |
+| CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Not yet run in the game |
 
 <a id="canine-maths"></a>
 
@@ -102,8 +140,7 @@ rounding in the last digits, these are the differences:
   to another library made them run after `FQuatSLERP_aoPool`, which copies one.
   They now use `#pragma init_seg( lib )`, so they come first.
 - **Builds:** 32-bit Debug and Release, 0 errors, no warnings from Canine's own
-  files. The x64 test needed `fangalign.h`'s `operator new` patched in a scratch
-  copy.
+  files.
 - **Not checked:** the game has not been run with it.
 
 ## Working rules

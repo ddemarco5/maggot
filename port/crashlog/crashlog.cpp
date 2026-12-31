@@ -50,6 +50,19 @@ static void _EnsureSymbols( void )
     }
 }
 
+// The registers a stack walk starts from.
+#if defined( _M_X64 )
+    #define _MACHINE_TYPE       IMAGE_FILE_MACHINE_AMD64
+    #define _CONTEXT_PC         Rip
+    #define _CONTEXT_FRAME      Rbp
+    #define _CONTEXT_STACK      Rsp
+#else
+    #define _MACHINE_TYPE       IMAGE_FILE_MACHINE_I386
+    #define _CONTEXT_PC         Eip
+    #define _CONTEXT_FRAME      Ebp
+    #define _CONTEXT_STACK      Esp
+#endif
+
 // Walks one thread's stack and writes it symbolized. The context is modified
 // in place by StackWalk64, so callers must pass a copy they own.
 static void _WriteStack( FILE *pFile, HANDLE hThread, CONTEXT *pContext )
@@ -60,24 +73,31 @@ static void _WriteStack( FILE *pFile, HANDLE hThread, CONTEXT *pContext )
 
     STACKFRAME64 Frame;
     memset( &Frame, 0, sizeof( Frame ) );
-    Frame.AddrPC.Offset    = pContext->Eip;
+    Frame.AddrPC.Offset    = pContext->_CONTEXT_PC;
     Frame.AddrPC.Mode      = AddrModeFlat;
-    Frame.AddrFrame.Offset = pContext->Ebp;
+    Frame.AddrFrame.Offset = pContext->_CONTEXT_FRAME;
     Frame.AddrFrame.Mode   = AddrModeFlat;
-    Frame.AddrStack.Offset = pContext->Esp;
+    Frame.AddrStack.Offset = pContext->_CONTEXT_STACK;
     Frame.AddrStack.Mode   = AddrModeFlat;
 
     // A call through a NULL pointer leaves nothing to walk from: the return
     // address is sitting on top of the stack, so start there instead.
-    if ( pContext->Eip == 0 )
+    if ( pContext->_CONTEXT_PC == 0 )
     {
-        const DWORD *pnStack = (const DWORD *)pContext->Esp;
+        const DWORD_PTR *pnStack = (const DWORD_PTR *)pContext->_CONTEXT_STACK;
 
-        if ( !IsBadReadPtr( pnStack, sizeof( DWORD ) ) )
+        if ( !IsBadReadPtr( pnStack, sizeof( DWORD_PTR ) ) )
         {
             fprintf( pFile, "Called through a NULL pointer; resuming the walk at the caller.\n" );
-            Frame.AddrPC.Offset = pnStack[0];
-            pContext->Eip       = pnStack[0];
+            Frame.AddrPC.Offset   = pnStack[0];
+            pContext->_CONTEXT_PC = pnStack[0];
+
+#if defined( _M_X64 )
+            // x64 has no frame pointer chain. The walk unwinds from the stack
+            // pointer, so it has to be where it was before the call.
+            Frame.AddrStack.Offset += sizeof( DWORD_PTR );
+            pContext->_CONTEXT_STACK += sizeof( DWORD_PTR );
+#endif
         }
     }
 
@@ -85,7 +105,7 @@ static void _WriteStack( FILE *pFile, HANDLE hThread, CONTEXT *pContext )
 
     for ( int i = 0; i < 64; i++ )
     {
-        if ( !StackWalk64( IMAGE_FILE_MACHINE_I386, hProcess, hThread,
+        if ( !StackWalk64( _MACHINE_TYPE, hProcess, hThread,
                            &Frame, pContext, NULL, SymFunctionTableAccess64,
                            SymGetModuleBase64, NULL ) || !Frame.AddrPC.Offset )
         {

@@ -311,24 +311,31 @@ set(CMAKE_C_STANDARD_LIBRARIES "")
 set(CMAKE_CXX_STANDARD_LIBRARIES "")
 target_compile_definitions(ma_win PRIVATE _AFXDLL)
 
-# ScreenGrab.cpp asks for ijl15l.lib (Intel JPEG) with a #pragma.
-target_link_directories(ma_win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/win)
-
-# Bink and Intel JPEG carry no SAFESEH data. The switch only exists for 32-bit.
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    # ScreenGrab.cpp asks for ijl15l.lib (Intel JPEG) with a #pragma. A 64-bit
+    # build saves TGA screenshots instead.
+    target_link_directories(ma_win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/win)
+
+    # Bink and Intel JPEG carry no SAFESEH data.
     target_link_options(ma_win PRIVATE /SAFESEH:NO)
 endif()
 
 # Runtime files that go beside the executable: Bink (movies), OpenAL Soft
-# (sound) and the port's own art.
+# (sound) and the port's own art. Both DLLs are 32-bit. There is no 64-bit Bink,
+# and no 64-bit OpenAL Soft in the tree yet.
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    add_custom_command(TARGET ma_win POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${PROJECT_SOURCE_DIR}/App/pasm2/binkw32.dll
+            ${PROJECT_SOURCE_DIR}/port/openal/bin/Win32/soft_oal.dll
+            $<TARGET_FILE_DIR:ma_win>
+        COMMENT "Staging binkw32.dll and soft_oal.dll"
+        VERBATIM)
+endif()
 add_custom_command(TARGET ma_win POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${PROJECT_SOURCE_DIR}/App/pasm2/binkw32.dll
-        ${PROJECT_SOURCE_DIR}/port/openal/bin/Win32/soft_oal.dll
-        $<TARGET_FILE_DIR:ma_win>
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:ma_win>/data
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${PROJECT_SOURCE_DIR}/port/menuart/quitword.tga
         $<TARGET_FILE_DIR:ma_win>/data
-    COMMENT "Staging binkw32.dll, soft_oal.dll and data/"
+    COMMENT "Staging data/"
     VERBATIM)

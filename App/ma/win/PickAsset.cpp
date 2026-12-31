@@ -109,7 +109,7 @@ void CPickAsset::OnDblclkFileList( NMHDR* pNMHDR, LRESULT* pResult ) {
 	*pResult = 0;
 }
 
-int CPickAsset::DoModal() {
+INT_PTR CPickAsset::DoModal() {
 	
 	if( m_sInputMasterFile.IsEmpty() ) {
 		MessageBox( _T("No master file specified,\ncan't create asset browser dialog."), 

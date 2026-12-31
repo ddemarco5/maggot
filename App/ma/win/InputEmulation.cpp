@@ -164,7 +164,7 @@ BOOL CInputEmulation::OnInitDialog()
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-void CInputEmulation::OnTimer( UINT nIDEvent )
+void CInputEmulation::OnTimer( UINT_PTR nIDEvent )
 {
 	fpadio_GetSamples( &m_uValidSamples, &m_paoSamples );
 

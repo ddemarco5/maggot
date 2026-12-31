@@ -66,7 +66,7 @@ protected:
 	//{{AFX_MSG(CWinPrintf)
 	afx_msg void OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags);
 	afx_msg void OnKeyUp(UINT nChar, UINT nRepCnt, UINT nFlags);
-	afx_msg long OnPrintf( WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnPrintf( WPARAM wParam, LPARAM lParam);
 	//}}AFX_MSG
 
 	DECLARE_MESSAGE_MAP()

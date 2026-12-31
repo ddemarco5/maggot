@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/system/fcpu.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../Canine/system/fcpu.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fcpu.h - Fang CPU module.
 //
@@ -137,3 +141,4 @@ extern FCpu_Info_t FCpu_Info;
 
 #endif
 
+#endif

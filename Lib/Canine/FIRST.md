@@ -1,17 +1,18 @@
 # Easy first candidates
 
 Small Fang2 modules to rewrite early, before taking on anything hard. The maths
-went first after all, because it held most of the assembly in the way of 64-bit;
-[`STATUS.md`](../../docs/STATUS.md) lists what has moved. The rules for
-a swap, and the longer candidate list, are in [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md).
+went first after all, because it held most of the assembly in the way of 64-bit,
+and CPU detection followed. [`STATUS.md`](../../docs/STATUS.md) lists what has
+moved. The rules for a swap, and the longer candidate list, are in
+[`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md).
 
 Everything here comes from reading the source. Nothing has been compiled or run.
 Paths are relative to `Lib/Fang2/`.
 
 | Order | Module | Lines | Used by | Why it's worth doing | Blocks x64? |
 |---|---|---|---|---|---|
-| 1 | [CPU detection](#1-cpu-detection) | 871 | 2 live checks | Mostly dead weight; 8 assembly blocks | Yes |
-| 2 | [Timer](#2-timer) | 448 | Game loop, load timing, profiling | Windows-only; 2 assembly blocks | Yes |
+| 1 | [CPU detection](#1-cpu-detection) | 871 | 2 live checks | **Done** (2026-12-31) | No longer |
+| 2 | [Timer](#2-timer) | 421 | Game loop, load timing, profiling | Windows-only | No longer |
 | 3 | [Aligned pool](#3-aligned-pool) | 274 | 1 class | Cuts pointers to 32 bits | At run time |
 | 4 | [Random numbers](#4-random-numbers) | 268 | All of the game, through `fmath.h` | Easiest to prove correct | No |
 | 5 | [System info](#5-system-info) | 335 | 3 calls | Windows-only; mostly unused | No |
@@ -21,34 +22,19 @@ behaviour that can be checked without playing the game.
 
 ## 1. CPU detection
 
-`fcpu.h`, `dx/fdx8cpu.cpp`
-
-- **Today:** identifies an 8086, 286, 386 or 486 with inline assembly, decodes
-  Pentium-era cache descriptors, and measures the CPU clock by raising the
-  thread to time-critical priority and spinning.
-- **What is really used:** `App/ma/gameloop.cpp` reads two flags at startup,
-  `bSIMDTechnology` and `bSIMDSupportedByOS`. The timer's uses are in code that
-  is compiled out, apart from its include. The rest only feeds a log line, or
-  nothing at all: no caller reads the cache info in `FCpu_Info`.
-- **Rewrite:** fill the two flags and the log line from the compiler's CPUID
-  intrinsic. Every x64 CPU has SSE2, so there both flags are simply true.
-- **Keep:** the `FCpu_IntelInfo` and `FCpu_Info` globals and their structs, and
-  the startup and shutdown functions. Unused fields can stay zero until the
-  pivot.
-- **Check:** the game gets past the startup test, and the log names the CPU.
+**Done:** `system/fcpu.h` and `system/fcpu.cpp`. It asks the CPU through the
+compiler's CPUID intrinsic, and measures the time stamp counter for 5 ms instead of
+raising the thread's priority. Only the fields that something reads were kept, so
+the Pentium-era CPU types and cache details are gone.
 
 ## 2. Timer
 
 `ftimer.h`, `dx/fdx8timer.cpp`
 
-Do this after CPU detection, because it includes `fcpu.h`.
-
 - **Today:** uses the Windows performance counter, and corrects it against
-  `GetTickCount` when the two drift more than 50 ms apart. The two assembly
-  functions belong to an older method that is switched off, but they are still
-  compiled, so they stop an x64 build.
-- **Smallest fix:** delete those two functions. That is enough for 64-bit. The
-  reason to go further is portability: the module needs `windows.h`.
+  `GetTickCount` when the two drift more than 50 ms apart. An older method that reads
+  the time stamp counter is still there, switched off.
+- **Why:** portability. It compiles as 64-bit now, but needs `windows.h`.
 - **Rewrite:** one monotonic clock, such as `std::chrono::steady_clock`.
 - **Trap: don't switch the tick unit to nanoseconds.** `CFTimer` compares only
   the low 32 bits of the tick count. At a typical 10 MHz that wraps every 429

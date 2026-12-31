@@ -217,7 +217,7 @@ static void _DevPrintf( cchar *pszFormat, FANG_VA_LIST Args ) {
 	}
 }
 
-long CMa_winDlg::OnGameloopExit( WPARAM wParam, LPARAM lParam ) {
+LRESULT CMa_winDlg::OnGameloopExit( WPARAM wParam, LPARAM lParam ) {
 	
 	EnableControls( TRUE );
 

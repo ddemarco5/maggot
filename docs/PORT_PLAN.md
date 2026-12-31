@@ -122,8 +122,8 @@ easy ones to begin with are described in
 | Maths | `fmath*`, `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Held most of the engine's inline assembly | Canine. **Done**, see [STATUS.md](STATUS.md#canine-maths) |
 | Script VM | `Lib/SmallAMX/`, `FScript*` | Keeps pointers in 32-bit cells, and the VM dates from 2002 | Canine: [current Pawn](#pawn), a converter for retail's scripts, and the handle table |
 | Data loaders | `dx/fdx8load`, `Fworld`, `fvis`, `fshaders`, `fanim`, `fcamanim`, `fgamedata`, `fsndfx`, `ftext` (fonts) | Use the file as the live struct, with 4-byte pointers inside | Canine: read the disc layout, build separate native structs |
-| CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Inline assembly that still tests for an 8086, 286 and 386 | Canine, first |
-| Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Two `rdtsc` blocks, and tied to Windows | Canine, early |
+| CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Was inline assembly that still tested for an 8086, 286 and 386 | Canine. **Done**, see [STATUS.md](STATUS.md#step-2a) |
+| Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Tied to Windows. Its assembly is gone | Canine, early |
 | Aligned pool, random numbers, system info | `falignedpool`, `fmath_rand`, `fsysinfo` | Small and easy to check | Canine, early |
 | Movies | `fmovie2.h`, `dx/fdx8movie2.cpp` | Bink is 32-bit only | Canine, using [FFmpeg](#libraries) |
 | Sound | `faudio`, `dx/fdx8audio.cpp`, `dx/fdx8openal.cpp` | Still carries DirectSound | Canine, after movies. See [Libraries](#libraries) |
@@ -316,12 +316,15 @@ accept addresses as well as offsets.
 
 ### In the way of compiling and linking (2a)
 
+**State:** done on 2026-12-31. [`STATUS.md`](STATUS.md#step-2a) has what changed and
+what was checked. The stand-ins below stay until their replacements arrive.
+
 | What | Where |
 |---|---|
-| Inline `__asm`, which MSVC does not support for x64 | `fdx8cpu.cpp` and `fdx8timer.cpp` in `Lib/Fang2/dx/`. The maths had most of it, and is in Canine now |
-| Crash logger reads 32-bit registers | `port/crashlog/crashlog.cpp` (`Eip`, `Ebp`, `IMAGE_FILE_MACHINE_I386`) |
-| Bink, 32-bit only: movies | `Lib/Bink/binkw32.lib`, used by `fdx8movie2.cpp`. No 64-bit Windows copy in the tree. Replaced by [FFmpeg](#libraries) in Canine; a stub that plays nothing can stand in until then |
-| Intel JPEG, 32-bit only: screenshots | `App/ma/win/ijl15l.lib`, used by `ScreenGrab.cpp` |
+| Inline `__asm`, which MSVC does not support for x64 | Gone. The maths and CPU detection are in Canine, and the timer uses an intrinsic |
+| Crash logger read 32-bit registers | Fixed in `port/crashlog/crashlog.cpp` |
+| Bink, 32-bit only: movies | `Lib/Bink/binkw32.lib`, used by `fdx8movie2.cpp`. In 64-bit, `fdx8movie2_none.cpp` stands in and plays nothing, until [FFmpeg](#libraries) in Canine replaces both |
+| Intel JPEG, 32-bit only: screenshots | `App/ma/win/ijl15l.lib`, used by `ScreenGrab.cpp`. 64-bit saves TGA instead |
 | OpenAL Soft DLL is the Win32 build | `port/openal/`. Loaded at run time, so it does not block linking, but sound falls back to DirectSound until a [64-bit DLL](#libraries) is added |
 
 ### In the way of running (2b)

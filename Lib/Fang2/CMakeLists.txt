@@ -112,7 +112,6 @@ set(FANG2_WIN_SOURCES
     dx/fdx8anim.cpp
     dx/fdx8audio.cpp
     dx/fdx8openal.cpp
-    dx/fdx8cpu.cpp
     dx/fdx8draw.cpp
     dx/fdx8file.cpp
     dx/fxbforce.cpp
@@ -120,7 +119,6 @@ set(FANG2_WIN_SOURCES
     dx/fdx8loop.cpp
     dx/fdx8mesh.cpp
     dx/fdx8mesh_coll.cpp
-    dx/fdx8movie2.cpp
     dx/fdx8padio.cpp
     dx/fdx8psprite.cpp
     dx/fdx8sh.cpp
@@ -138,6 +136,14 @@ set(FANG2_WIN_SOURCES
     dx/fdx8kbm.cpp
     ${PROJECT_SOURCE_DIR}/port/dx9shim/dx9shim.cpp
 )
+
+# Bink, which plays the movies, only exists as 32-bit. A 64-bit build has none
+# until Canine plays them with FFmpeg.
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    list(APPEND FANG2_WIN_SOURCES dx/fdx8movie2.cpp)
+else()
+    list(APPEND FANG2_WIN_SOURCES dx/fdx8movie2_none.cpp)
+endif()
 
 add_library(fang2win STATIC ${FANG2_SOURCES})
 
@@ -162,8 +168,10 @@ if(WIN32)
 
     # OpenAL Soft is loaded at run time, so it is not here.
     target_link_libraries(fang2win PRIVATE
-        d3d9 dinput8 dxguid winmm dsound msacm32 ws2_32
-        ${PROJECT_SOURCE_DIR}/Lib/Bink/binkw32.lib)
+        d3d9 dinput8 dxguid winmm dsound msacm32 ws2_32)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        target_link_libraries(fang2win PRIVATE ${PROJECT_SOURCE_DIR}/Lib/Bink/binkw32.lib)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

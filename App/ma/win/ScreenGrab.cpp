@@ -22,12 +22,22 @@
 #include "fvid.h" 
 #include "fclib.h"
 #include <stdio.h>
-#include "ijl.h"
- 
+
+// PC port: Intel's JPEG library only exists as 32-bit, so a 64-bit build saves
+// every screenshot as TGA.
+#if defined( _M_IX86 )
+	#define _USE_INTEL_JPEG	TRUE
+#else
+	#define _USE_INTEL_JPEG	FALSE
+#endif
+
+#if _USE_INTEL_JPEG
+	#include "ijl.h"
+	#pragma comment(lib, "ijl15l.lib")
+#endif
+
 //====================
 // private definitions
-
-#pragma comment(lib, "ijl15l.lib")
 
 #define _TGA_SIGNATURE				"TRUEVISION-XFILE.\0"
 #define _TGA_HEADER_SIZE_IN_BYTES	18
@@ -89,7 +99,9 @@ static TgaFooter_t _TGAFooter;
 
 static void _Reset();
 static cchar *_CreateFullFileName( BOOL bSingle );
+#if _USE_INTEL_JPEG
 static BOOL _SaveAsJPEG( cchar *pszPathName, const u8 *pn24BitImageData );
+#endif
 static void _ConvertToJpegFilename( void );
 
 //=================
@@ -209,6 +221,9 @@ BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputTy
 		// default to TGA
 		nOutputType = SCREEN_GRAB_OUTPUT_TYPE_TGA;
 	}
+	#if !_USE_INTEL_JPEG
+		nOutputType = SCREEN_GRAB_OUTPUT_TYPE_TGA;
+	#endif
 	if( !fvid_ScreenGrab( _pImageBuffer, _nImageBufferBytes ) ) {
 		return FALSE;
 	}
@@ -267,11 +282,13 @@ BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputTy
 		bReturnVal = TRUE;
 		break;
 
+#if _USE_INTEL_JPEG
 	case SCREEN_GRAB_OUTPUT_TYPE_JPEG:
 		// write out a jpeg file
 		_ConvertToJpegFilename();
 		bReturnVal = _SaveAsJPEG( _pszFullFileName, (const u8 *)_pDiskImage );
 		break;
+#endif
 	}
 
 	return bReturnVal;
@@ -315,6 +332,7 @@ static cchar *_CreateFullFileName( BOOL bSingle ) {
 	return _pszFullFileName;
 }
 
+#if _USE_INTEL_JPEG
 static BOOL _SaveAsJPEG( cchar *pszPathName, const u8 *pn24BitImageData ) {
     JPEG_CORE_PROPERTIES image;
 
@@ -359,6 +377,7 @@ static BOOL _SaveAsJPEG( cchar *pszPathName, const u8 *pn24BitImageData ) {
 
     return TRUE;
 }
+#endif
 
 static void _ConvertToJpegFilename( void ) {
 	s32 nLen = fclib_strlen( _pszFullFileName );

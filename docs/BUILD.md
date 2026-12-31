@@ -1,7 +1,8 @@
 # Building maggot
 
-The build is CMake, for 32-bit Windows only. 64-bit follows in step 2 of
-[`PORT_PLAN.md`](PORT_PLAN.md), and this file should change with it. There are
+The build is CMake, for Windows. The 32-bit build is the one to play. The 64-bit
+one [compiles but doesn't run yet](#64-bit); making it run is step 2b of
+[`PORT_PLAN.md`](PORT_PLAN.md). There are
 two engine libraries, linked together: Fang2, the original, and Canine, which is
 taking over from it module by module. FFmpeg is planned to replace Bink for
 movies, also in step 2.
@@ -90,6 +91,33 @@ do.
    `ma_win.ini` sits beside the exe; the log is teed to `ma_win.log` (previous
    run kept as `ma_win.prev.log`); crash and hang reports go to `crash.log` /
    `hang.log`; F12 saves JPEG screenshots to `screenshots\`.
+
+<a id="64-bit"></a>
+
+## The 64-bit build
+
+It compiles and links, but **don't expect it to run**: it has never been started,
+and the data loaders still assume 4-byte pointers. It goes in its own folder, so
+it doesn't touch the 32-bit one:
+
+```powershell
+cmake --preset x64
+```
+
+```powershell
+cmake --build --preset x64-release
+```
+
+```powershell
+cmake --build --preset x64-debug
+```
+
+Output lands in `..\build-x64\<Configuration>\`. No DLLs are copied beside the exe,
+because Bink and the OpenAL Soft in the tree are 32-bit. The build plays no movies
+and saves screenshots as TGA.
+
+Expect about 31,000 warnings. Most of the extra ones are C4311, C4302 and C4312,
+which mark places that cut a pointer to 32 bits: the to-do list for step 2b.
 
 ## Project structure
 

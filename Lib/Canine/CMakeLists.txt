@@ -3,6 +3,9 @@
 # Lib/Fang2/CMakeLists.txt in the same change that adds the new ones here.
 
 set(CANINE_SOURCES
+    # CPU, and later the timer and other parts of the system underneath
+    system/fcpu.cpp
+
     # Maths
     math/fmath.cpp
     math/fmath_geo.cpp
@@ -13,7 +16,9 @@ set(CANINE_SOURCES
 
 add_library(canine STATIC ${CANINE_SOURCES})
 
-target_include_directories(canine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/math)
+target_include_directories(canine PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/math
+    ${CMAKE_CURRENT_SOURCE_DIR}/system)
 
 # Canine and Fang2 use each other's modules. CMake allows such a cycle between
 # static libraries.

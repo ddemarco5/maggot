@@ -23,6 +23,8 @@
 #include "fvid.h"
 #include "fmath.h"
 
+#include <intrin.h>
+
 
 #define _USE_RDTSC_INSTEAD_OF_QPC		FALSE
 
@@ -347,41 +349,12 @@ void CFTimer::InitFrequencyAndPeriod( u32 nFrequency )
 	// Executes the CPU RDTSC instruction and returns the 32-bit low result.
 	static inline u32 _RDTSC32( void ) 
 	{
-		u32 nLow;
-
-		__asm 
-		{
-			push eax
-			push edx
-
-			rdtsc
-			mov nLow, eax
-
-			pop edx
-			pop eax
-		}
-
-		return nLow;
+		return (u32)__rdtsc();
 	}
 
 	// Executes the CPU RDTSC instruction and returns the 64-bit result.
 	static inline u64 _RDTSC64( void ) 
 	{
-		u32 nLow, nHigh;
-
-		__asm 
-		{
-			push eax
-			push edx
-
-			rdtsc
-			mov nLow, eax
-			mov nHigh, edx
-
-			pop edx
-			pop eax
-		}
-
-		return (u64)nLow + ( ((u64)(nHigh)) << 32 );
+		return __rdtsc();
 	}
 #endif

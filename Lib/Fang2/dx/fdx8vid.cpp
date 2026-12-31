@@ -1287,7 +1287,7 @@ BOOL fdx8vid_SetCursor( HCURSOR hCursor )
 	if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
 	{
 		_hCursor = hCursor;
-		SetClassLong( _hWnd, GCL_HCURSOR, (long)hCursor );
+		SetClassLongPtr( _hWnd, GCLP_HCURSOR, (LONG_PTR)hCursor );
 		return TRUE;
 	}
 
@@ -2750,7 +2750,7 @@ static BOOL _CreateWindow( void )
 	}
 	else
 	{
-		_D3DSubclassedWndProc = (WNDPROC)SetWindowLong(_hWnd, GWL_WNDPROC,(LONG) _UnSubclassD3DsWndProc);
+		_D3DSubclassedWndProc = (WNDPROC)SetWindowLongPtr(_hWnd, GWLP_WNDPROC,(LONG_PTR) _UnSubclassD3DsWndProc);
 #endif
 	}
 
@@ -2861,7 +2861,7 @@ static void _DestroyWindow( void )
 #if FANG_PLATFORM_WIN
 	// restore the WndProc:
 	if (_D3DSubclassedWndProc)
-		SetWindowLong(_hWnd, GWL_WNDPROC,(LONG) _D3DSubclassedWndProc);
+		SetWindowLongPtr(_hWnd, GWLP_WNDPROC,(LONG_PTR) _D3DSubclassedWndProc);
 #endif 
 
 	_bReady = FALSE;
