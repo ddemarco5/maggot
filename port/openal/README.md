@@ -1,8 +1,14 @@
 # OpenAL Soft
 
-Audio output for the PC port: stereo, 5.1/7.1 surround and HRTF for
-headphones, with EFX reverb available for later. The DirectSound path stays as
-the fallback and as the "classic" option.
+Audio output for the game: stereo, 5.1/7.1 surround and HRTF for headphones,
+with EFX reverb available for later. This is the backend maggot keeps. The
+DirectSound path is still there as the fallback and the "Classic" option, but
+it is part of the legacy backend this fork is moving away from.
+
+**64-bit:** the DLL here is the 32-bit build, which a 64-bit `ma_win.exe` cannot
+load. Step 2 of [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md) needs the 64-bit
+`soft_oal.dll` added, with its hash in the table below. Until then a 64-bit
+build would fall back to DirectSound.
 
 | | |
 |---|---|

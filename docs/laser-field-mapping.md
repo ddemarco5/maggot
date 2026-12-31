@@ -1,6 +1,6 @@
 # w_laser.csv — retail layout vs this source
 
-Recovered vocab: `src/port/xbevocab/vocab_LaserL1.inl` (73 fields).
+Recovered vocab: `port/xbevocab/vocab_LaserL1.inl` (73 fields).
 Retail values below come from the in-game fgamedata dump of table `laserl1`.
 Source field names come from `CWeaponLaser::m_aUserPropVocab` (25 entries).
 

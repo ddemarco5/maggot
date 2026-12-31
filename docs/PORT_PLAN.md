@@ -1,157 +1,195 @@
-# Metal Arms: Glitch in the System — PC Port Plan
-**Working folder:** `L:\Metal Arms Glitch in the System PC`
-**Source:** archive.org MA-SOURCE release (`ma.zip`, Swingin' Ape internal tree)
-**Last updated:** 2026-08-17
+# maggot plan
 
----
+What this fork is for, the steps in order, and what is known to be in the way.
+[`STATUS.md`](STATUS.md) says where things actually stand.
 
-## 1. Project goals
+This replaces metal-arms-pc's plan. Its Direct3D 9 renderer roadmap (shadow
+rework, normal mapping, POM, SMAA) is not carried over; the original is in
+this file's history at the fork point, commit `ae8acae`.
 
-Port Metal Arms to modern PC using the leaked source, targeting:
+## Goals
 
-- **Renderer:** Direct3D 9 (latest DX9 SDK feature set, SM3.0), evolved from the existing DX8 path
-- **Lighting:** extended forward rendering; nearly every level light becomes a dynamic shadow-casting light (exceptions: muzzle flashes and similar transients)
-- **Shadows:** keep the existing shadow-map system for the first build; raise resolution (target 4096×4096 for near/hero lights, tiered below that)
-- **Materials:** tangent-space normal mapping + parallax occlusion mapping (POM) as a per-material option
-- **Post/AA:** SMAA and other modern AA options; general graphics settings menu
-- **Audio:** replace DirectSound8 with OpenAL Soft
-- **Input:** real keyboard/mouse control scheme (not the dev-only input emulation dialog)
-- **QoL:** arbitrary resolutions, windowed/borderless, proper settings persistence
+1. **Divest from the legacy backend.** Stop depending on the 2003-era DirectX
+   stack the engine was written for.
+2. **CMake, set up for cross-platform builds.** One build description,
+   replacing the generated Visual Studio projects.
+3. **No 32-bit dependency.** The game compiles and runs as a 64-bit program.
 
----
+Later, once the port is far enough along: [C++23 compliance](#later-c23), one
+section of the codebase at a time.
 
-## 2. Source audit summary (what we verified in the code)
+## What changes from metal-arms-pc
 
-### Tree layout
-- `Lib/Fang2/` — the Fang2 engine. Platform-agnostic core + three backends:
-  - `Lib/Fang2/dx/` — shared DirectX 8 renderer/audio used by **both** Xbox and Windows builds (`fdx8*.cpp`)
-  - `Lib/Fang2/dx/win/`, `dx/xb/` — thin platform splits
-  - `Lib/Fang2/gc/` — GameCube (GX) backend — **ignore entirely for this port**
-- `App/ma/` — game code (AI, weapons, bots, missions). Mostly platform-agnostic C++.
-  - `App/ma/win/` — **a Windows build already exists**: MFC-hosted Win32 app (`ma_win.cpp`, `.dsp`/`.vcproj`), Swingin' Ape's internal dev build
-- Tools: 3ds Max exporter (`Plug/max/ape_export`), asset compilers
-- ~1,629 C/C++/header files total
-
-### Key findings (file-level, verified)
-| Finding | Where | Impact |
+| | metal-arms-pc | maggot |
 |---|---|---|
-| Stock Win32 DX8 device creation (`Direct3DCreate8`, `CreateDevice`, HAL/SW/REF enum) — no Xbox contamination in the Windows path | `fdx8vid.cpp` | DX8→DX9 port is mechanical, not architectural |
-| Xbox-specific code cleanly fenced with `FANG_PLATFORM_XB` (5–22 uses per file) | all `fdx8*.cpp` | Easy to strip/ignore |
-| Renderer is fixed-function DX8 (texture stage states, FVF) + a few hand-written ps.1.x shaders | `fdx8draw.cpp` (2,165 ln), `fdx8sh.cpp` (6,994 ln) | DX9 keeps fixed-function alive → port first, modernize incrementally |
-| Material system already supports multi-pass (`fsh_GetNumDiffusePasses`, `fsh_SetPassIdx`) | `fdx8sh.cpp` | Multi-pass additive lighting infrastructure exists |
-| **Shadows are shadow maps, not stencil volumes** — per-light render-to-texture with dedicated shaders | `fdx8shadow.cpp` | Extend, don't replace |
-| Shadow buffer pool: 11 buffers (enum: 1×"512" + 2×256 + 8×128; creation code actually makes 256/256/128), format C16_D16 | `fdx8shadow.cpp` lines ~88–93, ~450–492 | Resolution is set in ONE creation function — trivial to raise |
-| Shadow buffers assigned by priority/distance with distance fade (`_aShadowSubmit`, `FShadow_ShadowDist_MP`, fade constants) | `fdx8shadow.cpp` ~763, ~1278 | Pool competition system exists; enlarge pool + add static-light caching |
-| Fixed-function light cap: `FDX8_MAX_LIGHTS = 8`, clamped by `Caps.MaxActiveLights` | `fdx8.h` line 46, `fdx8.cpp` ~352 | The 8-light limit is per draw call, fixed-function pipeline inherent |
-| Per-pixel light path already exists: up to 8 per-pixel spots w/ projection textures + attenuation maps | `fsh_Light_Add`, `fdx8sh.cpp` ~2136–2200 | Foundation for shader-based multi-light forward |
-| **Tangent + binormal already in some vertex declarations** (regs 4/5 and 5/6) | `fdx8shaders.h` ~707, ~830 | Tangent-space basis exists for normal mapping/POM; verify exporter emits it for all meshes |
-| Existing bump mapping is DX8 EnvMap/EMBM style (`fsh_SetBumpMapTileFactor`, 2D displacement map generation) | `fdx8sh.cpp` ~1972, `fdx8tex.cpp` ~2558 | Reference only; replace with tangent-space normal mapping |
-| Audio is DirectSound8 with `IDirectSound3DBuffer` positional sources | `fdx8audio.cpp` (3,977 ln) | Maps cleanly to OpenAL source/listener model |
-| Windows "input emulation" is a dev dialog mapping KB → virtual gamepad | `App/ma/win/InputEmulation.cpp` | Design real KB/M scheme fresh |
-| Middleware: Bink (RAD, proprietary .libs), NvTriStrip, nv_norm_lib, Mgc (Magic Software geometry) | `Lib/Bink`, `Lib/Mgc`, etc. | Licensing/replacement work — see §7 |
+| Aim | Faithful "hypothetical 2003 PC port" | Modern, portable codebase |
+| Build | Generated VS2022 projects | CMake |
+| Architecture | 32-bit only | 64-bit |
+| Graphics | DX8 calls mapped onto Direct3D 9 | DX8 calls mapped onto Vulkan |
+| 64-bit and Vulkan | Left to a later, separate project | Two of the first three steps |
 
----
-## 3. Shadow plan (answers the every-light-shadows / 4096 question)
+What carries over: retail Xbox data is still ground truth, game logic still
+runs on the fixed 60 Hz tick, and the port's fixes all stay. None of the three
+steps below is meant to change how the game looks or plays, so the inherited
+32-bit Direct3D 9 build is the reference to compare against.
 
-- **Raising resolution is easy.** All 11 buffers are created in one function (`fdx8shadow.cpp` ~450–492) with hardcoded sizes. Make sizes settings-driven. VRAM at 16-bit C16_D16: a 4096² buffer ≈ 32 MB color + shared depth. A tiered pool (e.g. 2×4096, 4×2048, 8×1024) lands in the few-hundred-MB range — trivial for modern GPUs, but keep it configurable.
-- **Better formats on DX9:** move to R32F color targets or DX9 depth-texture tricks (NVIDIA hardware PCF via D24X8 sampling, or INTZ) for quality + free bilinear PCF on NV hardware. Do this *after* the straight port works.
-- **"Every light casts shadows":** the existing system already has lights competing for the buffer pool by priority/distance with distance fade. Extension path:
-  1. Make the pool size dynamic (config-driven count instead of `NUM_SHADOW_BUFFERS = 11`).
-  2. **Static-light caching** — the key trick. Most level lights don't move; render their shadow map once, reuse every frame, invalidate only when geometry moves within the light's volume. Per-frame cost then scales with *dynamic* casters only.
-  3. Keep the distance/priority system as the budget enforcer; expose "max shadow casters" and "shadow update budget" as graphics settings.
-  4. Flag exceptions (muzzle flashes, explosions) as non-casting via the existing light-flag system (`FLIGHT_FLAG_*` in `flight.h`).
+## Step 1: compile with CMake
 
-## 5. Materials: normal mapping + POM
+Reproduce today's 32-bit build first and change nothing else, so any difference
+is the build system's fault.
 
-- Tangent/binormal registers already exist in vertex declarations — audit the Max exporter + mesh compiler to guarantee tangent basis on **all** meshes, not just the shader paths that had it.
-- Replace EMBM bump path with tangent-space normal mapping (ps_2_0 baseline).
-- Layer POM (ps_3_0, ray-marched heightmap) as a per-material opt-in for surfaces wanting depth (rock, brick, grates). Needs a height channel in the material/texture pipeline — likely pack height into normal map alpha.
-- Both fit cleanly in the forward multi-pass design.
+**To carry over** (settings live in `port/projgen/genvcx.ps1` and
+`regen.ps1`):
 
-## 6. Phased roadmap
+- Three targets: `smallamx` (3 sources, static), `fang2win` (136, static) and
+  `ma_win` (282, MFC executable). The `*_src.txt` lists in `port/projgen/` are
+  the source of truth for what is compiled; much of `App/` and `Lib/` is not.
+- Compiler settings the 2003 code relies on: conformance mode off,
+  `/Zc:wchar_t-`, multi-byte character set, exceptions off, MFC as a DLL
+  (`_AFXDLL`), and the `_FANGDEF_*` defines.
+- The language standard. Today's projects set none, so they get MSVC's C++14
+  default. Set that explicitly and leave it there.
+- `/SAFESEH:NO`, because the bundled Bink and Intel JPEG libraries have no
+  SAFESEH data. It applies to 32-bit only.
+- Shader generation as a build step: compile `port/shasm/shasm.cpp` as a host
+  tool, then assemble 68 pixel and 55 vertex shaders. Today this is a separate
+  script with the VS2022 Community path written into it.
+- Staging `binkw32.dll`, `soft_oal.dll` and `data\quitword.tga` beside the
+  executable.
 
-**Phase 0 — Workspace & archaeology**
-- [x] Audit source archive
-- [x] Set up folder structure in `L:\Metal Arms Glitch in the System PC` (see §8)
-- [ ] Get game assets from a retail copy (source zip has code + tools only, no game assets)
-- [x] Init git repo; commit pristine source as first commit *(src\, commit 1cb5dcd)*
+**For cross-platform use later:** keep Windows-only sources, libraries and
+flags in clearly separated blocks. A non-Windows build cannot link until the
+pieces under [After step 3](#after-step-3) are replaced, so it is not part of
+this step.
 
-**Phase 1 — Make it build (modern toolchain) — IN PROGRESS 2026-08-17**
-- [x] Port `ma_win` project files to VS 2022 *(generated vcxproj/sln in `src\msvc\`; generator + source lists in `src\port\projgen\`)*
-- [x] Resolve 2003-era MSVC-isms *(anonymous-union deleted operators, default-int, wchar_t via `/Zc:wchar_t-`, missing `sas_user.h` reconstructed)*
-- [x] **Went straight to DX9 during first compile** (decided: modern SDK has no DX8 headers; zero downloads needed) — `src\port\dx9shim\` maps the DX8 API surface onto d3d9 + hand-written minimal D3DX + `XGUnswizzleRect` reimplementation
-- [x] Shader pipeline: wrote `src\port\shasm\` (ps.1.1/vs.1.1 assembler replacing NVIDIA nvasm) — regenerates all 123 `CompiledPShader/VShader` headers + `fdxsh_psprite.cvs` from in-tree `.nvp/.nvv/.vsh` sources via `src\port\gen_shaders.ps1`; auto-inserts DX9-required `dcl` instructions
-- [x] **fang2win: all 130 non-MFC engine files compile** (incl. full renderer)
-- [x] **ma_win: all game code compiles** (~250 files)
-- [x] MFC component installed; full solution builds (`_AFXDLL`, in-tree `ijl15l.lib`)
-- [x] Link pass: **`ma_win.exe` links** (deps: fang2win, smallamx, d3d9, dinput8, dsound, winmm, msacm32, ws2_32, binkw32; runtime `binkw32.dll` copied from `App\pasm2\`)
-- [x] **Smoke test: "Mettle Arms Windows Shell" boots and runs on Windows 11** (2026-08-17)
-- [x] Assets extracted from Xbox ISO to `assets\` (extract-xiso in `tools\`); retail data is a few compiler revs newer than the leak — master-file version gate relaxed, per-format drift adapted case-by-case (flamer CSV layout, phrases count)
-- [x] **2026-08-17: FIRST RENDER — boot menu draws with retail assets** (fonts, strings, UI from mettlearms_xb.mst through the DX9 renderer). Boot flow: dev shell → autorun → in-engine "Choose Bootup Mode" menu
-- [x] **2026-08-17: FIRST MILESTONE COMPLETE — a level loads and renders in-game** (WEDMmines01 opening cutscene: geometry, textures, lighting, characters). Controller support added for XInput-class pads; `ma_win.exe autorun` boots straight to Development Mode
-- [x] **Collectables fixed** — vocabulary recovered from the retail XBE by shape scan; all tables parse (the floating door-chip should be pickable)
-- [ ] **Next: `w_laser.csv` (73 fields) and `w_blaster.csv` (45)** — the only two systems still failing to initialise. Vocabularies already recovered into `srcport�vocabvocab_*.inl`; follow the collectable recipe (paste verbatim, rebuild _UserProps_t to match field-for-field, default anything retail no longer carries)
-- [ ] **Timer audit** — the perf overlay reports ~14fps against a visibly much higher rate. Engine detects "4491MHz PentiumIII"; suspect RDTSC calibration. Matters because the same clock likely feeds `FLoop_fPreviousLoopSecs`, so the game may be running at the wrong speed. Compare against QueryPerformanceCounter
-- [ ] Redo the flamer from `vocab_FlamerL1.inl` (31 fields) — the earlier hand-realignment predates the recovery tools and is probably wrong
-- [ ] Then: sound banks, DSR/>1080p viewport bug, keyboard+mouse, settings menu, Bink playback
+**Done when:** a clean checkout configures, builds and links Debug and Release
+through CMake alone, and the result runs like the old build. Then `msvc/` and
+`port/projgen/` can go.
 
-**Phase 2 — DX9 port** *(largely folded into Phase 1 via dx9shim)*
-- [x] `Direct3DCreate8`→`9`, interface swap, D3DX8 replaced by minimal in-repo shim
-- [x] ps.1.x/vs.1.x shaders kept as SM1 bytecode (DX9 accepts it; dcl auto-inserted) — HLSL SM2/3 rewrite deferred to Phase 4
-- [ ] Windowed/borderless, arbitrary resolutions, proper alt-tab/device-reset handling
-- [ ] Milestone: **feature parity with original on DX9**
+## Step 2: compile as 64-bit
 
-**Phase 3 — Audio & input**
-- [ ] OpenAL Soft backend replacing `fdx8audio.cpp` (map DS3D buffers → AL sources, listener, doppler/attenuation)
-- [ ] Audio codec check: DS path uses ACM (`msacm.h`) — likely ADPCM decode to replace
-- [ ] Real KB/M scheme: raw input mouse look, rebindable keys; keep XInput gamepad support
-- [ ] Milestone: **fully playable modern build, no legacy APIs**
+Compiling is only half of it. Casting a pointer through `u32` is a warning
+(C4311, C4312), not an error, so code can build cleanly and then crash. Treat
+this as two milestones: **2a** it compiles and links, **2b** it runs.
 
-**Phase 4 — Graphics enhancements**
-- [ ] Shadow system: settings-driven resolutions (4096 tier), dynamic pool, static-light caching, all-lights-cast with flag exceptions
-- [ ] Lighting: multi-pass additive → SM3.0 multi-light
-- [ ] Normal mapping + POM material path; exporter/pipeline tangent audit
-- [ ] SMAA post pass + AA options (MSAA where compatible, SMAA default)
-- [ ] Graphics options menu + settings persistence
+### In the way of compiling and linking (2a)
 
-**Phase 5 — Polish / stretch**
-- [ ] Bink replacement or licensing decision (FFmpeg-based cutscene playback?)
-- [ ] Higher-res texture pipeline via the existing tools
-- [ ] Ultrawide/FOV, high-refresh timing audit (check frame-time assumptions in `floop.cpp`)
+| What | Where |
+|---|---|
+| Inline `__asm`, which MSVC does not support for x64 | Nine files in `Lib/Fang2/dx/`: `fdx8cpu.cpp`, `fdx8timer.cpp`, and the `fdx8math*.inl` and `fdx8gcmath_*.inl` headers. About 130 lines mention it, mostly in the vector, matrix and quaternion maths, which can become intrinsics or plain C++ |
+| Crash logger reads 32-bit registers | `port/crashlog/crashlog.cpp` (`Eip`, `Ebp`, `IMAGE_FILE_MACHINE_I386`) |
+| Bink, 32-bit only: movies | `Lib/Bink/binkw32.lib`, used by `fdx8movie2.cpp`. No 64-bit Windows copy in the tree; needs a stub or a replacement decoder |
+| Intel JPEG, 32-bit only: screenshots | `App/ma/win/ijl15l.lib`, used by `ScreenGrab.cpp` |
+| OpenAL Soft DLL is the Win32 build | `port/openal/`. Loaded at run time, so it does not block linking, but sound falls back to DirectSound until a 64-bit DLL is added |
 
-## 7. Risks & open questions
+### In the way of running (2b)
 
-- **Legal:** this is leaked proprietary source (Metal Arms IP now sits with Activision/Microsoft). No license accompanies the archive. Fine as a private research/hobby project; distribution of a compiled port is a takedown risk. Common community mitigation: distribute patches/build scripts requiring retail assets, or pursue full decompile-style clean separation. Decide before any public release.
-- **Middleware:** Bink `.lib`s can't ship; NvTriStrip/nv_norm/Mgc need license review (most Magic Software code was liberally licensed — verify version).
-- **Assets:** ✅ done — extracted from the user's Xbox ISO into `assets\` (`mettlearms_xb.mst`, `Movies\`, streaming `.wvs`) with extract-xiso in `tools\`. Textures are pre-swizzled Xbox format, handled by the port's `XGUnswizzleRect` reimplementation.
-- **⚠ The leaked source predates the retail disc — data formats have drifted.** Every compiled type on the disc is 1–2 compiler revisions newer than this code expects (GT +2; APE, CSV, MTX, SMA, WVB, FPR, FNT, CAM +1; TGA matches). Consequences seen so far:
-  - **Weapon CSVs gained columns.** The flamer was realigned by hand (7 inserted fx strings, a 7th sound, `fSoundRadius` dropped). The **laser is a different weapon in retail** — 73 fields against the source vocab's 25, carrying charge/burst modes with their own sounds that this code has no fields for. The blaster also drifted.
-  - **The `.gt` AI graph no longer matches `CAIGraph`.** A `.gt` *is* the object: it's cast onto the struct and pointerized with compiled-in `sizeof()`, so a layout change hands out pointers into unallocated memory. Guarded — levels load without pathfinding.
-  - The leak ships **no data files**, so rebuilding data from source is not an option.
-  - **Direction to decide:** (a) reverse-engineer the retail formats system by system — faithful to the shipped game, real RE work; (b) obtain a prototype/beta dump whose data matches this build, making everything line up at the cost of retail content; (c) hybrid — keep booting past drifted systems (current state) and fix them in priority order.
-  - Tooling that makes (a)/(c) tractable: `fgamedata` prints an expected-type-vs-actual-value dump on mismatch, so realigning a vocabulary is mechanical once the values are visible.
-- **The "512" mystery:** shadow enum says 512 but creates 256 — confirm intended sizes when we first run it.
-- **MFC dependency** in the win shell — decide keep (fastest) vs replace with plain Win32/SDL2 shell (cleaner long-term).
+**Retail data files contain 32-bit pointers.** Compiled assets are the
+engine's in-memory structs, saved from a 32-bit build. The loaders cast the
+file onto a C++ struct and turn stored offsets into pointers in place. With
+8-byte pointers those structs change size and stop matching the disc. Seen so
+far in:
 
-## 8. Proposed folder structure
+- meshes (`fdx8load.cpp`), worlds (`Fworld.cpp`), shader registers
+  (`fshaders.cpp`)
+- animation and camera animation (`fanim.cpp`, `fcamanim.cpp`)
+- game data tables (`fgamedata.cpp`), sound effects (`fsndfx.cpp`)
+- the AI graph (`App/ma/Ai/AIGraph.cpp`)
 
-```
-L:\Metal Arms Glitch in the System PC\
-├── archive\              # pristine ma.zip + extracted original (never modified)
-├── src\                  # working source tree (git repo root)
-│   ├── App\
-│   ├── Lib\
-│   └── ...
-├── assets\               # retail game assets (gitignored)
-├── docs\                 # this plan, findings notes, format docs
-├── tools\                # modern build scripts, asset repack tools
-└── build\                # build output (gitignored)
-```
+**The script VM stores pointers in 32-bit cells.** Two separate problems:
 
-## 9. Immediate next steps
+- `Lib/SmallAMX/amx.c` relocates jump targets and native function addresses
+  into 32-bit slots in the script image.
+- Script natives pass engine objects to scripts as raw pointers cast to
+  `cell`: roughly 300 casts across `App/ma` and `Lib/Fang2` (for example
+  `Actor.cpp:413`). Retail's compiled scripts use 4-byte cells, so cells
+  cannot simply be widened. A handle table is the obvious replacement.
 
-1. Create the folder structure above; drop this file in `docs\`.
-2. Extract `ma.zip` → `archive\` (pristine) and copy → `src\`; `git init` in `src\`, commit.
-3. Install Visual Studio 2022 (Community is fine) + Windows SDK; grab the legacy DirectX SDK (June 2010) for D3DX9.
-4. First code task: get `App/ma/win/ma_win` + `Lib/Fang2` compiling — expect a long tail of small fixes.
-5. In parallel: dump retail Xbox assets and map them against the loaders in `Lib/Fang2/ffile.cpp` / `fresload.cpp`.
+**General pointer arithmetic through `u32`**, notably in `flinklist.cpp`,
+`fang.cpp`, `fvis.cpp`, `fheap.cpp` and the collision code.
+
+**`long` is 64-bit on 64-bit Linux and macOS** but not on Windows.
+`fangtypes.h` defines `cu32` and `cs32` as `long`, which will be wrong there.
+
+**Done when:** the x64 build loads retail data and plays level 1 like the
+32-bit build.
+
+## Step 3: DX8 -> Vulkan shim
+
+The engine is written against the DirectX 8 API. Today `port/dx9shim/` maps
+that onto Direct3D 9: the DX8 type names are aliases for the DX9 ones, and
+calls whose signatures changed go through `fdx9_*` helpers.
+
+Two things the replacement has to deal with:
+
+- **The engine is no longer pure DX8.** About 150 lines in 11 files in
+  `Lib/Fang2/dx/` call the `fdx9_*` helpers or use D3D9 names directly, most
+  of them in `fdx8sh.cpp`, `fdx8tex.cpp` and `fdx8mesh.cpp`. Some rely on
+  D3D9 features with no direct DX8 match, such as `StretchRect` in
+  `fdx8vid.cpp` for resolving MSAA.
+- **It relies on the fixed-function pipeline and shader model 1.** The 123
+  shaders are ps.1.1/vs.1.1 bytecode from `port/shasm`, which also inserts the
+  `dcl` instructions that Direct3D 9 wants and DX8 does not have.
+
+**Open decision: which shim.** The leading candidate is
+[DXVK](https://github.com/doitsujin/dxvk), which translates Direct3D to Vulkan
+and can be built natively outside Windows. Check its current state when this
+step starts. Two ways to use it:
+
+| | For | Against |
+|---|---|---|
+| Its Direct3D 8 front end | A true DX8 -> Vulkan path; `dx9shim` goes away | The D3D9 calls above have to be turned back into DX8, and the shaders too |
+| Its Direct3D 9 front end, under the existing `dx9shim` | Little or no engine change | Keeps the DX8-on-9 layer, so there are two layers of translation |
+
+**Done when:** the game draws through Vulkan without the system's Direct3D
+runtime, and matches the reference build side by side (shadows, fog, MSAA,
+render scale, movies, menus).
+
+## After step 3
+
+Still tied to Windows or to legacy middleware once the three steps are done.
+All of it has to be replaced or made optional before a non-Windows build can
+work. None of it is scheduled yet.
+
+| Piece | Where | Note |
+|---|---|---|
+| MFC shell: launcher, settings and dev dialogs | `App/ma/win/` | Includes the program's entry point. Two engine files include MFC headers too: `fdx8loop.cpp` and `fdx8padio.cpp` |
+| Win32 window, keyboard and mouse, timing, files and saves | `Lib/Fang2/dx/fdx8*.cpp` | |
+| DirectInput and XInput | `fdx8padio.cpp` | |
+| DirectSound | `fdx8audio.cpp` | OpenAL Soft already covers sound output; this is the fallback |
+| Bink | `fdx8movie2.cpp` | May be settled in step 2 |
+| File names | Throughout | Includes use backslashes and inconsistent case (`Ai\`, `AI\`), which fail on case-sensitive systems |
+
+The inherited game-side work, such as levels past the third and retail data
+the port does not use yet, is listed in [`STATUS.md`](STATUS.md).
+
+<a id="later-c23"></a>
+
+## Later: C++23
+
+Not an initial goal. Once the port is far enough along, go through the codebase
+one section at a time and bring each up to C++23. Until then, the steps above
+neither require it nor convert old code towards it.
+
+Worth knowing for that work: from C++20 on, MSVC turns conformance mode on,
+which rejects old idioms such as `char *p = "text"`. Passing `/permissive` as
+well switches it back off, so a section can change standard first and become
+conforming second. In VS 2022 the flag is `/std:c++23preview`.
+
+## Engine facts worth knowing
+
+- `Lib/Fang2/` is the engine: a mostly platform-neutral core, `dx/` (shared by
+  the Xbox and Windows builds, split by `FANG_PLATFORM_XB` and
+  `FANG_PLATFORM_WIN`) and `gc/` (GameCube, not built here). `gc/` is a useful
+  reference for what a backend without DirectX has to provide.
+- `App/ma/` is the game; `App/ma/win/` is the Windows shell. The other `App/`
+  folders are the studio's tools and are not part of the build.
+- The source predates the retail disc, so data layouts differ in places. See
+  [`retail-data-audit.md`](retail-data-audit.md).
+
+## Risks
+
+- **Legal.** The source is proprietary and came with no licence. See the Legal
+  section of the [README](../README.md) before distributing any build.
+- **Middleware.** Bink and Intel JPEG are proprietary binaries that ship in
+  this repository. Replacing them for 64-bit is also the chance to remove them.

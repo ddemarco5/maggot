@@ -1,30 +1,60 @@
-# Port status and handoff
+# Status and handoff
 
-Read this first when picking the work back up. `PORT_PLAN.md` (the working
-copy lives at the project root) holds the goals; this file holds where things
-actually stand. Commit messages carry the detailed reasoning for each change.
+Read this first when picking the work back up. [`PORT_PLAN.md`](PORT_PLAN.md)
+holds the goals and the steps; this file holds where things actually stand.
 
-## Direction (set by the project owner)
+## Where the fork stands
 
-1. **Now: a faithful "hypothetical 2003 PC port"** - looks and plays like the
-   Xbox version, plus resolution options, AA, higher-res shadow options, PC
-   controls and settings. Optional soft stencil shadow volumes as a high
-   quality setting (implement from published articles, not Doom 3 GPL code).
-2. **Later, as a fork: a remaster** (dynamic lighting, DX12/Vulkan, POM,
-   64-bit, maybe RT shadows/reflections, upscalers, HDR). Don't mix the two.
+Forked from metal-arms-pc at `ae8acae`. Only the docs have changed since, so
+the code and the build are still upstream's: 32-bit, Visual Studio, Direct3D 9.
 
-Wanted along the way: DSR/supersampling, XInput + DirectInput controllers,
-fully remappable KB/M with raw mouse input, uncapped framerate that doesn't
-break scripts/physics, OpenAL Soft with EAX reverb zones translated to EFX,
-possibly multi-core later.
+| # | Step | State |
+|---|---|---|
+| 1 | Compile with CMake | **Next.** Not started |
+| 2 | Compile as 64-bit | Not started. Blockers surveyed, see the plan |
+| 3 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
-## Process rules
+## Working rules
 
-- **Never launch `ma_win.exe` without asking the owner first**, and never
-  blanket-kill `ma_win` processes (only ones you started in the same call).
-- Release to play, Debug to diagnose.
+- **Coding assistants never commit.** Make one self-contained change, verify
+  it, and report back. The maintainer reviews it, commits it, and says what
+  comes next.
+- Take the steps in order, and don't mix them in one change.
+- C++23 compliance is a later phase, done one section at a time. It is not a
+  goal of the three steps, so don't mix it into them.
+- Say what was verified and how. Building is not the same as running,
+  especially for 64-bit.
 - Retail data is ground truth; check it with the tools in
-  `retail-data-audit.md` rather than guessing or hand-counting.
+  [`retail-data-audit.md`](retail-data-audit.md) rather than guessing or
+  hand-counting.
+
+Carried over from metal-arms-pc:
+
+- Never launch `ma_win.exe` without asking first, and never blanket-kill
+  `ma_win` processes (only ones you started in the same call).
+- Release to play, Debug to diagnose.
+
+## Where things are
+
+- Paths are relative to the repository root. Build output (`build\<Config>\`)
+  and retail assets (`assets\`) are in folders beside the repository.
+- Docs, in `docs\`: PORT_PLAN.md, BUILD.md, STATUS.md (this),
+  retail-data-audit.md, laser-field-mapping.md, retail-vocab-tables.txt.
+- Port-specific code: `port\` (dx9shim, shasm, crashlog, projgen, xbevocab,
+  audio, openal, menuart). Engine changes are marked `PC port:` in comments.
+
+---
+
+# Inherited log (metal-arms-pc, up to the fork)
+
+Everything below was written for metal-arms-pc and is kept because the game
+code is the same. When reading it:
+
+- "The owner" is metal-arms-pc's owner, and "confirmed" means on their
+  machine. Nothing below has been retested in this fork.
+- It describes the 32-bit Direct3D 9 build. Its "Next work" list is the
+  game-side backlog, behind the three steps above.
+- Commit messages carry the detailed reasoning for each change.
 
 ## Working (confirmed in game by the owner)
 
@@ -493,8 +523,8 @@ Played mines 2 through on OpenAL and crashed on the level 3 load screen.
   translucency cull/sort suspect - needs the level and two screenshots, one
   good angle one bad); one object receiving no shadow; and wants
   self-shadowing plus true dynamic lights casting shadows. The last two are
-  the remaster track by the owner's own split (see Direction) - worth a
-  prototype only after the port's list is done.
+  remaster work by the owner's own split, to be kept out of metal-arms-pc and
+  worth a prototype only after the port's list is done.
 
 ## Menu art (2026-09-19)
 
@@ -509,14 +539,14 @@ Word regions in the texture (x0,y0,x1,y1): Campaign 98,190-385,243;
 MultiPlayer 47,264-403,317; Game Demos 48,335-430,377. Everything below
 y=377 is fully transparent - room for a fourth word at the same size.
 
-`src\port\xbevocab\texdump.py` dumps any retail texture to PNG
+`port\xbevocab\texdump.py` dumps any retail texture to PNG
 (`texdump.py <mst> <name>...`, `--list [substring]`); it decodes the DX8
 formats in ftex.h, including DXT1/3/5.
 
 The PC port's "Quit Game" row is drawn as text because it has no mesh (see
 `_MainMenu_DrawOrtho`), which is why it looks out of place.
 
-`src\port\menuart\quitword.py` builds that row's art from the sheet's own
+`port\menuart\quitword.py` builds that row's art from the sheet's own
 letters and writes a new sheet: "Game" lifts out whole, u/i/t come from
 "MultiPlayer", and the one glyph the game has nowhere - a capital Q - is
 built from C's bowl closed with D's right side (same cap height and oblique,
@@ -1023,7 +1053,7 @@ behind an option if the owner wants it, not in the parity build.
   laser bolts look like plain untextured quads, candidates that do exist are
   "TFDMshot003" (quad laser tracer) and "TF_1shot_01" (laser slot 2).
 
-## Next work, roughly in order
+## Next work, roughly in order (game-side backlog)
 
 1. Owner test run of the list above; fix what it turns up. Retail front end
    (`ma_win.exe play` or the boot menu's retail branch): see how far it gets
@@ -1051,11 +1081,3 @@ behind an option if the owner wants it, not in the parity build.
 6. OpenAL: the owner's checks in its section, then EFX reverb from an
    automated per-level room pass (optional: the Xbox used no reverb in
    practice - see known issues).
-
-## Where things are
-
-- Repo: `src\` (git). Build output: `build\<Config>\`. Retail assets: `assets\`.
-- Docs: `src\docs\` - BUILD.md, STATUS.md (this), retail-data-audit.md,
-  laser-field-mapping.md, retail-vocab-tables.txt, PORT_PLAN.md (snapshot).
-- Port-specific code: `src\port\` (dx9shim, shasm, crashlog, projgen,
-  xbevocab, audio, openal). Engine changes are marked `PC port:` in comments.

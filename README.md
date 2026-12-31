@@ -1,29 +1,49 @@
-# Metal Arms: Glitch in the System — PC port
+# maggot
 
-An unofficial PC port of *Metal Arms: Glitch in the System* (Swingin' Ape
-Studios, 2003), built from the game's original source code as released on the
-Internet Archive.
+A fork of [metal-arms-pc](https://github.com/RangerXT/metal-arms-pc), the
+unofficial PC port of *Metal Arms: Glitch in the System* (Swingin' Ape
+Studios, 2003), which is built from the game's original source code as released
+on the Internet Archive.
 
-The goal is a faithful **"hypothetical 2003 PC port"**: the game should look
-and play like the Xbox version, with the options a good PC release of the time
-would have had — resolutions, antialiasing, higher-resolution shadows, PC
-controls and settings. A remaster (modern renderer, new lighting) is a
-separate, later project and is deliberately kept out of this one.
+metal-arms-pc aims to be a faithful "hypothetical 2003 PC port" and puts off
+64-bit and Vulkan to a separate, later project. maggot drops that constraint.
+Its goals are to:
 
-## Status
+- **Divest from the legacy backend**: stop depending on the 2003-era DirectX
+  stack the engine was written for.
+- **Build with CMake**, set up for cross-platform builds.
+- **Remove the 32-bit dependency**, so the game compiles and runs as a 64-bit
+  program.
 
-Work in progress. On retail Xbox data the first two campaign levels play
-through and the third loads, from a save or straight in. Crashes and missing effects are
-still being found and fixed level by level — see
-[`docs/STATUS.md`](docs/STATUS.md) for what has been confirmed in game, what
-is fixed but untested, and what is known to be broken.
+## Roadmap
 
-What the port adds or restores so far:
+The first three steps, in this order:
+
+| # | Step | State |
+|---|---|---|
+| 1 | Set up CMake and compile successfully with it | Not started |
+| 2 | Compile as 64-bit | Not started |
+| 3 | Install a DirectX 8 -> Vulkan shim | Not started |
+
+[`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
+known to be in the way, and what counts as done. Bringing the code up to C++23,
+one section at a time, is a later goal and not part of these steps.
+
+Until those land, the code is what was forked: a 32-bit Windows program, built
+with Visual Studio, that draws through Direct3D 9.
+
+## What works
+
+Inherited from metal-arms-pc. On retail Xbox data the first two campaign
+levels play through and the third loads. See
+[`docs/STATUS.md`](docs/STATUS.md) for what was confirmed in game, what is
+fixed but untested, and what is known to be broken.
 
 - Custom resolutions, fullscreen or borderless window, Hor+ widescreen
   (plain windowed mode currently opens at the wrong size)
-- 2× supersampling (render scale) and MSAA, together or separately
-- Anisotropic filtering; shadow maps up to 4096², adjustable shadow distance
+- 2x supersampling (render scale) and MSAA, together or separately
+- Anisotropic filtering; shadow maps up to 4096x4096, adjustable shadow
+  distance
 - Uncapped frame rate over a fixed 60 Hz game tick
 - XInput and DirectInput controllers; remappable keyboard and mouse with raw
   mouse input
@@ -33,47 +53,32 @@ What the port adds or restores so far:
 - Many fixes for places where the retail data had moved on from this source
   (see [`docs/retail-data-audit.md`](docs/retail-data-audit.md))
 
-## What you need
-
-- **Your own copy of the Xbox game's files** — the master file
-  `mettlearms_xb.mst` and the files beside it. No game data is included here.
-- Windows 10/11 and a Direct3D 9 capable GPU.
-- To build: Visual Studio 2022 (C++ desktop workload + MFC for v143), the
-  Windows SDK, and Perl (Git for Windows' copy is enough).
-
 ## Building
 
-The build expects this repository to be checked out as a folder named `src`,
-with the game files in a sibling `assets` folder; output goes to a sibling
-`build` folder:
+You need **your own copy of the Xbox game's files**: the master file
+`mettlearms_xb.mst` and the files beside it. No game data is included here.
 
-```
-Metal Arms PC\
-  src\       <- this repository
-  assets\    <- mettlearms_xb.mst and the rest of the Xbox files
-  build\     <- created by the build
-```
+Today's build needs Windows 10/11, Visual Studio 2022 with MFC, and a
+Direct3D 9 capable GPU. From the repository root:
 
 ```powershell
-git clone <repository url> "Metal Arms PC\src"
-cd "Metal Arms PC"
-powershell -ExecutionPolicy Bypass -File src\port\gen_shaders.ps1
-msbuild src\msvc\ma.sln /p:Configuration=Release /p:Platform=Win32 /m
+powershell -ExecutionPolicy Bypass -File port\gen_shaders.ps1
+msbuild msvc\ma.sln /p:Configuration=Release /p:Platform=Win32 /m
 ```
 
-Then run `build\Release\ma_win.exe` and point it at
-`assets\mettlearms_xb.mst`. Full details, including logs, crash reports and
-the shader validator, are in [`docs/BUILD.md`](docs/BUILD.md).
+The output goes to a `build` folder beside the repository, not inside it.
+[`docs/BUILD.md`](docs/BUILD.md) has the prerequisites, folder layout, logs
+and shader validator. Step 1 of the roadmap replaces this build with CMake.
 
 ## Repository layout
 
-- `App/`, `Lib/` — the original game and Fang2 engine source, with the port's
-  changes (marked `// PC port:` in the code)
-- `port/` — the port's own code and tools: the DirectX 8-on-9 layer, a
+- `App/`, `Lib/` - the original game and Fang2 engine source, with the port's
+  changes (marked `PC port:` in comments)
+- `port/` - the port's own code and tools: the DirectX 8-on-9 layer, a
   shader assembler and validator, crash logging, OpenAL Soft, and the
   retail-data tools
-- `docs/` — status, build notes, the retail data audit, and the port plan
-- `msvc/` — the Visual Studio solution (generated; see `docs/BUILD.md`)
+- `docs/` - the plan, status, build notes and retail data audit
+- `msvc/` - the Visual Studio solution (generated; see `docs/BUILD.md`)
 
 ## Legal
 
@@ -83,7 +88,7 @@ affiliated with or endorsed by any of the rights holders. The original source
 code in this repository is as released on the Internet Archive and remains
 the property of its owners, as do the third-party libraries that came with it
 (Bink, the Intel JPEG Library, NVIDIA's texture tools and others). OpenAL Soft
-is used under the LGPL — see [`port/openal/COPYING`](port/openal/COPYING).
+is used under the LGPL - see [`port/openal/COPYING`](port/openal/COPYING).
 The one piece of game art in the repository, the menu's "Quit Game" word, is
 assembled from the game's own lettering by
 [`port/menuart/quitword.py`](port/menuart/quitword.py).
