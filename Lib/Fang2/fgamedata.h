@@ -127,7 +127,7 @@ typedef enum {
 		FGAMEDATA_FLAGS_STRUCT_END					= 0x10000000,
 	};
 
-typedef struct {
+typedef struct FGameData_TableEntry_t {
 	u32 nFlags;		 // see FGAMEDATA_FLAGS_ // [31..24] are used/usable, rest reserved as Data Type:
 	
 	u16 nBytesForData;   // this number will vary, depending on how many f32s are requsted by the flags field or

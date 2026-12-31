@@ -74,7 +74,7 @@ typedef enum
 #define FGCDATA_WVS_MAX_CHUNK_BYTES		4096
 #define FGCDATA_WVS_MAX_NUM_CHANNELS	2
 
-typedef struct {
+typedef struct FGCData_WvsFile_ChannelInfo_t {
 	s16 anCoef[16];		// the coeffients computed by the ADPCM dll
 
 	//////////////////////////////////////////////////////////////////////////////
@@ -88,7 +88,7 @@ typedef struct {
 		}
 	}
 } FGCData_WvsFile_ChannelInfo_t;
-typedef struct {
+typedef struct FGCData_WvsFile_Header_t {
 	u32 nNumChannels;	// how many FGCData_WvsFile_ChannelInfo_t's follow this struct
 	f32 fSecs;			// how long (in Secs) is the audio data
 	f32 fFreqHz;		// what is the samples per second
@@ -129,7 +129,7 @@ typedef struct {
 //	  C) One .pool file (the size is specifed in the header)
 //	  D) One .sdir file (the size is specified in the header)
 //
-typedef struct {
+typedef struct FGCData_MusyXDataHeader_t {
 	u32 nProjFileBytes;
 	u32 nProjFileOffset;
 

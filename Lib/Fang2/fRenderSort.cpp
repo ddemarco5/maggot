@@ -625,7 +625,12 @@ u32 frs_GenerateMaterialDLHash( FMeshMaterial_t *pMaterial )
 					break;
 				}
 
-				nHashKey = fmath_Crc32( nHashKey, (u8 *)&pTexDef->TexInfo, sizeof( FTexInfo_t ) );
+				// PC port: the whole FTexInfo_t, but with 4 bytes for its pointer, so that x64 gets the same key
+				const FTexInfo_t *pTexInfo = &pTexDef->TexInfo;
+				const u32 nUserData = (u32)pTexInfo->pUserData;
+				nHashKey = fmath_Crc32( nHashKey, (u8 *)pTexInfo->szName, sizeof( pTexInfo->szName ) );
+				nHashKey = fmath_Crc32( nHashKey, (u8 *)&nUserData, sizeof( nUserData ) );
+				nHashKey = fmath_Crc32( nHashKey, &pTexInfo->nTexFmt, 12 );
 
 				break;
 			}

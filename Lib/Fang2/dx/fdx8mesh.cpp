@@ -2208,7 +2208,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 	FMesh_t *pMesh;
 
 	// Create the runtime mesh data...
-	pMesh = (FMesh_t *)fdx8load_Create( (FMesh_t *)pLoadedBase, pszResName );
+	pMesh = fdx8load_Create( pLoadedBase, nLoadedBytes, pszResName );
 	if ( pMesh == NULL ) 
 	{
 		// Could not create mesh...

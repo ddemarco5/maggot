@@ -24,6 +24,7 @@
 #include "fvis.h"
 #include "fclib.h"
 #include "fsh.h"
+#include "fdisc_mesh.h"
 
 
 FShaderType_e FSh_shaderType;
@@ -982,13 +983,225 @@ const FShaderReg_t FShaders_aShaderRegs[FSHADERS_SHADER_COUNT] =
 };
 
 
-static void _FixupShTexInst( FShTexInst_t *pShTexInst, FMesh_t *pMesh, BOOL bLoadForStreaming );
+static void _FixupShTexInst( FShTexInst_t *pShTexInst, const FShadersMeshLoad_t *pLoad, BOOL bLoadForStreaming );
+
+
+// Where nOffset is in the array, or nCount if it isn't there.
+static u32 _FindTarget( const u32 *pnOffsets, u32 nCount, u32 nOffset )
+{
+	u32 i;
+	for ( i = 0; i < nCount && pnOffsets[i] != nOffset; i++ )
+	{
+	}
+
+	return i;
+}
 
 
 //
 //
 //
-BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 nSpecularShaderIdx, u32 *pnRegisters )
+static void _AddTarget( u32 *pnOffsets, u32 *pnCount, u32 nOffset )
+{
+	if ( _FindTarget( pnOffsets, *pnCount, nOffset ) == *pnCount )
+	{
+		pnOffsets[(*pnCount)++] = nOffset;
+	}
+}
+
+
+//
+//
+//
+static BOOL _AddTexInst( FShadersMeshLoad_t *pLoad, u32 nOffset )
+{
+	const FDiscTexInst *pDiscTexInst = nOffset ? pLoad->pFile->Get<FDiscTexInst>( nOffset ) : NULL;
+	if ( !pDiscTexInst || !pDiscTexInst->nNameOffset )
+	{
+		return FALSE;
+	}
+
+	// Make sure that the texture's name ends, and isn't too long
+	u32 i;
+	for ( i = 0; i <= FDATA_TEXNAME_LEN; i++ )
+	{
+		const char *pcChar = pLoad->pFile->Get<char>( pDiscTexInst->nNameOffset + i );
+		if ( !pcChar )
+		{
+			return FALSE;
+		}
+		if ( *pcChar == 0 )
+		{
+			_AddTarget( pLoad->pnTexInstOffsets, &pLoad->nTexInstCount, nOffset );
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+
+//
+//
+//
+static BOOL _AddMotif( FShadersMeshLoad_t *pLoad, u32 nOffset )
+{
+	const FDiscMotif *pDiscMotif = pLoad->pFile->Get<FDiscMotif>( nOffset );
+	if ( !pDiscMotif || pDiscMotif->nMotif >= FCOLORMOTIF_COUNT )
+	{
+		return FALSE;
+	}
+
+	_AddTarget( pLoad->pnMotifOffsets, &pLoad->nMotifCount, nOffset );
+	return TRUE;
+}
+
+
+// PC port: see fshaders.h.
+BOOL fshaders_ReadRegisters( FShadersMeshLoad_t *pLoad, const FDiscMeshMaterial *pDiscMtl, u32 *pnLightCount, u32 *pnSurfaceCount )
+{
+	if ( pDiscMtl->nLightShader >= FSHADERS_DIFFUSE_COUNT || pDiscMtl->nSurfaceShader >= FSHADERS_SHADER_COUNT ||
+		 (pDiscMtl->nSpecularShader >= FSHADERS_SPECULAR_COUNT && pDiscMtl->nSpecularShader != FSH_INVALID_SPECULAR_SHADER) ||
+		 !pDiscMtl->nLightRegistersOffset || !pDiscMtl->nSurfaceRegistersOffset )
+	{
+		return FALSE;
+	}
+
+	const FLightShaderReg_t &LightRegs = FShaders_aLightShaderRegs[pDiscMtl->nLightShader];
+	const FShaderReg_t &SurfaceRegs = FShaders_aShaderRegs[pDiscMtl->nSurfaceShader];
+	const uint32_t *pnDiscRegisters;
+	u32 i, nLightmaps = 0;
+
+	// The engine's own shaders have none, and a mesh can't use them
+	if ( !SurfaceRegs.nRegisterCount )
+	{
+		return FALSE;
+	}
+
+	pnDiscRegisters = pLoad->pFile->GetArray<uint32_t>( pDiscMtl->nLightRegistersOffset, LightRegs.nRegisterCount );
+	if ( !pnDiscRegisters )
+	{
+		return FALSE;
+	}
+	for ( i = 0; i < LightRegs.nRegisterCount; i++ )
+	{
+		switch ( LightRegs.anRegType[i] )
+		{
+			case FSHADERS_LIGHT_REG_DMOTIF:
+			case FSHADERS_LIGHT_REG_EMOTIF:
+			case FSHADERS_LIGHT_REG_SMOTIF:
+				if ( pnDiscRegisters[i] && !_AddMotif( pLoad, pnDiscRegisters[i] ) )
+				{
+					return FALSE;
+				}
+				break;
+
+			case FSHADERS_LIGHT_REG_ZMASK:
+			case FSHADERS_LIGHT_REG_EMASK:
+			case FSHADERS_LIGHT_REG_SMASK:
+			case FSHADERS_LIGHT_REG_BUMPMAP:
+				if ( pnDiscRegisters[i] && !_AddTexInst( pLoad, pnDiscRegisters[i] ) )
+				{
+					return FALSE;
+				}
+				break;
+
+			case FSHADERS_LIGHT_REG_LMCOUNT:
+				nLightmaps = pnDiscRegisters[i];
+				break;
+
+			default:
+				break;
+		}
+	}
+	if ( nLightmaps > FSH_MAX_LIGHTMAPS )
+	{
+		return FALSE;
+	}
+
+	// The lightmaps follow: a texture, an ST index and a motif for each, and then the end marker
+	pnDiscRegisters = pLoad->pFile->GetArray<uint32_t>( pDiscMtl->nLightRegistersOffset, LightRegs.nRegisterCount + nLightmaps * 3 + 1 );
+	if ( !pnDiscRegisters )
+	{
+		return FALSE;
+	}
+	pnDiscRegisters += LightRegs.nRegisterCount;
+	for ( i = 0; i < nLightmaps; i++, pnDiscRegisters += 3 )
+	{
+		if ( pnDiscRegisters[1] == 0xffffffff || pnDiscRegisters[2] == 0xffffffff || !_AddTexInst( pLoad, pnDiscRegisters[0] ) )
+		{
+			return FALSE;
+		}
+	}
+	if ( *pnDiscRegisters != 0xffffffff )
+	{
+		return FALSE;
+	}
+
+	pnDiscRegisters = pLoad->pFile->GetArray<uint32_t>( pDiscMtl->nSurfaceRegistersOffset, SurfaceRegs.nRegisterCount );
+	if ( !pnDiscRegisters )
+	{
+		return FALSE;
+	}
+	for ( i = 0; i < SurfaceRegs.nRegisterCount; i++ )
+	{
+		switch ( SurfaceRegs.anRegType[i] )
+		{
+			case FSHADERS_REG_ENV_MOTIF:
+				if ( pnDiscRegisters[i] && !_AddMotif( pLoad, pnDiscRegisters[i] ) )
+				{
+					return FALSE;
+				}
+				break;
+
+			case FSHADERS_REG_LAYER0:
+			case FSHADERS_REG_LAYER1:
+			case FSHADERS_REG_LAYER2:
+			case FSHADERS_REG_LAYER3:
+			case FSHADERS_REG_DETAILMAP:
+				if ( !_AddTexInst( pLoad, pnDiscRegisters[i] ) )
+				{
+					return FALSE;
+				}
+				break;
+
+			default:
+				break;
+		}
+	}
+
+	*pnLightCount = LightRegs.nRegisterCount + nLightmaps * 3 + 1;
+	*pnSurfaceCount = SurfaceRegs.nRegisterCount;
+	return TRUE;
+}
+
+
+//
+//
+//
+static FShTexInst_t *_FindTexInst( const FShadersMeshLoad_t *pLoad, u32 nOffset )
+{
+	u32 nIndex = _FindTarget( pLoad->pnTexInstOffsets, pLoad->nTexInstCount, nOffset );
+	FASSERT( nIndex < pLoad->nTexInstCount );
+
+	return &pLoad->paTexInsts[nIndex];
+}
+
+
+//
+//
+//
+static CFColorMotif *_FindMotif( const FShadersMeshLoad_t *pLoad, u32 nOffset )
+{
+	u32 nIndex = _FindTarget( pLoad->pnMotifOffsets, pLoad->nMotifCount, nOffset );
+	FASSERT( nIndex < pLoad->nMotifCount );
+
+	return &pLoad->paMotifs[nIndex];
+}
+
+
+// PC port: a register that gets an address only has room for one below 4 GB, for now.
+BOOL fshaders_FixupLightRegisters( const FShadersMeshLoad_t *pLoad, u32 nLightShaderIdx, u32 nSpecularShaderIdx, u32 *pnRegisters )
 {
 	if ( !pnRegisters )
 	{
@@ -1006,7 +1219,7 @@ BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 
 			case FSHADERS_LIGHT_REG_SMOTIF:
 				if ( *pnRegisters )
 				{
-					(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
+					(*pnRegisters) = (u32)_FindMotif( pLoad, *pnRegisters );
 				}
 				break;
 	
@@ -1015,15 +1228,15 @@ BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 
 			case FSHADERS_LIGHT_REG_SMASK:
 				if ( *pnRegisters )
 				{
-					(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-					_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+					(*pnRegisters) = (u32)_FindTexInst( pLoad, *pnRegisters );
+					_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), pLoad, FALSE );
 				}
 				break;
 			case FSHADERS_LIGHT_REG_BUMPMAP:
 				if ( *pnRegisters )
 				{
-					(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-					_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+					(*pnRegisters) = (u32)_FindTexInst( pLoad, *pnRegisters );
+					_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), pLoad, FALSE );
 				}
 				break;
 
@@ -1044,8 +1257,8 @@ BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 
 	{
 		// Read in the lightmaps:
 		FASSERT( *pnRegisters );
-		(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-		_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), TRUE );
+		(*pnRegisters) = (u32)_FindTexInst( pLoad, *pnRegisters );
+		_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), pLoad, TRUE );
 		pnRegisters++;
 
 		// Next would be the ST index
@@ -1093,7 +1306,7 @@ BOOL fshaders_FixupLightRegisters( FMesh_t *pLoadBase, u32 nLightShaderIdx, u32 
 //
 //
 //
-BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pnRegisters )
+BOOL fshaders_FixupSurfaceRegisters( const FShadersMeshLoad_t *pLoad, u32 nShaderIdx, u32 *pnRegisters )
 {
 	if ( !pnRegisters )
 	{
@@ -1110,7 +1323,7 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 				{
 					if ( (*pnRegisters) )
 					{
-						(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
+						(*pnRegisters) = (u32)_FindMotif( pLoad, *pnRegisters );
 						CFColorMotif *pMotif = (CFColorMotif *)(*pnRegisters);
 						FASSERT( pMotif->nMotifIndex == 0 );
 					}
@@ -1125,8 +1338,8 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 			case FSHADERS_REG_LAYER1:
 			case FSHADERS_REG_LAYER2:
 			case FSHADERS_REG_LAYER3:
-				(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-				_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+				(*pnRegisters) = (u32)_FindTexInst( pLoad, *pnRegisters );
+				_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), pLoad, FALSE );
 				break;
 
 			case FSHADERS_REG_TC0:
@@ -1137,8 +1350,8 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 				break;
 
 			case FSHADERS_REG_DETAILMAP:
-				(*pnRegisters) = (u32)pLoadBase + (u32)(*pnRegisters);
-				_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), (pLoadBase), FALSE );
+				(*pnRegisters) = (u32)_FindTexInst( pLoad, *pnRegisters );
+				_FixupShTexInst( (FShTexInst_t *)(*pnRegisters ), pLoad, FALSE );
 				break;
 
 			default:
@@ -1156,8 +1369,9 @@ BOOL fshaders_FixupSurfaceRegisters( FMesh_t *pLoadBase, u32 nShaderIdx, u32 *pn
 //
 //
 //
-static void _FixupShTexInst( FShTexInst_t *pShTexInst, FMesh_t *pMesh, BOOL bLoadForStreaming ) 
+static void _FixupShTexInst( FShTexInst_t *pShTexInst, const FShadersMeshLoad_t *pLoad, BOOL bLoadForStreaming ) 
 {
+	FMesh_t *pMesh = pLoad->pMesh;
 	FASSERT( pShTexInst && pMesh );
 
 	if ( pShTexInst->TexInst.GetTexDef() != NULL )
@@ -1169,7 +1383,7 @@ static void _FixupShTexInst( FShTexInst_t *pShTexInst, FMesh_t *pMesh, BOOL bLoa
 	FASSERT( pShTexInst->nTextureNameOffset );
 	
 	// Get the texture name, the pointer to which was hidden away as the texdef
-	char *pszTexResName = (char *)( (u32)pMesh + (u32)pShTexInst->nTextureNameOffset );
+	cchar *pszTexResName = pLoad->pFile->Get<char>( pShTexInst->nTextureNameOffset );
 	if ( pszTexResName[0] == 0 )
 	{
 		return;

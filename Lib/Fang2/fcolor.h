@@ -446,7 +446,7 @@ public:
 	FINLINE f32 ComputeAlpha( void ) const;
 
 	FINLINE CFColorMotif& operator = ( const CFColorMotif& Motif );
-	FINLINE BOOL operator == ( const CFColorMotif& Motif ) const { return (nMotifIndex==Motif.nMotifIndex) && ((CFColorRGBA &)*this == Motif); }
+	FINLINE BOOL operator == ( const CFColorMotif& Motif ) const { return (nMotifIndex==Motif.nMotifIndex) && ((const CFColorRGBA &)*this == (const CFColorRGBA &)Motif); }
 	
 	void ChangeEndian( void )
 	{

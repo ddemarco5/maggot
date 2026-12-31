@@ -313,14 +313,16 @@ in place.
 
 #### The pieces
 
-2b is done in eight pieces, in the order the game needs them as it starts. Each is
-reviewed and committed on its own.
+2b is done in eight pieces, with the third split in two, roughly in the order the game
+needs them as it starts. Each is reviewed and committed on its own. The next loader it
+needs is the one for sound effects, in piece 6.
 
 | # | Piece | Main files | State |
 |---|---|---|---|
 | 1 | The [2 GB limit](#2gb-limit), the shared file reader in Canine, textures and fonts | `CMakeLists.txt`, `dx/fdx8tex.cpp`, `ftext.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-1) |
-| 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-2) |
-| 3 | Meshes, collision and shader registers. Registers hold pointers in 32-bit slots, so the slots have to widen | `dx/fdx8load.cpp`, `fshaders.cpp`, `Fmesh.cpp`, `dx/fdx8sh.cpp` | |
+| 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-2) |
+| 3a | Meshes, and the collision data in them | Canine's `mesh/fmeshload.cpp`, `dx/fdx8load.cpp`, `fshaders.cpp`, `fRenderSort.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-3a) |
+| 3b | Shader registers. They hold pointers in 32-bit slots, so the slots have to widen | `fsh.h`, `fshaders.cpp`, `dx/fdx8sh.cpp`, `Fmesh.cpp`, `fRenderSort.cpp` | |
 | 4 | Animations and camera animations | `fanim.cpp`, `fcamanim.cpp` | |
 | 5 | World and visibility data | `Fworld.cpp`, `fvis.cpp` | |
 | 6 | Sound banks, sound effects and particles | `dx/fdx8audio.cpp`, `fsndfx.cpp`, `fparticle.cpp` | |
@@ -331,8 +333,10 @@ More may turn up as the game gets further.
 
 **How the loaders are fixed (pieces 1 to 7).** Canine describes each file's layout
 as it is on disc, with 4-byte offsets where the old structs had pointers, and
-reads it with bounds checks. The Fang2 loader then fills its existing struct from
-that instead of treating the file as the struct. The 32-bit build uses the same
+reads it with bounds checks. The loader then fills Fang2's existing struct from
+that instead of treating the file as the struct. Where that takes much new code, as for
+meshes, it goes in Canine too, and the old Fang2 file keeps the rest until it is
+rewritten there. The 32-bit build uses the same
 code, so old and new loading can be compared there on retail's data. The AI graph
 is game code and is fixed in `App/ma`.
 

@@ -9,6 +9,7 @@ set(CANINE_SOURCES
     # Layouts of the game's files, and a safe way to read them
     disc/fdisc_font.cpp
     disc/fdisc_gamedata.cpp
+    disc/fdisc_mesh.cpp
     disc/fdisc_tex.cpp
 
     # Maths
@@ -17,6 +18,9 @@ set(CANINE_SOURCES
     math/fmath_mtx.cpp
     math/fmath_quat.cpp
     math/fmath_vec.cpp
+
+    # Meshes, from the file to the structs of the engine
+    mesh/fmeshload.cpp
 )
 
 add_library(canine STATIC ${CANINE_SOURCES})
@@ -24,6 +28,7 @@ add_library(canine STATIC ${CANINE_SOURCES})
 target_include_directories(canine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/disc
     ${CMAKE_CURRENT_SOURCE_DIR}/math
+    ${CMAKE_CURRENT_SOURCE_DIR}/mesh
     ${CMAKE_CURRENT_SOURCE_DIR}/system)
 
 # Canine and Fang2 use each other's modules. CMake allows such a cycle between

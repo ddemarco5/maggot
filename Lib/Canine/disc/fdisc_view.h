@@ -45,6 +45,8 @@ public:
 		return GetArray<T>( nOffset, 1 );
 	}
 
+	size_t GetBytes() const { return m_nFileBytes; }
+
 private:
 	const uint8_t *m_pFile;
 	size_t m_nFileBytes;

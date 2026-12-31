@@ -13,7 +13,7 @@ else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); [piece 1](#step-2b-1) is done, [piece 2](#step-2b-2) is done and awaiting review |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1) and [2](#step-2b-2) are done, [3a](#step-2b-3a) is done and awaiting review |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
@@ -116,12 +116,10 @@ which is [piece 2](#step-2b-2).
 
 <a id="step-2b-2"></a>
 
-### Step 2b, piece 2: game data tables (2026-12-31, awaiting review)
+### Step 2b, piece 2: game data tables (2026-12-31)
 
-The 64-bit exe, Release and Debug, now loads its first game data tables. **It still
-doesn't reach a menu.** Both crash in `fdx8load_Create` (`fdx8load.cpp:76`), loading
-the first mesh, whose file is still used as if it were the 64-bit struct. That is
-piece 3.
+The 64-bit exe, Release and Debug, loads its first game data tables with
+this. Both then crashed loading the first mesh, which is [piece 3a](#step-2b-3a).
 
 | What | Change |
 |---|---|
@@ -154,6 +152,57 @@ piece 3.
 - **Not checked:** firing the laser, collectables, detpacks, Corrosive, bots falling
   apart and Hold Your Ground in the game.
 
+<a id="step-2b-3a"></a>
+
+### Step 2b, piece 3a: meshes and collision (2026-12-31, awaiting review)
+
+The 64-bit exe, Release and Debug, now loads its first nine meshes. **It still
+doesn't reach a menu.** Both crash in `_ResLoadCreate` (`fsndfx.cpp:540`), loading
+the first bank of sound effects, whose file is still used as if it were the 64-bit
+struct. That is part of piece 6.
+
+| What | Change |
+|---|---|
+| Meshes | The layout is described in `disc/fdisc_mesh.h`. Canine's `mesh/fmeshload.cpp` checks a file as a whole and builds a separate mesh from it, instead of turning a copy of the file into one. Meshes inside world files load the same way |
+| `fdx8load.cpp` | Now split: it calls Canine, and still does the shader registers, textures and Direct3D buffers itself. That part is Fang2's code, so moving it means rewriting it. A TODO in `fmeshload.cpp` lists what is left |
+| Fang2 headers | 27 unnamed structs in `fdata.h`, `fversion.h`, `fgamedata.h` and `fGCdata.h` got the name of their typedef, and `fcolor.h` a clearer cast. C++23 doesn't compile them otherwise, and Canine now includes them |
+| Shader registers | What they refer to, texture instances and motifs, is now built from the file too, and shared between registers like before. The registers are still 32 bits wide and hold cut pointers, until piece 3b |
+| Material hash | It covers a struct with a pointer in it. `fRenderSort.cpp` now hashes that pointer as 4 bytes, so the hash is the same in 32-bit and x64 |
+| Damaged files | A damaged mesh fails to load. A load that fails halfway now also releases the D3D buffers it made |
+| Collision code | No changes. Nothing in it depends on the size of a pointer, apart from the cut pointers of piece 8 |
+
+- **Every retail mesh:** all 1,289 `.ape` files and the 1,691 meshes in world files
+  were loaded with the old and the new code in a 32-bit test program, with D3D and
+  textures faked. Everything in the loaded mesh is the same, including the buffers,
+  collision trees, registers, what they share, texture order and hashes. The new code
+  gives identical results as x64.
+- **Collision:** 234,204 ray, sphere, capsule and hull tests against those meshes,
+  through the engine's own functions, gave the same 3.2 million impacts, bit for bit,
+  with the old code, the new code and as x64.
+- **Damaged input:** 261,276 files cut short were all rejected. 40,684 with random
+  changes were rejected or loaded without going outside the file, and what loaded
+  could be used for collision. After 1,936 forced failures of an allocation or a D3D
+  call, nothing was left behind.
+- **Memory:** in 32-bit all retail meshes together take 1.8% less than before. 19 take
+  more, by 2.3% at most. As x64 they take 5% more than in 32-bit.
+- **32-bit game:** Debug and Release each ran mines 1 for 50 seconds with no crash
+  log. The level and HUD look right, and the log is the same as before apart from
+  timings and a few small memory sizes.
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **Not checked:** any level other than mines 1, collision between very flat hulls
+  (left out of the test because of the last bug below), and drawing a mesh in the 64-bit game.
+
+Three bugs in the old code came up and are **not fixed**:
+
+- **`fdx8sh.cpp` reads one register too many** for `FSHADERS_ADD_BASE`, `ADD_vBASE`
+  and three liquid shaders. In a mesh file the material's light registers come next,
+  and the first of them is 0 in every retail mesh that does this. The new loader keeps
+  that order, because the game crashes without it.
+- **`fcoll_kDOP.cpp` can write past the end of the impact buffer** outside production
+  builds: once it is full, the loop counts the overflow and carries on.
+- **`_IntersectDynamickDOPAndTriangle`** (`fcoll_kDOP.cpp`) has room for 16 contact
+  points, but a very flat hull can have up to 24.
+
 ### Canine: modules replaced so far
 
 **Canine**, our own engine, lives in `Lib/Canine/`. Small candidates for the next
@@ -163,7 +212,8 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 |---|---|---|---|
 | Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Mines 1 runs with it in 32-bit |
 | CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Mines 1 runs with it in 32-bit |
-| Disc file layouts | `disc/fdisc_*` | Nothing whole: the Fang2 loaders use it to read their files. Textures, fonts and game data so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2) (2026-12-31) |
+| Mesh loading | `mesh/fmeshload*` | Part of `dx/fdx8load.cpp`, which stays in the build for [the rest](#step-2b-3a) | Built and compared on all retail meshes (2026-12-31). Mines 1 runs with it in 32-bit |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data and meshes so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a) (2026-12-31) |
 
 <a id="canine-maths"></a>
 

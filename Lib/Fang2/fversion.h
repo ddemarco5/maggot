@@ -32,7 +32,7 @@ enum {
 
 #define FVERSION_FILE_SIGNATURE		( 'F' | 'A'<<8 | 'N'<<16 | 'G'<<24 )
 
-typedef struct {
+typedef struct FVersionHeader_t {
 	u32 nSignature;// should always == FVERSION_FILE_SIGNATURE
 	u32 nVersion; // use macros to get platform, major, minor, & sub version number
 

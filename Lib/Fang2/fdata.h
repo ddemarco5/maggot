@@ -106,7 +106,7 @@ typedef enum {
 	FDATA_MTX_FILE_DATA_TYPE_COUNT
 } FData_MtxFileDataType_e;
 
-typedef struct {						// Describes the file:
+typedef struct FData_MtxFileHeader_t {						// Describes the file:
 	u32 nNumBones;						// The number of elements in the FData_MtxFileBone_t array that immediately follows this structure
 	FData_MtxFileDataType_e nDataType;	// The type of animation data contained in this file
 
@@ -121,7 +121,7 @@ typedef struct {						// Describes the file:
 	}
 } FData_MtxFileHeader_t;
 
-typedef struct {						// Describes one bone:
+typedef struct FData_MtxFileBone_t {						// Describes one bone:
 	char szName[FDATA_BONENAME_LEN+1];	// The name of the bone
 	u32 nNumFrames;						// The number of elements in the FData_MtxFileMatrix_t array, referenced by nFrameArrayOffset
 	u32 nFrameArrayOffset;				// The offset of this bone's FData_MtxFileMatrix_t array (in bytes from the head of this file)
@@ -140,7 +140,7 @@ typedef struct {						// Describes one bone:
 	}
 } FData_MtxFileBone_t;
 
-typedef struct {						// Describes one frame of animation:
+typedef struct FData_MtxFileMatrix_t {						// Describes one frame of animation:
 	f32 fStartingSecs;					// The time of this frame's matrix (in seconds from the beginning of the animation)
 	CFMtx43 Mtx;						// This frame's matrix. Can hold rotation, translation, and uniform scale
 
@@ -184,7 +184,7 @@ typedef struct {						// Describes one frame of animation:
 //
 //---------------------------------------------------------------------------------------------------------------------------
 
-typedef struct {			// World file header:
+typedef struct FData_WorldFileHeader_t {			// World file header:
 
 	u32 nNumBytes;			// The number of bytes contained in this world file
 
@@ -223,7 +223,7 @@ typedef struct {			// World file header:
 
 } FData_WorldFileHeader_t;
 
-typedef struct {
+typedef struct FData_MeshDataHeader_t {
 	u32 nOffsetToFixupTable;	// The offset to the mesh fixup table (in bytes from the start of the mesh data)
 	u32 nNumFixups;				// The number of fixups in the fixup table	
 
@@ -244,7 +244,7 @@ typedef struct {
 	}
 } FData_MeshDataHeader_t;
 
-typedef struct {
+typedef struct FData_WorldDataHeader_t {
 	u32 nOffsetToFixupTable;	// The ofset to the world fixup table (in bytes from the start of the world data)
 	u32 nNumFixups;				// The number of fixups in the fixup table
 
@@ -265,7 +265,7 @@ typedef struct {
 	}
 } FData_WorldDataHeader_t;
 
-typedef struct {
+typedef struct FData_WorldInitHeader_t {
 	u32 nNumInitStructs;		// how many CFWorldShapeInit are there following this struct
 	
 	u8 nPad[12];				// To ensure sizof is multiple of 16
@@ -353,7 +353,7 @@ enum {
 	//////////////////////////////////////////////////////////////////
 };
 
-typedef struct {
+typedef struct FDataPrjFile_Header_t {
 	FVersionHeader_t Version;					// Version & signature information
 	u32 nBytesInFile;							// Total number of bytes in the file	
 	u32 nNumEntries;							// How many valid entries are used in this .mst file
@@ -406,7 +406,7 @@ typedef struct {
 } FDataPrjFile_Header_t;
 
 
-typedef struct {
+typedef struct FDataPrjFile_Entry_t {
 	char szFilename[FDATA_PRJFILE_FILENAME_LEN];// The filename (no path info) in lowercase, with extension
 	u16 nFlags;									// Flags that are specific to each entry type and include PASM compilation information
 	u16 __PAD;
@@ -433,7 +433,7 @@ typedef struct {
 	}
 } FDataPrjFile_Entry_t;
 
-typedef struct {
+typedef struct FDataPrjFile_SupportEntry_t {
 	char szFilename[FDATA_PRJFILE_FILENAME_LEN];// The filename (no path info) in lowercase, with extension
 	u32 nModifiedTime;							// Really the file's time_t structure containing the file's last write time
 
@@ -473,7 +473,7 @@ typedef enum {
 	FDATA_GAMEFILE_DATA_TYPE_COUNT
 } FDataGameFile_DataType_e;
 
-typedef struct {
+typedef struct FDataGamFile_Field_t {
 	FDataGameFile_DataType_e nDataType;	// What type of data is this entry?
 	union {
 		cchar  *pszValue;	// points to a NULL terminated value string
@@ -505,7 +505,7 @@ typedef struct {
 #define FDATA_GAMFILE_MAX_TABLES			0xFFFF
 #define FDATA_GAMFILE_MAX_FIELDS_PER_TABLE	0xFFFF
 
-typedef struct {
+typedef struct FDataGamFile_Table_t {
 	cchar *pszKeyString;		// points to a NULL terminated lowercase keystring
 	u32 nKeyStringLen;			// fclib_strlen on pszKeyString
 	u16 nNumFields;				// how many fields are contained in this table? (Max = FDATA_GAMFILE_MAX_FIELDS_PER_TABLE)
@@ -534,7 +534,7 @@ enum {
 	FDATA_GAMFILE_FLAGS_NONE				= 0x00000000,
 };
 
-typedef struct {
+typedef struct FDataGamFile_Header_t {
 	u32 nBytesInFile;				// Total number of bytes in the file	
 	u32 nNumTables;					// How many tables are there? (MAX = FDATA_GAMFILE_MAX_TABLES)
 	FDataGamFile_Table_t *paTables;	// points to nNumTables FDataGamFile_Table_t structs
@@ -584,7 +584,7 @@ typedef struct {
 
 typedef u8 FDataFntFile_Handle_t;
 
-typedef struct {
+typedef struct FDataFntFile_Letter_t {
 	u32 uTexurePage;
 	f32 fVertAlign; // From top.
 	f32 fHorzAlign; // From left.
@@ -622,7 +622,7 @@ typedef struct {
 } FDataFntFile_Letter_t;
 
 
-typedef struct {
+typedef struct FDataFntFile_BucketLetter_t {
 	u16 uCharCode;
 	u16 uFntLetterIndex;
 
@@ -637,7 +637,7 @@ typedef struct {
 } FDataFntFile_BucketLetter_t;
 
 
-typedef struct {
+typedef struct FDataFntFile_LetterBucket_t {
 	u16 nNumLettersInBucket;
 	u16 nBucketLetterBaseIndex; //base index into the array of bucket letters in FDataFntFile_Font_t  
 
@@ -759,7 +759,7 @@ struct _FntFile_Font_t {
 typedef u32 FAudio_BankHandle_t;	// ( FDataWvbFile_Bank_t *).
 typedef u32 FAudio_WaveHandle_t;	// ( FDataWvbFile_Wave_t *).
 
-typedef struct {
+typedef struct FDataWvbFile_Bank_t {
 	char szName[FDATA_AUDIO_FILENAME_LEN];
 	u32 uWaves;
 	FLink_t oLink;
@@ -782,7 +782,7 @@ typedef struct {
 	}
 } FDataWvbFile_Bank_t;
 
-typedef struct {
+typedef struct FDataWvbFile_Wave_t {
 	char szName[FDATA_AUDIO_FILENAME_LEN];
 	u32 uLength; // In bytes, of actual wave data in bank.
 	u32 uOffset; // In bytes, from beginning of first wav data in the bank.
@@ -838,7 +838,7 @@ typedef enum {
 	FDATA_SFXBANK_CMD_TYPE_COUNT
 } FData_SFxBank_CmdType_e;
 
-typedef struct {
+typedef struct FData_SFxBank_PlayCmd_t {
 	cchar *pszWavName;
 	FAudio_WaveHandle_t WavHandle;
 	u32 nLoops;
@@ -859,7 +859,7 @@ typedef struct {
 	}
 } FData_SFxBank_PlayCmd_t;
 
-typedef struct {
+typedef struct FData_SFxBank_Cmd_t {
 	FData_SFxBank_CmdType_e nCmdType;
 	void *pCmdData;
 
@@ -874,7 +874,7 @@ typedef struct {
 	}
 } FData_SFxBank_Cmd_t;
 
-typedef struct {
+typedef struct FData_SFxBank_Seq_t {
 	cchar *pszName;
 	u32 nNumCmds;
 	FData_SFxBank_Cmd_t *paCmds;
@@ -892,7 +892,7 @@ typedef struct {
 	}
 } FData_SFxBank_Seq_t;
 
-typedef struct {
+typedef struct FData_SFxBank_Header_t {
 	cchar *pszBankName;// no extension	
 	FAudio_BankHandle_t BankHandle;
 	u32 nNumSFx;

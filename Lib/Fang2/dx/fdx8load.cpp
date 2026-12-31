@@ -17,6 +17,8 @@
 // -------- ----------  --------------------------------------------------------------
 // 10/22/00 Ranck       Created.
 //////////////////////////////////////////////////////////////////////////////////////
+// PC port: Lib/Canine/mesh/fmeshload.cpp now checks the file and builds the mesh, and the
+// rest of this file is to follow.
 
 #include "fang.h"
 #include "fdata.h"
@@ -26,6 +28,7 @@
 #include "fmesh_coll.h"
 #include "fshaders.h"
 #include "fRenderSort.h"
+#include "fmeshload.h"
 
 
 static BOOL _bModuleInitialized;
@@ -56,44 +59,16 @@ void fdx8load_ModuleShutdown( void )
 }
 
 
-//
-//
-//
-FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName ) 
+// PC port: does what fmeshload_Build() leaves to its caller. On failure it can leave some of
+// the buffers behind, which fdx8load_Destroy() releases.
+static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load ) 
 {
 	u32 i, ii;
 	HRESULT hResult;
 	BYTE *pData;
 
-	FResFrame_t Frame = fres_GetFrame();
-
-	// Get the size of the non-disposable portion of the file (the portion that
-	// won't be converted into DX resources)
-	FDX8Mesh_t *pDX8Mesh = (FDX8Mesh_t *)((u32)pLoadMesh + (u32)pLoadMesh->pMeshIS);
-	u32 nRetainBlockSize = pDX8Mesh->nDisposableOffset;
-
-	// Allocate memory for the new mesh:
-	FMesh_t *pNewMesh = (FMesh_t *)fres_AlignedAlloc( nRetainBlockSize, FCLASS_BYTE_ALIGN );
-	if ( !pNewMesh )
-	{
-		fres_ReleaseFrame( Frame );
-		return NULL;
-	}
-	fang_MemCopy( pNewMesh, pLoadMesh, nRetainBlockSize );
-
-	#define __FIXUP_NEW_MESH_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pNewMesh + (u32)pointer)
-	#define __FIXUP_LOAD_MESH_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pLoadMesh + (u32)pointer)
-
-	// Fixup FMesh_t pointers:
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->aSeg, FMeshSeg_t );
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->aMtl, FMeshMaterial_t );
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->pBoneArray, FMeshBone_t );
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->pnSkeletonIndexArray, u8 );
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->pLightArray, FMeshLight_t );
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->pTexLayerIDArray, FMeshTexLayerID_t );
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->pMeshIS, FDX8Mesh_t );
-
-	pDX8Mesh = pNewMesh->pMeshIS;
+	FMesh_t *pNewMesh = Load.Shaders.pMesh;
+	FDX8Mesh_t *pDX8Mesh = pNewMesh->pMeshIS;
 
 	// Track the usage of scrolling and flipping
 	pNewMesh->nTexLayerIDCount_ST = 0;
@@ -113,55 +88,15 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 	
 	for ( i = 0; i < pNewMesh->nMaterialCount; i++ ) 
 	{
-		__FIXUP_NEW_MESH_POINTER( pNewMesh->aMtl[i].pPlatformData, void );
-		__FIXUP_NEW_MESH_POINTER( pNewMesh->aMtl[i].pnShLightRegisters, u32 );
-		__FIXUP_NEW_MESH_POINTER( pNewMesh->aMtl[i].pnShSurfaceRegisters, u32 );
-
-		FDX8MeshMaterial_t *pDX8Mat = (FDX8MeshMaterial_t *)pNewMesh->aMtl[i].pPlatformData;
-		__FIXUP_NEW_MESH_POINTER( pDX8Mat->aCluster, FDX8MeshCluster_t );
-		for ( ii = 0; ii < pDX8Mat->nClusterCount; ii++ )
-		{
-			__FIXUP_NEW_MESH_POINTER( pDX8Mat->aCluster[ii].paStripBuffer, FDX8MeshStrip_t );
-		}
-
-		fshaders_FixupLightRegisters( pNewMesh, pNewMesh->aMtl[i].nLightShaderIdx, pNewMesh->aMtl[i].nSpecularShaderIdx, pNewMesh->aMtl[i].pnShLightRegisters );
-		fshaders_FixupSurfaceRegisters( pNewMesh, pNewMesh->aMtl[i].nSurfaceShaderIdx, pNewMesh->aMtl[i].pnShSurfaceRegisters );
+		fshaders_FixupLightRegisters( &Load.Shaders, pNewMesh->aMtl[i].nLightShaderIdx, pNewMesh->aMtl[i].nSpecularShaderIdx, pNewMesh->aMtl[i].pnShLightRegisters );
+		fshaders_FixupSurfaceRegisters( &Load.Shaders, pNewMesh->aMtl[i].nSurfaceShaderIdx, pNewMesh->aMtl[i].pnShSurfaceRegisters );
 		
 		pNewMesh->aMtl[i].nDLHashKey = frs_GenerateMaterialDLHash( &pNewMesh->aMtl[i] );
 	}
 
-	__FIXUP_NEW_MESH_POINTER( pNewMesh->paCollTree, FkDOP_Tree_t );
-	if ( pNewMesh->paCollTree )
-	{
-		for ( i = 0; i < pNewMesh->nCollTreeCount; i++ )
-		{
-			FkDOP_Tree_t *pCollTree = &pNewMesh->paCollTree[i];
-			
-			__FIXUP_NEW_MESH_POINTER( pCollTree->pakDOPNodes, FkDOP_Node_t );
-			for ( ii = 0; ii < pCollTree->nTreeNodeCount; ii++ )
-			{
-				FkDOP_Node_t *pNode = &pCollTree->pakDOPNodes[ii];
-				
-				__FIXUP_NEW_MESH_POINTER( pNode->paPackets, FkDOP_TriPacket_t );
-				__FIXUP_NEW_MESH_POINTER( pNode->pTriData, void );
-			}
-			
-			__FIXUP_NEW_MESH_POINTER( pCollTree->paRootkDOPVerts, CFVec3 );
-//			__FIXUP_NEW_MESH_POINTER( pCollTree->pakDOPVerts, void );
-			__FIXUP_NEW_MESH_POINTER( pCollTree->paIntervals, FkDOP_Interval_t );
-		}
-	}
-
-	// Fixup FMesh_t::FGCMesh_t pointers:
-	pDX8Mesh->pMesh = pNewMesh; // Manually fixup this pointer, because it is always originally NULL
-	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->aVB, FDX8VB_t );
-	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->anIndicesCount, u16 );
-	__FIXUP_NEW_MESH_POINTER( pDX8Mesh->apDXIB, void* );
 	for ( i = 0; i < pDX8Mesh->nIBCount; i++ )
 	{
-		__FIXUP_LOAD_MESH_POINTER( pDX8Mesh->apDXIB[i], void );
-
-		if ( pDX8Mesh->apDXIB[i] && pDX8Mesh->anIndicesCount[i] )
+		if ( pDX8Mesh->anIndicesCount[i] )
 		{
 			// Build a DX index buffer
 			IDirect3DIndexBuffer8 *pActualIB;
@@ -174,29 +109,25 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 
 			if ( hResult != D3D_OK )
 			{
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 			}
+
+			pDX8Mesh->apDXIB[i] = pActualIB;
 
 			if ( pActualIB->Lock( 0, 0, (void **)&pData, 0 ) != D3D_OK )
 			{
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 			}
-			fang_MemCopy( pData, pDX8Mesh->apDXIB[i], nIBSize );
+			fang_MemCopy( pData, File.GetArray<uint16_t>( Load.Disc.pIndexBufferOffsets[i], pDX8Mesh->anIndicesCount[i] ), nIBSize );
 			pActualIB->Unlock();
-
-			pDX8Mesh->apDXIB[i] = pActualIB;
 		}
 	}
 
-	pDX8Mesh->apCollVertBuffer = (CFVec3 **)fres_Alloc( sizeof( CFVec3 *) * pDX8Mesh->nVBCount );
-
 	for ( i = 0; i < pDX8Mesh->nVBCount; i++ )
 	{
-		__FIXUP_LOAD_MESH_POINTER( pDX8Mesh->aVB[i].pLMUVStream, FDX8LightMapST_t );
-		
-		if ( pDX8Mesh->aVB[i].pLMUVStream )
+		const FDiscMeshVertexBuffer &DiscVB = Load.Disc.pVertexBuffers[i];
+
+		if ( DiscVB.nLightmapUvsOffset )
 		{
 			// Build a DX vertex buffer
 			u32 nSTBytes = sizeof(FDX8LightMapST_t) * pDX8Mesh->aVB[i].nLMTCCount * pDX8Mesh->aVB[i].nVtxCount;
@@ -205,24 +136,23 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 			if ( hResult != D3D_OK )
 			{
 				// Failed to create VB...
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 			}
 
+			pDX8Mesh->aVB[i].pLMUVStream = pSTBuffer;
+
+			pData = NULL;
 			pSTBuffer->Lock( 0, 0, (void **)&pData, 0 );
 			if ( !pData )
 			{
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 			}
-			fang_MemCopy( pData, pDX8Mesh->aVB[i].pLMUVStream, nSTBytes );
+			fang_MemCopy( pData, File.Get<u8>( DiscVB.nLightmapUvsOffset ), nSTBytes );
 
 			pSTBuffer->Unlock();
-			pDX8Mesh->aVB[i].pLMUVStream = pSTBuffer;
 		}
 
-		__FIXUP_LOAD_MESH_POINTER( pDX8Mesh->aVB[i].pBasisStream, FDX8BasisVectors_t );
-		if ( pDX8Mesh->aVB[i].pBasisStream )
+		if ( DiscVB.nTangentsOffset )
 		{
 			// Build a DX vertex buffer
 			u32 nBasisBytes = sizeof(FDX8BasisVectors_t) * pDX8Mesh->aVB[i].nVtxCount;
@@ -231,26 +161,24 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 			if ( hResult != D3D_OK )
 			{
 				// Failed to create VB...
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 			}
 
+			pDX8Mesh->aVB[i].pBasisStream = pBasisBuffer;
+
+			pData = NULL;
 			pBasisBuffer->Lock( 0, 0, (void **)&pData, 0 );
 			if ( !pData )
 			{
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 			}
-			fang_MemCopy( pData, pDX8Mesh->aVB[i].pBasisStream, nBasisBytes );
+			fang_MemCopy( pData, File.Get<u8>( DiscVB.nTangentsOffset ), nBasisBytes );
 
 			pBasisBuffer->Unlock();
-			pDX8Mesh->aVB[i].pBasisStream = pBasisBuffer;
 		}
 
-		__FIXUP_LOAD_MESH_POINTER( pDX8Mesh->aVB[i].pDXVB, IDirect3DVertexBuffer8 );
-
 		// Build a DX vertex buffer
-		u8 *pActualVerts = (u8 *)pDX8Mesh->aVB[i].pDXVB;
+		const u8 *pActualVerts = File.Get<u8>( DiscVB.nVerticesOffset );
 		u32 nVBSize = pDX8Mesh->aVB[i].nVtxCount * pDX8Mesh->aVB[i].nBytesPerVertex;
 		if( !fdx8vb_CreateFVF( &pDX8Mesh->aVB[i], 
 								pDX8Mesh->aVB[i].nVtxCount, 
@@ -259,16 +187,14 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 								FALSE ) ) 
 		{
 				// Failed to create VB...
-				fres_ReleaseFrame( Frame );
-				return NULL;
+				return FALSE;
 		}
 
 		// Copy the vert data into the vert buffer
 		pData = (BYTE *)fdx8vb_LockEntireVB( &pDX8Mesh->aVB[i] );
 		if ( !pData )
 		{
-			fres_ReleaseFrame( Frame );
-			return NULL;
+			return FALSE;
 		}
 		fang_MemCopy( pData, pActualVerts, nVBSize );
 		fdx8vb_Unlock( &pDX8Mesh->aVB[i] );
@@ -277,23 +203,46 @@ FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName )
 		pDX8Mesh->apCollVertBuffer[i] = (CFVec3 *)fres_Alloc( sizeof(CFVec3) * pDX8Mesh->aVB[i].nVtxCount );
 		if ( !pDX8Mesh->apCollVertBuffer[i] )
 		{
-			fres_ReleaseFrame( Frame );
-			return NULL;
+			return FALSE;
 		}
 		CFVec3 *pVert = pDX8Mesh->apCollVertBuffer[i];
-		u8 *pSource = (u8 *)pActualVerts;
+		const u8 *pSource = pActualVerts;
 		for ( ii = 0; ii < pDX8Mesh->aVB[i].nVtxCount; ii++, pVert++ )
 		{
-			(*pVert) = *((CFVec3 *)pSource);
+			(*pVert) = *((const CFVec3 *)pSource);
 			pSource += pDX8Mesh->aVB[i].nBytesPerVertex;
 		}
 	}
 
-	#undef __FIXUP_NEW_MESH_POINTER
-	#undef __FIXUP_LOADED_MESH_POINTER
+	return TRUE;
+}
 
-	// Success!
-	return pNewMesh;
+
+//
+//
+//
+FMesh_t *fdx8load_Create( const void *pLoadedFile, u32 nLoadedBytes, cchar *pszResName ) 
+{
+	FResFrame_t Frame = fres_GetFrame();
+	FMemFrame_t MemFrame = fmem_GetFrame();
+
+	FDiscView File( pLoadedFile, nLoadedBytes );
+	FMeshLoad Load;
+
+	BOOL bSuccess = fmeshload_Build( File, pszResName, &Load ) && _FinishMesh( File, Load );
+	fmem_ReleaseFrame( MemFrame );
+
+	if ( !bSuccess )
+	{
+		if ( Load.Shaders.pMesh )
+		{
+			fdx8load_Destroy( Load.Shaders.pMesh );
+		}
+		fres_ReleaseFrame( Frame );
+		return NULL;
+	}
+
+	return Load.Shaders.pMesh;
 }
 
 

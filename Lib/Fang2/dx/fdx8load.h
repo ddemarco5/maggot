@@ -28,7 +28,7 @@ struct FMesh_t;
 extern BOOL fdx8load_ModuleStartup( void );
 extern void fdx8load_ModuleShutdown( void );
 
-extern FMesh_t *fdx8load_Create( FMesh_t *pLoadMesh, cchar *pszResName );
+extern FMesh_t *fdx8load_Create( const void *pLoadedFile, u32 nLoadedBytes, cchar *pszResName );
 extern void fdx8load_Destroy( FMesh_t *pMesh );
 
 
