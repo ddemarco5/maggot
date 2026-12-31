@@ -125,5 +125,5 @@ Do this after CPU detection, because it includes `fcpu.h`.
 
 ## Leave for later
 
-Maths, the script VM, the data loaders, movies and sound all belong in Canine
-too, but none of them is an easy start.
+Maths, the script VM ([Pawn](../../docs/PORT_PLAN.md#pawn)), the data loaders,
+movies and sound all belong in Canine too, but none of them is an easy start.

@@ -58,7 +58,7 @@ It goes through two stages:
 | A simple, local change fixes it: a cast to `uintptr_t`, a pointer difference, a compiler intrinsic for one instruction | Fix it in place in Fang2 |
 | It cannot become 64-bit with a simple change: the data layout or the design depends on 4-byte pointers, or the code is mostly inline assembly | Rewrite the module in Canine |
 | It works, but a modern machine could do it much better | Candidate for Canine, as a change of its own and not mixed into a fix |
-| It is the script VM | Canine |
+| It is the script VM | Canine, using [Pawn](#pawn) |
 | It is game code in `App/ma` | Never Canine. Edit it where it is; it can call Canine |
 
 **Canine is an engine, not a home for game code.** Bots, weapons, missions, menus
@@ -114,7 +114,7 @@ easy ones to begin with are described in
 | Module | Files | Why | Where |
 |---|---|---|---|
 | Maths | `fmath*`, `dx/fdx8math*`, `dx/fdx8gcmath_*` | Holds most of the engine's inline assembly | Canine |
-| Script VM | `Lib/SmallAMX/`, `FScript*` | Keeps pointers in 32-bit cells. Canine takes over the VM, rewritten if necessary, and adds the handle table | Canine |
+| Script VM | `Lib/SmallAMX/`, `FScript*` | Keeps pointers in 32-bit cells, and the VM dates from 2002 | Canine: [current Pawn](#pawn), a converter for retail's scripts, and the handle table |
 | Data loaders | `dx/fdx8load`, `Fworld`, `fvis`, `fshaders`, `fanim`, `fcamanim`, `fgamedata`, `fsndfx`, `ftext` (fonts) | Use the file as the live struct, with 4-byte pointers inside | Canine: read the disc layout, build separate native structs |
 | CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Inline assembly that still tests for an 8086, 286 and 386 | Canine, first |
 | Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Two `rdtsc` blocks, and tied to Windows | Canine, early |
@@ -129,8 +129,8 @@ easy ones to begin with are described in
 
 ## Third-party libraries
 
-Checked on 2026-12-31. Both sit behind a Canine module, so the game never calls
-them directly.
+Checked on 2026-12-31. OpenAL Soft and FFmpeg sit behind Canine modules, so the
+game never calls them directly.
 
 ### Sound: OpenAL Soft
 
@@ -193,6 +193,13 @@ Which build to use:
   Our own build with just the Bink parts would be far smaller. Either way we need
   32-bit as well as 64-bit if this swap is to be tested before the move to x64.
 
+### Scripts: Pawn
+
+Pawn 4.2.7707 (October 2026) is the latest release. Development has moved to
+[Codeberg](https://codeberg.org/compuphase/pawn); the GitHub repository is
+archived. The licence is Apache 2.0, with an exception that allows static
+linking. The plan for it is in [step 2](#pawn).
+
 ## Step 1: compile with CMake
 
 Reproduce today's 32-bit build first and change nothing else, so any difference
@@ -244,6 +251,60 @@ memory layouts, script handles and maths without assembly all work in a 32-bit
 build too. Each swap can then be checked against the reference build on its own,
 before the switch to x64 changes everything at once.
 
+<a id="pawn"></a>
+
+### Move the script VM to Pawn
+
+SmallAMX is the 2002 runtime of a language called Small, which was later renamed
+[Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Canine
+uses current Pawn as its script runtime instead of rewriting the old one. Do
+this while the build is still 32-bit, so both runtimes can be compared.
+
+**The catch:** current Pawn cannot load the disc's scripts as they are. It
+accepts only compiled-file version 11. All 200 retail scripts are version 5, and
+their source is not in this repository, so they can't simply be recompiled.
+
+**The way round it:** convert each script as it loads. Retail uses only 55
+different instructions, and each one has a match in Pawn 4.2 or a short
+replacement. Checked on 2026-12-31 by reading Pawn's source and decoding all 200
+scripts: every jump, call, case table and address passes the checks Pawn makes
+when it loads a file, and every native function they call is registered. No
+converted script has been run yet.
+
+1. **Add Pawn 4.2** in its own folder under `Lib/Canine/`, unmodified and built as
+   C. Only the runtime (`amx.c` and its headers) is needed; retail's scripts use
+   none of Pawn's own function libraries. Set `PAWN_CELL_SIZE` to 32 explicitly,
+   because 64-bit builds default to 64 and retail's scripts need 32.
+2. **Write the converter** in Canine. It has to:
+   - unpack the compressed code, and build the new header and name table;
+   - renumber the instructions, and drop the line-number ones. `STACK` leaves a
+     different value in a register than it used to, but no retail script reads it;
+   - make jumps, calls and case tables relative instead of absolute;
+   - put a `HALT` at address 0, where Pawn 4 returns to when a script function
+     ends. Retail's scripts have a function there.
+3. **Adapt `FScript*`** to the new interface:
+   - arguments are pushed one by one before `amx_Exec`;
+   - a script won't start if any native it lists is unregistered, so missing
+     ones need a stub that reports and returns 0, as today;
+   - `amx_GetAddr` is gone, so Canine supplies its own. Converted scripts pass
+     natives an offset into script data, where Pawn 4's compiler passes an
+     address.
+4. **Replace pointers with handles.** Pawn does not solve this one: natives still
+   pass engine objects through 32-bit cells. See
+   [below](#in-the-way-of-running-2b).
+5. **Compare the two runtimes.** Run all 200 scripts through both with stub
+   natives, and check that they make the same calls with the same arguments.
+   Then play level 1.
+
+**Done when:** the 32-bit build runs retail's scripts on Pawn, the comparison
+matches, and SmallAMX is out of the build.
+
+**Watch for:** Pawn's own CMake file forces a 32-bit build on macOS, citing 64-bit
+issues. Test 32-bit cells in a 64-bit program early.
+
+**Left for later:** new scripts written for Pawn 4. They would need natives to
+accept addresses as well as offsets.
+
 ### In the way of compiling and linking (2a)
 
 | What | Where |
@@ -282,9 +343,10 @@ where it is, in the same way.
   cells, so cells cannot simply be widened. A handle table is the obvious
   replacement.
 
-The VM moves to Canine, rewritten if necessary, and so does the handle table.
-The natives in `App/ma` stay there and switch from casts to handles. The VM has
-to keep running retail's compiled scripts unchanged.
+Moving to [Pawn](#pawn) solves the first: it stores native addresses in two halves
+and keeps jumps relative. The second is still ours to fix. The handle table goes
+in Canine; the natives in `App/ma` stay there and switch from casts to handles.
+Retail's files on disc stay as they are.
 
 **General pointer arithmetic through `u32`**, notably in `flinklist.cpp`,
 `fang.cpp`, `fheap.cpp` and the collision code. Many of these are simple fixes
