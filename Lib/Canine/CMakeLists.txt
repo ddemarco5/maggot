@@ -8,6 +8,7 @@ set(CANINE_SOURCES
 
     # Layouts of the game's files, and a safe way to read them
     disc/fdisc_font.cpp
+    disc/fdisc_gamedata.cpp
     disc/fdisc_tex.cpp
 
     # Maths

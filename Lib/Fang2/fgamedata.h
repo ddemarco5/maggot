@@ -22,6 +22,8 @@
 #include "fang.h"
 #include "fmath.h"
 
+#include <stddef.h>	// Has uintptr_t with MSVC. <stdint.h> clashes with amx.h
+
 
 typedef enum {
 	FGAMEDATA_VAR_TYPE_STRING = 0,
@@ -115,6 +117,14 @@ typedef enum {
 														FGAMEDATA_FLAGS_CONVERT_TO_U32 |
 														FGAMEDATA_FLAGS_CONVERT_TO_S32 |
 														FGAMEDATA_FLAGS_FLOAT_UNCLAMPED_PERCENT_TO_UNIT_FLOAT ),	
+
+		////////////////////////////
+		// STRING AND FLOAT DEFINES:
+		////////////////////////////
+		// PC port: this entry is the last member of a struct with pointers, which is itself a member of the
+		// dest struct. The compiler can leave a gap after it, so the next entry starts at a multiple of a
+		// pointer's size.
+		FGAMEDATA_FLAGS_STRUCT_END					= 0x10000000,
 	};
 
 typedef struct {
@@ -175,10 +185,11 @@ typedef enum {
 
 extern f32 afDataTable[F32_DATATABLE_COUNT];
 
-typedef u32 FGameDataFileHandle_t;
+// PC port: the handles are pointers, so they were a u32 while those were 4 bytes.
+typedef uintptr_t FGameDataFileHandle_t;
 #define FGAMEDATA_INVALID_FILE_HANDLE		0
 
-typedef u32 FGameDataTableHandle_t;
+typedef uintptr_t FGameDataTableHandle_t;
 #define FGAMEDATA_INVALID_TABLE_HANDLE		0
 
 #define FGAMEDATA_MAX_RECURSION_DEPTH		8

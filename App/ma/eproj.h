@@ -87,7 +87,7 @@ typedef enum {
 	FGAMEDATA_VOCAB_F32_MIN0,		/* fLaunchSpeedMultMax */	\
 	FGAMEDATA_VOCAB_F32_MIN0,		/* fSwarmingSpiralSpeed */	\
 	FGAMEDATA_VOCAB_F32_MIN0,		/* fSwarmingBlendInDist */	\
-	FGAMEDATA_VOCAB_F32_MIN0		/* fSwarmingAmplitude */
+	FGAMEDATA_FLAGS_STRUCT_END|FGAMEDATA_VOCAB_F32_MIN0		/* fSwarmingAmplitude */
 
 
 

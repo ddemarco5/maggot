@@ -117,7 +117,9 @@ typedef struct {
 	BotTalkCsv_Action_t **ppActions;	// there are nActionCount of these structs
 } BotTalkCsv_ActionListTable_t;
 
-#define BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION		( sizeof( BotTalkCsv_Action_t ) >> 2 )
+// PC port: this was sizeof( BotTalkCsv_Action_t ) >> 2, which only counts the members while pointers are 4 bytes
+#define BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION		6
+static_assert( sizeof( void * ) != 4 || sizeof( BotTalkCsv_Action_t ) == 4 * BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION, "BOT_TALK_CSV_NUM_ELEMENTS_PER_ACTION is wrong" );
 
 #endif
 

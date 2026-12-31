@@ -99,9 +99,10 @@ const FGameData_TableEntry_t CWeaponLaser::m_aUserPropVocab[] = {
 	// port/xbevocab/xbevocab.pl. Retail reworked this weapon (it gained charge
 	// and burst modes this source predates), so most float slots have no
 	// counterpart here and are simply parsed. See docs/laser-field-mapping.md.
-	0x00000400u,  4,   0,   0,	// [ 0] STRING
-	0x00000400u,  4,   0,   0,	// [ 1] STRING
-	0x00000400u,  4,   0,   0,	// [ 2] STRING
+	// Every STRING entry stores a pointer, so its size is written as one.
+	0x00000400u,  sizeof( void * ),   0,   0,	// [ 0] STRING
+	0x00000400u,  sizeof( void * ),   0,   0,	// [ 1] STRING
+	0x00000400u,  sizeof( void * ),   0,   0,	// [ 2] STRING
 	0x00000501u,  4,   0,   9,	// [ 3] FLOAT
 	0x00000501u,  4,   0,   9,	// [ 4] FLOAT
 	0x00000501u,  4,   0,   9,	// [ 5] FLOAT
@@ -146,32 +147,32 @@ const FGameData_TableEntry_t CWeaponLaser::m_aUserPropVocab[] = {
 	0x00000501u,  4,   0,   9,	// [44] FLOAT
 	0x00000501u,  4,   0,  32,	// [45] FLOAT
 	0x00000501u,  4,   0,  32,	// [46] FLOAT
-	0x00005000u,  4,   0,   0,	// [47] STRING
-	0x00005000u,  4,   0,   0,	// [48] STRING
-	0x00005000u,  4,   0,   0,	// [49] STRING
-	0x00005000u,  4,   0,   0,	// [50] STRING
-	0x00005000u,  4,   0,   0,	// [51] STRING
-	0x00005000u,  4,   0,   0,	// [52] STRING
+	0x00005000u,  sizeof( void * ),   0,   0,	// [47] STRING
+	0x00005000u,  sizeof( void * ),   0,   0,	// [48] STRING
+	0x00005000u,  sizeof( void * ),   0,   0,	// [49] STRING
+	0x00005000u,  sizeof( void * ),   0,   0,	// [50] STRING
+	0x00005000u,  sizeof( void * ),   0,   0,	// [51] STRING
+	0x00005000u,  sizeof( void * ),   0,   0,	// [52] STRING
 	0x00000901u,  4,   4,  32,	// [53] FLOAT
 	0x00000901u,  4,   4,  32,	// [54] FLOAT
 	0x00004101u,  4,   0,  22,	// [55] FLOAT
 	0x00000401u,  4,   0,   0,	// [56] FLOAT
 	0x00000401u,  4,   0,   0,	// [57] FLOAT
 	0x00000401u,  4,   0,   0,	// [58] FLOAT
-	0x00101000u,  4,   0,   0,	// [59] STRING
-	0x00101000u,  4,   0,   0,	// [60] STRING
-	0x00101000u,  4,   0,   0,	// [61] STRING
-	0x00101000u,  4,   0,   0,	// [62] STRING
-	0x00041000u,  4,   0,   0,	// [63] STRING
-	0x00041000u,  4,   0,   0,	// [64] STRING
-	0x00081000u,  4,   0,   0,	// [65] STRING
-	0x00081000u,  4,   0,   0,	// [66] STRING
-	0x00081000u,  4,   0,   0,	// [67] STRING
-	0x00081000u,  4,   0,   0,	// [68] STRING
-	0x00081000u,  4,   0,   0,	// [69] STRING
-	0x00081000u,  4,   0,   0,	// [70] STRING
-	0x00800000u,  4,   0,   0,	// [71] STRING
-	0x00800000u,  4,   0,   0,	// [72] STRING
+	0x00101000u,  sizeof( void * ),   0,   0,	// [59] STRING
+	0x00101000u,  sizeof( void * ),   0,   0,	// [60] STRING
+	0x00101000u,  sizeof( void * ),   0,   0,	// [61] STRING
+	0x00101000u,  sizeof( void * ),   0,   0,	// [62] STRING
+	0x00041000u,  sizeof( void * ),   0,   0,	// [63] STRING
+	0x00041000u,  sizeof( void * ),   0,   0,	// [64] STRING
+	0x00081000u,  sizeof( void * ),   0,   0,	// [65] STRING
+	0x00081000u,  sizeof( void * ),   0,   0,	// [66] STRING
+	0x00081000u,  sizeof( void * ),   0,   0,	// [67] STRING
+	0x00081000u,  sizeof( void * ),   0,   0,	// [68] STRING
+	0x00081000u,  sizeof( void * ),   0,   0,	// [69] STRING
+	0x00081000u,  sizeof( void * ),   0,   0,	// [70] STRING
+	0x00800000u,  sizeof( void * ),   0,   0,	// [71] STRING
+	0x00800000u,  sizeof( void * ),   0,   0,	// [72] STRING
 
 	// End of table:
 	FGAMEDATA_VAR_TYPE_COUNT| 0, 0, F32_DATATABLE_0, F32_DATATABLE_0
@@ -225,7 +226,7 @@ BOOL CWeaponLaser::InitSystem( void ) {
 		return FALSE;
 	}
 
-	// PC port: lift the fields we can identify out of the raw retail slots.
+	// PC port: lift the fields we can identify out of the retail table.
 	//
 	// Retail's laser is a reworked weapon (charge and burst firing that this
 	// source has no concept of), so most of its 44 float slots have no
@@ -233,31 +234,28 @@ BOOL CWeaponLaser::InitSystem( void ) {
 	// they mean something, only the confidently identified fields are taken
 	// from the data; the rest get port defaults, marked below. See
 	// docs/laser-field-mapping.md for how each was identified.
-	//
-	// Slot arithmetic: vocabulary entry N sits at slot N below 8; entry 8 is a
-	// size-8 pair occupying slots 8 and 9; entries above 8 sit at slot N+1.
 	for( i = 0; i < EUK_COUNT_LASER; i++ ) {
-		const u32 *pSlot = m_aRetailProps[i].auSlot;
+		const _RetailProps_t *pRetail = &m_aRetailProps[i];
 		_UserProps_t *pProps = &m_aUserProps[i];
 
 		// --- taken from the retail data ---
-		pProps->apszMeshName[_MESH_WEAPON] = (cchar *)pSlot[0];		// entry 0
-		pProps->pszBonePrimaryFire         = (cchar *)pSlot[1];		// entry 1
-		pProps->pszMuzzleFlashName         = (cchar *)pSlot[2];		// entry 2
-		pProps->fRoundsPerSec              = *(const f32 *)&pSlot[8];	// entry 8, value
-		pProps->fOORoundsPerSec            = *(const f32 *)&pSlot[9];	// entry 8, derived
+		pProps->apszMeshName[_MESH_WEAPON] = pRetail->apszEntry0[0];
+		pProps->pszBonePrimaryFire         = pRetail->apszEntry0[1];
+		pProps->pszMuzzleFlashName         = pRetail->apszEntry0[2];
+		pProps->fRoundsPerSec              = pRetail->fRoundsPerSec;
+		pProps->fOORoundsPerSec            = pRetail->fOORoundsPerSec;
 		// entry 59 is STRING_TO_DAMAGE_PROFILE, so fgamedata has already resolved
 		// it to a CDamageProfile* - it is not a name to look up later.
-		m_apDamageProfile[i]               = (CDamageProfile *)pSlot[60];	// entry 59
+		m_apDamageProfile[i]               = pRetail->apEntry59[0];
 		pProps->pszDamageProfile           = NULL;
 		// entries 65-70 are STRING_TO_SOUND_GROUP: already CFSoundGroup pointers
-		pProps->pSoundGroupFire            = (CFSoundGroup *)pSlot[66];	// entry 65
-		pProps->pSoundGroupCharge          = (CFSoundGroup *)pSlot[67];	// entry 66
-		pProps->pSoundGroupBurst1          = (CFSoundGroup *)pSlot[68];	// entry 67
-		pProps->pSoundGroupBurst2          = (CFSoundGroup *)pSlot[69];	// entry 68
-		pProps->pSoundGroupRicochet        = (CFSoundGroup *)pSlot[70];	// entry 69
-		pProps->pSoundGroupBurstBeep       = (CFSoundGroup *)pSlot[71];	// entry 70
-		pProps->hDecalDef                  = (FDecalDefHandle_t)pSlot[72];	// entry 71
+		pProps->pSoundGroupFire            = pRetail->apEntry65[0];
+		pProps->pSoundGroupCharge          = pRetail->apEntry65[1];
+		pProps->pSoundGroupBurst1          = pRetail->apEntry65[2];
+		pProps->pSoundGroupBurst2          = pRetail->apEntry65[3];
+		pProps->pSoundGroupRicochet        = pRetail->apEntry65[4];
+		pProps->pSoundGroupBurstBeep       = pRetail->apEntry65[5];
+		pProps->hDecalDef                  = pRetail->ahEntry71[0];
 
 		// --- port defaults: retail carries no equivalent in a known slot ---
 		pProps->fClipAmmoMax               = 100.0f;

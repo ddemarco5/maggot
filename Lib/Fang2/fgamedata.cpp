@@ -34,6 +34,9 @@
 #include "fexplosion.h"
 #include "fsndfx.h"
 #include "fdecal.h"
+#include "fdisc_gamedata.h"
+
+#include <stddef.h>
 
 
 
@@ -42,14 +45,15 @@
 
 typedef struct {
 	char szFilename[FDATA_PRJFILE_FILENAME_LEN];
-	FDataGamFile_Header_t *pHeader;
+	FDiscGameData *pHeader;
 
 	FLink_t Link;
 } _FMemFile_t;
 
 // macros to go from handles to pointers
-#define _FH_2_HP( hFile )		( (FDataGamFile_Header_t *)hFile )
-#define _TH_2_TP( hTable )		( (FDataGamFile_Table_t *)hTable )
+// PC port: a handle points at the data as it is in the file. See fdisc_gamedata.h.
+#define _FH_2_HP( hFile )		( (FDiscGameData *)hFile )
+#define _TH_2_TP( hTable )		( (const FDiscGameDataTable *)hTable )
 // macros to go from pointers to handles
 #define _HP_2_FH( pHeader )		( (FGameDataFileHandle_t)pHeader )
 #define _TP_2_TH( pTable )		( (FGameDataTableHandle_t)pTable )
@@ -115,14 +119,19 @@ static FGameDataArmorConverterCallback_t *_pFcnArmorConverter;
 // private prototypes
 
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName );
-static BOOL _FixupPtrsAndValidateData( FDataGamFile_Header_t *pHeader );
-static BOOL _DoFieldAndEntryTypesMatch( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ); 
-static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry );
-static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry, void *pDest );
+static BOOL _CheckData( FDiscGameData *pHeader, u32 nBytes, u32 nFlags, cchar *pszName );
+static FDataGamFile_Field_t _GetField( const FDiscGameDataTable *pTable, u32 nFieldIndex );
+static BOOL _DoFieldAndEntryTypesMatch( const FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ); 
+static BOOL _DoesEntryStorePointer( const FGameData_TableEntry_t *pEntry );
+static u32 _AlignOffsetForEntry( u32 nDestOffset, const FGameData_TableEntry_t *pEntry );
+static u32 _GetEntryEndOffset( u32 nDestOffset, const FGameData_TableEntry_t *pEntry );
+static u32 _ComputeBytesNeededForEntry( const FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry );
+static u32 _StoreZero( const FGameData_TableEntry_t *pEntry, void *pDest );
+static u32 _CopyField( const FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry, void *pDest );
 static FGameDataFileHandle_t _GetFileHandleFromTableHandle( FGameDataTableHandle_t hTableHandle );
 static void _CreateFilenameString( BOOL bFresTypeString, cchar *pszFilename );
-static BOOL _DoesTableNameMatchKeyword( FDataGamFile_Table_t *pTable );
-static FGameDataFileHandle_t _LoadFieldStringCsvFile( FDataGamFile_Table_t *pTable, u32 nFieldIndex );
+static BOOL _DoesTableNameMatchKeyword( const FDiscGameDataTable *pTable );
+static FGameDataFileHandle_t _LoadFieldStringCsvFile( const FDiscGameDataTable *pTable, u32 nFieldIndex );
 static FGameDataTableHandle_t _GetFirstNonKeywordTable( FGameDataWalker_t &rWalker );
 static void _PopCurrentTableFromStack( FGameDataWalker_t &rWalker );
 
@@ -201,7 +210,7 @@ void fgamedata_MemFrameReleased( void *pReleasedMem ) {
 			// see if we should remove pFile
 			if( (void *)pFile >= pReleasedMem ) {
 				// remove and mark as unusable
-				pFile->pHeader->nFlags = 0;
+				pFile->pHeader->nMemoryFlags = 0;
 				flinklist_Remove( &_FMemFilesLL, pFile );
 			}
 			pFile = pNext;
@@ -225,7 +234,7 @@ cchar *fgamedata_GetTableIncludeKeyworld( void ) {
 
 FGameDataFileHandle_t fgamedata_LoadFileToFMem( cchar *pszFileName ) {
 	FFileHandle hFile;
-	FDataGamFile_Header_t *pHeader;
+	FDiscGameData *pHeader;
 	_FMemFile_t *pFile;
 
 	if( !pszFileName ) {
@@ -258,11 +267,11 @@ FGameDataFileHandle_t fgamedata_LoadFileToFMem( cchar *pszFileName ) {
 	// grab a frame
 	FMemFrame_t Frame = fmem_GetFrame();
 
-	pFile = (_FMemFile_t *)fmem_AllocAndZero( nFilesize + sizeof( _FMemFile_t ), 4 );
+	pFile = (_FMemFile_t *)fmem_AllocAndZero( nFilesize + sizeof( _FMemFile_t ), alignof( _FMemFile_t ) );
 	if( !pFile ) {
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
-	pHeader = (FDataGamFile_Header_t *)&pFile[1];
+	pHeader = (FDiscGameData *)&pFile[1];
 	
 	if( ffile_Read( hFile, nFilesize, pHeader ) < 0 ) {
 		fmem_ReleaseFrame( Frame );
@@ -273,21 +282,17 @@ FGameDataFileHandle_t fgamedata_LoadFileToFMem( cchar *pszFileName ) {
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
 
-	// make sure that there is at least 1 table in the file
-	if( pHeader->nNumTables == 0 ) {
-		// there are no tables in this file, fail the load
+	if( !_CheckData( pHeader, nFilesize, FDATA_GAMFILE_FLAGS_FMEM_LOADED, _szFilename ) ) {
 		fmem_ReleaseFrame( Frame );
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
 
-	// fixup all of the pointers
-	if( !_FixupPtrsAndValidateData( pHeader ) ) {
+	// make sure that there is at least 1 table in the file
+	if( pHeader->nTables == 0 ) {
+		// there are no tables in this file, fail the load
 		fmem_ReleaseFrame( Frame );
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
-	// set some flags
-	pHeader->nFlags &= ~FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN;
-	pHeader->nFlags |= FDATA_GAMFILE_FLAGS_FMEM_LOADED;
 
 	// add our self to the link list
 	pFile->pHeader = pHeader;
@@ -305,21 +310,17 @@ FGameDataFileHandle_t fgamedata_GetHandleFromLoadedFile( void *pLoadedFile ) {
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
 	
-	FDataGamFile_Header_t *pHeader = (FDataGamFile_Header_t *)pLoadedFile;
+	FDiscGameData *pHeader = (FDiscGameData *)pLoadedFile;
 
-	if( pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP ) {
-		// nothing to fix up, just return our ptr
+	if( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_CHECKED ) {
+		// we've seen this data before, just return our ptr
 		return _HP_2_FH( pHeader );
 	}
 
-	// fixup all of the pointers
-	if( !_FixupPtrsAndValidateData( pHeader ) ) {
+	// PC port: the data's own size is the only one known here
+	if( !_CheckData( pHeader, pHeader->nBytes, FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN, NULL ) ) {
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
-
-	// set some flags
-	pHeader->nFlags &= ~FDATA_GAMFILE_FLAGS_FMEM_LOADED;
-	pHeader->nFlags |= FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN;
 
 	return _HP_2_FH( pHeader );
 }
@@ -335,13 +336,13 @@ cchar *fgamedata_GetFileNameFromFileHandle( FGameDataFileHandle_t hFileHandle ) 
 	}
 
 	// grab a ptr to our data header
-	FDataGamFile_Header_t *pHeader = _FH_2_HP( hFileHandle );
-	FASSERT( pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP );
+	FDiscGameData *pHeader = _FH_2_HP( hFileHandle );
+	FASSERT( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_CHECKED );
 
-	if( pHeader->nFlags & FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN ) {
+	if( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN ) {
 		// no name associated with this file
 		return NULL;
-	} else if( pHeader->nFlags & FDATA_GAMFILE_FLAGS_FMEM_LOADED ) {
+	} else if( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_FMEM_LOADED ) {
 		// search our fmem link list for this load
 		_FMemFile_t *pFile;
 
@@ -366,7 +367,7 @@ cchar *fgamedata_GetFileNameFromFileHandle( FGameDataFileHandle_t hFileHandle ) 
 
 FGameDataTableHandle_t fgamedata_GetFirstTableHandle( FGameDataFileHandle_t hFileHandle, cchar *pszTableName ) {
 	FGameDataWalker_t Walker;
-	FDataGamFile_Table_t *pTable;
+	const FDiscGameDataTable *pTable;
 	FGameDataTableHandle_t hDesiredTable = FGAMEDATA_INVALID_TABLE_HANDLE;
 
 	if( hFileHandle == FGAMEDATA_INVALID_FILE_HANDLE ) {
@@ -377,7 +378,7 @@ FGameDataTableHandle_t fgamedata_GetFirstTableHandle( FGameDataFileHandle_t hFil
 	FGameDataTableHandle_t hTableHandle = fgamedata_GetFirstTable( hFileHandle, Walker );
 	while( hTableHandle != FGAMEDATA_INVALID_TABLE_HANDLE ) {
 		pTable = _TH_2_TP( hTableHandle );
-		if( fclib_stricmp( pTable->pszKeyString, pszTableName ) == 0 ) {
+		if( fclib_stricmp( fdisc_GetGameDataName( pTable ), pszTableName ) == 0 ) {
 			hDesiredTable = _TP_2_TH( pTable );
 			break;
 		}
@@ -394,7 +395,7 @@ FGameDataTableHandle_t fgamedata_GetFirstTableHandle( FGameDataFileHandle_t hFil
 
 			while( hDupCheckTable != FGAMEDATA_INVALID_TABLE_HANDLE ) {
 				pTable = _TH_2_TP( hDupCheckTable );
-				if( fclib_stricmp( pTable->pszKeyString, pszTableName ) == 0 ) {
+				if( fclib_stricmp( fdisc_GetGameDataName( pTable ), pszTableName ) == 0 ) {
 					DEVPRINTF( "fgamedata_GetFirstTableHandle(): Duplicate table '%s' found in '%s'. Using first occurrence.\n", pszTableName, fgamedata_GetFileNameFromFileHandle(hFileHandle) );
 					break;
 				}
@@ -410,7 +411,7 @@ FGameDataTableHandle_t fgamedata_GetFirstTableHandle( FGameDataFileHandle_t hFil
 
 FGameDataTableHandle_t fgamedata_GetLastTableHandle( FGameDataFileHandle_t hFileHandle, cchar *pszTableName ) {
 	FGameDataWalker_t Walker;
-	FDataGamFile_Table_t *pTable;
+	const FDiscGameDataTable *pTable;
 	FGameDataTableHandle_t hDesiredTable = FGAMEDATA_INVALID_TABLE_HANDLE;
 
 	if( hFileHandle == FGAMEDATA_INVALID_FILE_HANDLE ) {
@@ -421,7 +422,7 @@ FGameDataTableHandle_t fgamedata_GetLastTableHandle( FGameDataFileHandle_t hFile
 	FGameDataTableHandle_t hTableHandle = fgamedata_GetFirstTable( hFileHandle, Walker );
 	while( hTableHandle != FGAMEDATA_INVALID_TABLE_HANDLE ) {
 		pTable = _TH_2_TP( hTableHandle );
-		if( fclib_stricmp( pTable->pszKeyString, pszTableName ) == 0 ) {
+		if( fclib_stricmp( fdisc_GetGameDataName( pTable ), pszTableName ) == 0 ) {
 			hDesiredTable = _TP_2_TH( pTable );
 		}
 		hTableHandle = fgamedata_GetNextTable( Walker );
@@ -442,47 +443,47 @@ cchar *fgamedata_GetFileNameFromTableHandle( FGameDataTableHandle_t hTableHandle
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 cchar *fgamedata_GetTableName( FGameDataTableHandle_t hTableHandle ) {
-	FDataGamFile_Table_t *pTable = _TH_2_TP( hTableHandle );
+	const FDiscGameDataTable *pTable = _TH_2_TP( hTableHandle );
 
-	return pTable->pszKeyString;
+	return fdisc_GetGameDataName( pTable );
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 u32 fgamedata_GetNumFields( FGameDataTableHandle_t hTableHandle ) {
-	FDataGamFile_Table_t *pTable = _TH_2_TP( hTableHandle );
+	const FDiscGameDataTable *pTable = _TH_2_TP( hTableHandle );
 
-	return (u32)pTable->nNumFields;
+	return (u32)pTable->nFields;
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 const void *fgamedata_GetPtrToFieldData( FGameDataTableHandle_t hTableHandle, u32 nFieldIndex,
 										 FGameData_VarType_e &rnDataType ) {
-	FDataGamFile_Table_t *pTable = _TH_2_TP( hTableHandle );
+	const FDiscGameDataTable *pTable = _TH_2_TP( hTableHandle );
 		
-	if( nFieldIndex >= pTable->nNumFields ) {
+	if( nFieldIndex >= pTable->nFields ) {
 		DEVPRINTF( "fgamedata_GetPtrToFieldData(): Invalid field index, get the number of fields by calling fgamedata_GetNumFields().\n" );
 		return NULL;
 	}
 	
-	FDataGamFile_Field_t *pField = &pTable->paFields[nFieldIndex];
+	const FDiscGameDataField *pField = &fdisc_GetGameDataFields( pTable )[nFieldIndex];
 
-	switch( pField->nDataType ) {
+	switch( pField->nType ) {
 
 	case FDATA_GAMEFILE_DATA_TYPE_STRING:
 		rnDataType = FGAMEDATA_VAR_TYPE_STRING;
-		return pField->pszValue;
+		return fdisc_GetGameDataText( pTable, pField );
 		break;
 
 	case FDATA_GAMEFILE_DATA_TYPE_FLOAT:
 		rnDataType = FGAMEDATA_VAR_TYPE_FLOAT;
-		return &pField->fValue;
+		return &pField->fNumber;
 		break;
 
 	case FDATA_GAMEFILE_DATA_TYPE_WIDESTRING:
 		rnDataType = FGAMEDATA_VAR_TYPE_WIDESTRING;
-		return pField->pwszValue;
+		return fdisc_GetGameDataText( pTable, pField );
 		break;
 
 	}
@@ -494,14 +495,14 @@ const void *fgamedata_GetPtrToFieldData( FGameDataTableHandle_t hTableHandle, u3
 
 BOOL fgamedata_GetFieldFromTable( FGameDataTableHandle_t hTableHandle, u32 nFieldIndex, 
 								  const FGameData_TableEntry_t *pTableEntry, void *pDest ) {
-	FDataGamFile_Table_t *pTable = _TH_2_TP( hTableHandle );
+	const FDiscGameDataTable *pTable = _TH_2_TP( hTableHandle );
 		
-	if( nFieldIndex >= pTable->nNumFields ) {
-		DEVPRINTF( "fgamedata_GetFieldFromTable(): There is no index = %d, the table only has %d fields.\n", nFieldIndex, pTable->nNumFields );	
+	if( nFieldIndex >= pTable->nFields ) {
+		DEVPRINTF( "fgamedata_GetFieldFromTable(): There is no index = %d, the table only has %d fields.\n", nFieldIndex, pTable->nFields );	
 		return FALSE;
 	}
 	
-	FDataGamFile_Field_t *pField = &pTable->paFields[nFieldIndex];
+	const FDataGamFile_Field_t Field = _GetField( pTable, nFieldIndex );
 
 	// make sure our input parameters are valid
 	if( !pTableEntry || !pDest ) {
@@ -517,13 +518,13 @@ BOOL fgamedata_GetFieldFromTable( FGameDataTableHandle_t hTableHandle, u32 nFiel
 	}
 
 	// make sure that the field and entry data types jive
-	if( !_DoFieldAndEntryTypesMatch( pField, pTableEntry ) ) {
+	if( !_DoFieldAndEntryTypesMatch( &Field, pTableEntry ) ) {
 		DEVPRINTF( "fgamedata_GetFieldFromTable(): Data type mismatch, the i'th field is not of the type desired.\n", nFieldIndex );
 		return FALSE;
 	}
 
 	// calculate the number of bytes needed to store the requested data
-	u32 nNumBytesNeeded = _ComputeBytesNeededForEntry( pField, pTableEntry );
+	u32 nNumBytesNeeded = _ComputeBytesNeededForEntry( &Field, pTableEntry );
 	if( nNumBytesNeeded > pTableEntry->nBytesForData ) {
 		DEVPRINTF( "fgamedata_GetFieldFromTable(): Not enough dest memory to copy everything requested, %d bytes passed in, %d bytes needed.\n", pTableEntry->nBytesForData, nNumBytesNeeded );
 		return FALSE;
@@ -543,7 +544,7 @@ BOOL fgamedata_GetFieldFromTable( FGameDataTableHandle_t hTableHandle, u32 nFiel
 	}
 
 	// copy the requested field
-	if( !_CopyField( pField, pTableEntry, pDest ) ) {
+	if( !_CopyField( &Field, pTableEntry, pDest ) ) {
 		DEVPRINTF( "fgamedata_GetTableData(): Problem while copying the %d'th field.\n", nFieldIndex );
 		return FALSE;
 	}
@@ -607,7 +608,7 @@ BOOL fgamedata_GetTableData_ArrayOfStructures( FGameDataTableHandle_t hTableHand
 BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle, 
 							 const FGameData_TableEntry_t *paTableEntries, u32 nNumTableEntries,
 							 void *pDest, u32 nNumDestBytes, u32 nFieldStartIndex ) {
-	FDataGamFile_Table_t *pTable = _TH_2_TP( hTableHandle );
+	const FDiscGameDataTable *pTable = _TH_2_TP( hTableHandle );
 
 	// make sure our input parameters are valid
 	if( !paTableEntries || !pDest ) {
@@ -619,7 +620,8 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 	// make sure that our memory vars make sense
 	u32 nTableEntryIndex, nFieldIndex, nEntryMemTotal = 0;
 	for( nTableEntryIndex=0; nTableEntryIndex<nNumTableEntries; nTableEntryIndex++ ) {
-		nEntryMemTotal += paTableEntries[nTableEntryIndex].nBytesForData;
+		nEntryMemTotal = _AlignOffsetForEntry( nEntryMemTotal, &paTableEntries[nTableEntryIndex] );
+		nEntryMemTotal = _GetEntryEndOffset( nEntryMemTotal, &paTableEntries[nTableEntryIndex] );
 	}	
 	if( nNumDestBytes == 0 || nEntryMemTotal > nNumDestBytes ) {
 		DEVPRINTF( "fgamedata_GetTableData(): Invalid input parameters, Dest Bytes = %d, yet the sum of TableEntry->nBytesForData = %d.\n", nNumDestBytes, nEntryMemTotal );
@@ -627,13 +629,13 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 	}
 
 	// make sure that there are enough fields in the table
-	if( (nFieldStartIndex + nNumTableEntries) > pTable->nNumFields ) {
+	if( (nFieldStartIndex + nNumTableEntries) > pTable->nFields ) {
 		// our table doesn't contain enough fields to fill all of the requested entries
 
 		if( nFieldStartIndex == 0 ) {
-			DEVPRINTF( "fgamedata_GetTableData(): The table %s in file %s has only %d fields, not the requested %d.\n", fgamedata_GetTableName( hTableHandle), fgamedata_GetFileNameFromTableHandle( hTableHandle ), pTable->nNumFields, nNumTableEntries );
+			DEVPRINTF( "fgamedata_GetTableData(): The table %s in file %s has only %d fields, not the requested %d.\n", fgamedata_GetTableName( hTableHandle), fgamedata_GetFileNameFromTableHandle( hTableHandle ), pTable->nFields, nNumTableEntries );
 		} else {
-			DEVPRINTF( "fgamedata_GetTableData(): The table %s in file %s has only %d remaining fields from field %d, not the requested %d.\n", fgamedata_GetTableName( hTableHandle), fgamedata_GetFileNameFromTableHandle( hTableHandle ), pTable->nNumFields-nFieldStartIndex, nFieldStartIndex, nNumTableEntries );
+			DEVPRINTF( "fgamedata_GetTableData(): The table %s in file %s has only %d remaining fields from field %d, not the requested %d.\n", fgamedata_GetTableName( hTableHandle), fgamedata_GetFileNameFromTableHandle( hTableHandle ), pTable->nFields-nFieldStartIndex, nFieldStartIndex, nNumTableEntries );
 		}
 
 		return FALSE;
@@ -642,16 +644,16 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 	// see if the table matches the passed in template,
 	// while we are at it, let's compute the required dest bytes.
 	u32 nNeededBytes, nTotalBytesNeeded = 0;
-	FDataGamFile_Field_t *pField;
+	FDataGamFile_Field_t Field;
 	const FGameData_TableEntry_t *pEntry;
 
 	for( nFieldIndex=nFieldStartIndex, nTableEntryIndex=0; nTableEntryIndex<nNumTableEntries ; ++nFieldIndex, ++nTableEntryIndex ) {
-		// grab a ptr to our field
-		pField = &pTable->paFields[nFieldIndex];
+		// grab our field
+		Field = _GetField( pTable, nFieldIndex );
 		pEntry = &paTableEntries[nTableEntryIndex];
 		
 		// make sure that the field and entry data types jive
-		if( !_DoFieldAndEntryTypesMatch( pField, pEntry ) ) {
+		if( !_DoFieldAndEntryTypesMatch( &Field, pEntry ) ) {
 			DEVPRINTF( "fgamedata_GetTableData(): Data type mismatch - Field %d of table '%s' is not of the type desired.\n", nFieldIndex, fgamedata_GetTableName(hTableHandle) );
 			// PC port diagnostic: dump what this source drop expects beside what
 			// the (newer) retail data actually holds, so the vocabulary table
@@ -660,7 +662,7 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 			{
 				u32 nDump, nDumpCount;
 
-				nDumpCount = pTable->nNumFields;
+				nDumpCount = pTable->nFields;
 				if( ( nFieldStartIndex + nNumTableEntries ) > nDumpCount ) {
 					nDumpCount = nFieldStartIndex + nNumTableEntries;
 				}
@@ -677,17 +679,17 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 						}
 					}
 
-					if( nDump >= pTable->nNumFields ) {
+					if( nDump >= pTable->nFields ) {
 						DEVPRINTF( "    %2d: want %s, got (past end of table)\n", nDump, pszWant );
 					} else {
-						FDataGamFile_Field_t *pDumpField = &pTable->paFields[nDump];
+						const FDataGamFile_Field_t DumpField = _GetField( pTable, nDump );
 
-						if( pDumpField->nDataType == FDATA_GAMEFILE_DATA_TYPE_FLOAT ) {
-							DEVPRINTF( "    %2d: want %s, got FLOAT %f\n", nDump, pszWant, pDumpField->fValue );
-						} else if( pDumpField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) {
-							DEVPRINTF( "    %2d: want %s, got STRING '%s'\n", nDump, pszWant, pDumpField->pszValue );
+						if( DumpField.nDataType == FDATA_GAMEFILE_DATA_TYPE_FLOAT ) {
+							DEVPRINTF( "    %2d: want %s, got FLOAT %f\n", nDump, pszWant, DumpField.fValue );
+						} else if( DumpField.nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) {
+							DEVPRINTF( "    %2d: want %s, got STRING '%s'\n", nDump, pszWant, DumpField.pszValue );
 						} else {
-							DEVPRINTF( "    %2d: want %s, got type %d\n", nDump, pszWant, pDumpField->nDataType );
+							DEVPRINTF( "    %2d: want %s, got type %d\n", nDump, pszWant, DumpField.nDataType );
 						}
 					}
 				}
@@ -696,7 +698,7 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 		}
 		
 		// calculate the number of bytes needed to store the requested data
-		nNeededBytes = _ComputeBytesNeededForEntry( pField, pEntry );
+		nNeededBytes = _ComputeBytesNeededForEntry( &Field, pEntry );
 
 		if( nNeededBytes > pEntry->nBytesForData ) {
 			DEVPRINTF( "fgamedata_GetTableData(): Not enough dest memory to copy everything requested, %d bytes specified in entry, %d bytes needed.\n", pEntry->nBytesForData, nNeededBytes );
@@ -726,20 +728,23 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 	}
 
 	// copy the fields
-	u8 *pCurrentDest = (u8 *)pDest;
+	u32 nDestOffset = 0;
 	for( nFieldIndex=nFieldStartIndex, nTableEntryIndex=0; nTableEntryIndex<nNumTableEntries ; ++nFieldIndex, ++nTableEntryIndex ) {
-		// grab a ptr to our field
-		pField = &pTable->paFields[nFieldIndex];
+		// grab our field
+		Field = _GetField( pTable, nFieldIndex );
 		pEntry = &paTableEntries[nTableEntryIndex];
 
+		// PC port: pointers may have a gap before them in the dest struct
+		nDestOffset = _AlignOffsetForEntry( nDestOffset, pEntry );
+
 		// copy the requested field
-		if( !_CopyField( pField, pEntry, pCurrentDest ) ) {
+		if( !_CopyField( &Field, pEntry, (u8 *)pDest + nDestOffset ) ) {
 			DEVPRINTF( "fgamedata_GetTableData(): Problem while copying the %d'th field.\n", nFieldIndex );
 			return FALSE;
 		}
 
-		// advance our ptr
-		pCurrentDest += pEntry->nBytesForData;
+		// advance our offset
+		nDestOffset = _GetEntryEndOffset( nDestOffset, pEntry );
 	}
 
 	return TRUE;
@@ -748,8 +753,8 @@ BOOL fgamedata_GetTableData( FGameDataTableHandle_t hTableHandle,
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 FGameDataTableHandle_t fgamedata_GetFirstTable( FGameDataFileHandle_t hFileHandle, FGameDataWalker_t &rWalker ) {
-	FDataGamFile_Header_t *pHeader;
-	FDataGamFile_Table_t *pTable;
+	FDiscGameData *pHeader;
+	const FDiscGameDataTable *pTable;
 	cchar *pszFilename;
 
 	// check for a valid file handle
@@ -760,17 +765,17 @@ FGameDataTableHandle_t fgamedata_GetFirstTable( FGameDataFileHandle_t hFileHandl
 	
 	// grab a ptr to our data header
 	pHeader = _FH_2_HP( hFileHandle );
-	FASSERT( pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP );
+	FASSERT( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_CHECKED );
 
 	// make sure that the file is valid (has some tables)
-	if( pHeader->nNumTables == 0 ) {
+	if( pHeader->nTables == 0 ) {
 		pszFilename = fgamedata_GetFileNameFromFileHandle( hFileHandle );
 		DEVPRINTF( "fgamedata_GetFirstTable(): There are no tables in the file '%s'.\n", (pszFilename) ? pszFilename : "unknown" );
 		return FGAMEDATA_INVALID_TABLE_HANDLE;
 	}
 
 	// grab the first table in the file
-	pTable = &pHeader->paTables[0];
+	pTable = fdisc_GetGameDataTables( pHeader );
 
 	// setup our stack to point the current table
 	rWalker.aStack[0].hTable = _TP_2_TH( pTable );
@@ -784,8 +789,8 @@ FGameDataTableHandle_t fgamedata_GetFirstTable( FGameDataFileHandle_t hFileHandl
 
 FGameDataTableHandle_t fgamedata_GetNextTable( FGameDataWalker_t &rWalker ) {
 	u32 nCurIndex;
-	FDataGamFile_Header_t *pHeader;
-	FDataGamFile_Table_t *pTable;
+	FDiscGameData *pHeader;
+	const FDiscGameDataTable *pTable;
 
 	if( rWalker.nNextStackIndex == 0 ) {
 		return FGAMEDATA_INVALID_TABLE_HANDLE;
@@ -794,11 +799,11 @@ FGameDataTableHandle_t fgamedata_GetNextTable( FGameDataWalker_t &rWalker ) {
 	// grab the current file from the table on the top of the stack
 	nCurIndex = rWalker.nNextStackIndex - 1;
 	pHeader = _FH_2_HP( _GetFileHandleFromTableHandle( rWalker.aStack[nCurIndex].hTable ) );
-	FASSERT( pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP );
+	FASSERT( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_CHECKED );
 
 	// advance the top of the stack to the very next table that needs to be processed
 	pTable = _TH_2_TP( rWalker.aStack[nCurIndex].hTable );
-	if( pTable->nTableIndex >= (pHeader->nNumTables-1) ) {
+	if( pTable->nIndex >= (pHeader->nTables-1) ) {
 		// we've reached the end of the file, pop off the current table from the stack
 		_PopCurrentTableFromStack( rWalker );
 		
@@ -875,13 +880,9 @@ _ExitWithError:
 // private functions
 
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName ) {
-	FDataGamFile_Header_t *pHeader = (FDataGamFile_Header_t *)pLoadedBase;
-
-	if( fgamedata_GetHandleFromLoadedFile( pHeader ) == FGAMEDATA_INVALID_FILE_HANDLE ) {
+	if( !_CheckData( (FDiscGameData *)pLoadedBase, nLoadedBytes, FDATA_GAMFILE_FLAGS_NONE, pszResName ) ) {
 		return FALSE;
 	}
-	// unset some flags that fgamedata_GetHandleFromLoadedFile() sets
-	pHeader->nFlags &= ~(FDATA_GAMFILE_FLAGS_FMEM_LOADED | FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN);
 
 	fres_SetBase( hRes, pLoadedBase );
 
@@ -890,45 +891,76 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static BOOL _FixupPtrsAndValidateData( FDataGamFile_Header_t *pHeader ) {
-	FDataGamFile_Table_t *pTable;
-	FDataGamFile_Field_t *pField;
-	u32 i, j, nBaseAddress;
+// PC port: with 4-byte pointers these structs are the same as the ones on the disc, so
+// this checks the offsets in fdisc_gamedata.h.
+#define _SAME_ON_DISC( Struct, Field, DiscStruct, DiscField )	\
+	( sizeof( void * ) != 4 || offsetof( Struct, Field ) == offsetof( DiscStruct, DiscField ) )
+static_assert( _SAME_ON_DISC( FDataGamFile_Header_t, nBytesInFile, FDiscGameData, nBytes ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Header_t, nNumTables, FDiscGameData, nTables ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Header_t, paTables, FDiscGameData, nTablesOffset ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Header_t, nFlags, FDiscGameData, nMemoryFlags ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Table_t, pszKeyString, FDiscGameDataTable, nNameOffset ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Table_t, nKeyStringLen, FDiscGameDataTable, nNameLength ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Table_t, nNumFields, FDiscGameDataTable, nFields ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Table_t, nTableIndex, FDiscGameDataTable, nIndex ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Table_t, paFields, FDiscGameDataTable, nFieldsOffset ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Field_t, nDataType, FDiscGameDataField, nType ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Field_t, pszValue, FDiscGameDataField, nTextOffset ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Field_t, fValue, FDiscGameDataField, fNumber ), "fdisc_gamedata.h is wrong" );
+static_assert( _SAME_ON_DISC( FDataGamFile_Field_t, nStringLen, FDiscGameDataField, nTextLength ), "fdisc_gamedata.h is wrong" );
+#undef _SAME_ON_DISC
+static_assert( sizeof( void * ) != 4 || ( sizeof( FDataGamFile_Header_t ) == sizeof( FDiscGameData ) &&
+			   sizeof( FDataGamFile_Table_t ) == sizeof( FDiscGameDataTable ) &&
+			   sizeof( FDataGamFile_Field_t ) == sizeof( FDiscGameDataField ) ), "fdisc_gamedata.h is wrong" );
+static_assert( (int)FDATA_GAMEFILE_DATA_TYPE_STRING == FDISC_GAMEDATA_TEXT &&
+			   (int)FDATA_GAMEFILE_DATA_TYPE_FLOAT == FDISC_GAMEDATA_NUMBER &&
+			   (int)FDATA_GAMEFILE_DATA_TYPE_WIDESTRING == FDISC_GAMEDATA_WIDE_TEXT &&
+			   (int)FDATA_GAMEFILE_DATA_TYPE_COUNT == FDISC_GAMEDATA_TYPE_COUNT, "fdisc_gamedata.h is wrong" );
 
-	FASSERT( (pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP) == 0 );
-	
-	nBaseAddress = (u32)pHeader;
-	// fix up the header ptrs
-	pHeader->paTables = (FDataGamFile_Table_t *)( (u32)pHeader->paTables + nBaseAddress );
-	
-	pTable = pHeader->paTables;
-	
-	for( i=0; i < pHeader->nNumTables; i++ ) {
-		// fix up this table's ptrs
-		pTable[i].pszKeyString += nBaseAddress;
-		pTable[i].paFields = (FDataGamFile_Field_t *)( (u32)pTable[i].paFields + nBaseAddress );
+// PC port: checks data that has just been loaded, and marks it as checked along with nFlags.
+// The data stays as it is on the disc, where it holds offsets instead of pointers.
+static BOOL _CheckData( FDiscGameData *pHeader, u32 nBytes, u32 nFlags, cchar *pszName ) {
 
-		for( j=0; j < pTable[i].nNumFields; j++ ) {
-			pField = &pTable[i].paFields[j];
-			if( pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) {
-				// fix up this field's char *
-				pField->pszValue += nBaseAddress;
-			}
-			if( pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_WIDESTRING ) {
-				// fix up this field's wchar *
-				pField->pwszValue = (cwchar*) ( (u32)pField->pwszValue + nBaseAddress );
-			}
-		}		
+	if( !fdisc_CheckGameData( FDiscView( pHeader, nBytes ) ) ) {
+		DEVPRINTF( "fgamedata: the game data '%s' is damaged.\n", pszName ? pszName : "unknown" );
+		return FALSE;
 	}
 
-	pHeader->nFlags |= FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP;
-	
-	return TRUE;		
+	pHeader->nMemoryFlags = FDATA_GAMFILE_FLAGS_CHECKED | nFlags;
+
+	return TRUE;
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static BOOL _DoFieldAndEntryTypesMatch( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ) { 
+// PC port: a field, with a pointer to its text in place of the offset.
+static FDataGamFile_Field_t _GetField( const FDiscGameDataTable *pTable, u32 nFieldIndex ) {
+	const FDiscGameDataField *pDiscField = &fdisc_GetGameDataFields( pTable )[nFieldIndex];
+	FDataGamFile_Field_t Field;
+
+	Field.nDataType = (FDataGameFile_DataType_e)pDiscField->nType;
+	Field.nStringLen = pDiscField->nTextLength;
+
+	switch( Field.nDataType ) {
+	case FDATA_GAMEFILE_DATA_TYPE_FLOAT:
+		Field.fValue = pDiscField->fNumber;
+		break;
+
+	case FDATA_GAMEFILE_DATA_TYPE_WIDESTRING:
+		Field.pwszValue = (cwchar *)fdisc_GetGameDataText( pTable, pDiscField );
+		break;
+
+	default:
+		Field.pszValue = (cchar *)fdisc_GetGameDataText( pTable, pDiscField );
+		break;
+	}
+
+	return Field;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+static BOOL _DoFieldAndEntryTypesMatch( const FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ) { 
 	
 	if( pEntry->GetDataType() == FGAMEDATA_VAR_TYPE_STRING &&
 		pField->nDataType == FDATA_GAMEFILE_DATA_TYPE_STRING ) {
@@ -948,8 +980,59 @@ static BOOL _DoFieldAndEntryTypesMatch( FDataGamFile_Field_t *pField, const FGam
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// PC port: TRUE if _CopyField() stores a pointer for this entry. The rest are numbers, text
+// that is copied, and sound effect handles and motifs, which are a u32. The flags are looked
+// at in the same order as there.
+static BOOL _DoesEntryStorePointer( const FGameData_TableEntry_t *pEntry ) {
+
+	if( pEntry->GetDataType() != FGAMEDATA_VAR_TYPE_STRING && pEntry->GetDataType() != FGAMEDATA_VAR_TYPE_WIDESTRING ) {
+		return FALSE;
+	}
+	if( pEntry->nFlags & (FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL | FGAMEDATA_FLAGS_STRING_PTR_ONLY) ) {
+		return TRUE;
+	}
+	if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE ) {
+		return FALSE;
+	}
+	if( pEntry->nFlags & (FGAMEDATA_FLAGS_STRING_TO_TEXDEF | FGAMEDATA_FLAGS_STRING_TO_MESH |
+						  FGAMEDATA_FLAGS_STRING_TO_DEBRIS_GROUP | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET |
+						  FGAMEDATA_FLAGS_STRING_TO_EXPLODE_GROUP | FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE) ) {
+		return TRUE;
+	}
+	if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_TO_MOTIF_BASE ) {
+		return FALSE;
+	}
+
+	return ( pEntry->nFlags & (FGAMEDATA_FLAGS_STRING_TO_SOUND_GROUP | FGAMEDATA_FLAGS_STRING_TO_DAMAGE_PROFILE |
+							   FGAMEDATA_FLAGS_STRING_TO_ARMOR_PROFILE | FGAMEDATA_FLAGS_STRING_TO_DECAL_DEF) ) != 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// PC port: where an entry goes if the one before it ended at nDestOffset. The entries list the
+// members of a struct, and the compiler leaves a gap before a pointer if it needs one.
+static u32 _AlignOffsetForEntry( u32 nDestOffset, const FGameData_TableEntry_t *pEntry ) {
+	return _DoesEntryStorePointer( pEntry ) ? FMATH_BYTE_ALIGN_UP( nDestOffset, (u32)alignof( void * ) ) : nDestOffset;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// PC port: where an entry at nDestOffset ends, with the gap that can follow a struct inside the dest struct.
+static u32 _GetEntryEndOffset( u32 nDestOffset, const FGameData_TableEntry_t *pEntry ) {
+	nDestOffset += pEntry->nBytesForData;
+
+	return ( pEntry->nFlags & FGAMEDATA_FLAGS_STRUCT_END ) ? FMATH_BYTE_ALIGN_UP( nDestOffset, (u32)alignof( void * ) ) : nDestOffset;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 // it is assumed that _DoFieldAndEntryTypesMatch has already been called and both parameter's types match
-static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ) {
+static u32 _ComputeBytesNeededForEntry( const FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry ) {
+
+	if( _DoesEntryStorePointer( pEntry ) && pEntry->nBytesForData < sizeof( void * ) ) {
+		// PC port: too small, whatever the string is
+		return sizeof( void * );
+	}
 
 	if( pEntry->GetDataType() == FGAMEDATA_VAR_TYPE_STRING ) {
 		
@@ -998,9 +1081,26 @@ static u32 _ComputeBytesNeededForEntry( FDataGamFile_Field_t *pField, const FGam
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// PC port: stores 0 in place of a pointer, sound effect handle or motif.
+// returns the number of bytes written to pDest
+static u32 _StoreZero( const FGameData_TableEntry_t *pEntry, void *pDest ) {
+
+	if( _DoesEntryStorePointer( pEntry ) ) {
+		FASSERT( pEntry->nBytesForData >= sizeof( void * ) );
+		*(void **)pDest = NULL;
+		return sizeof( void * );
+	}
+
+	FASSERT( pEntry->nBytesForData >= sizeof( u32 ) );
+	*(u32 *)pDest = 0;
+	return sizeof( u32 );
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 // returns the number of bytes written to pDest
 // it is assumed that the needed bytes are available
-static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry, void *pDest ) {
+static u32 _CopyField( const FDataGamFile_Field_t *pField, const FGameData_TableEntry_t *pEntry, void *pDest ) {
 	u32 nNumBytesWritten = 0;
 
 	switch( pField->nDataType ) {
@@ -1018,16 +1118,13 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 									  FGAMEDATA_FLAGS_STRING_TO_MOTIF_BASE | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET |
 									  FGAMEDATA_FLAGS_STRING_TO_DECAL_DEF ) ) {
 					// Set string pointer to zero...
-					FASSERT( pEntry->nBytesForData >= sizeof( char * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = NULL;
-					nNumBytesWritten = sizeof( char * );
+					nNumBytesWritten = _StoreZero( pEntry, pDest );
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE ) {
 					// Set string pointer to invalid handle...
-					FASSERT( pEntry->nBytesForData >= sizeof( char * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = FPARTICLE_INVALID_HANDLE;
-					nNumBytesWritten = sizeof( char * );
+					FASSERT( pEntry->nBytesForData >= sizeof( FParticle_DefHandle_t ) );
+					FParticle_DefHandle_t *pHandle = (FParticle_DefHandle_t *)pDest;
+					*pHandle = FPARTICLE_INVALID_HANDLE;
+					nNumBytesWritten = sizeof( FParticle_DefHandle_t );
 				} else {
 					// Set first byte of string to NULL...
 					if( pEntry->nBytesForData ) {
@@ -1040,21 +1137,21 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 				// Value is not "none"...
 
 				if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL ) {
-					u32 *pnAddress = (u32 *)pDest;
+					cchar **ppszAddress = (cchar **)pDest;
 					nNumBytesWritten = sizeof( char * );			
 
 					if( pField->pszValue == NULL ) {
-						*pnAddress = 0;
+						*ppszAddress = NULL;
 					} else {
 						// copy the string into the "Main" string table and store the pointer
 						cchar *pszMainStringTableString = CFStringTable::AddString( "Main", (cchar *)pField->pszValue );
-						*pnAddress = (u32)pszMainStringTableString;
+						*ppszAddress = pszMainStringTableString;
 					}
 
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_ONLY ) {
 					// store the address to the value string
-					u32 *pAddress = (u32 *)pDest;
-					*pAddress = (u32)pField->pszValue;
+					cchar **ppszAddress = (cchar **)pDest;
+					*ppszAddress = pField->pszValue;
 					nNumBytesWritten = sizeof( char * );
 
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE ) {
@@ -1167,16 +1264,13 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 									  FGAMEDATA_FLAGS_STRING_TO_DAMAGE_PROFILE | FGAMEDATA_FLAGS_STRING_TO_ARMOR_PROFILE |
 									  FGAMEDATA_FLAGS_STRING_TO_MOTIF_BASE | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET ) ) {
 					// Set string pointer to zero...
-					FASSERT( pEntry->nBytesForData >= sizeof( u16 * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = NULL;
-					nNumBytesWritten = sizeof( u16 * );
+					nNumBytesWritten = _StoreZero( pEntry, pDest );
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_FPART_HANDLE ) {
 					// Set string pointer to invalid handle...
-					FASSERT( pEntry->nBytesForData >= sizeof( u16 * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = FPARTICLE_INVALID_HANDLE;
-					nNumBytesWritten = sizeof( u16 * );
+					FASSERT( pEntry->nBytesForData >= sizeof( FParticle_DefHandle_t ) );
+					FParticle_DefHandle_t *pHandle = (FParticle_DefHandle_t *)pDest;
+					*pHandle = FPARTICLE_INVALID_HANDLE;
+					nNumBytesWritten = sizeof( FParticle_DefHandle_t );
 				} else {
 					// Set first byte of string to NULL...
 					if( pEntry->nBytesForData ) {
@@ -1189,21 +1283,21 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 				// Value is not "none"...
 
 				if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_TO_MAIN_STR_TBL ) {
-					u32 *pnAddress = (u32 *)pDest;
+					cwchar **ppwszAddress = (cwchar **)pDest;
 					nNumBytesWritten = sizeof( u16 * );			
 
 					if( pField->pwszValue == NULL ) {
-						*pnAddress = 0;
+						*ppwszAddress = NULL;
 					} else {
 						// copy the string into the "Main" string table and store the pointer
 						cwchar *pwszMainStringTableString = CFStringTable::AddString( "Main", (cwchar *)pField->pwszValue );
-						*pnAddress = (u32)pwszMainStringTableString;
+						*ppwszAddress = pwszMainStringTableString;
 					}
 
 				} else if( pEntry->nFlags & FGAMEDATA_FLAGS_STRING_PTR_ONLY ) {
 					// store the address to the value string
-					u32 *pAddress = (u32 *)pDest;
-					*pAddress = (u32)pField->pwszValue;
+					cwchar **ppwszAddress = (cwchar **)pDest;
+					*ppwszAddress = pField->pwszValue;
 					nNumBytesWritten = sizeof( u16 * );
 
 				} else if( pEntry->nFlags & ( FGAMEDATA_FLAGS_STRING_PTR_TO_SFX_HANDLE | FGAMEDATA_FLAGS_STRING_TO_TEXDEF |
@@ -1213,10 +1307,7 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 											  FGAMEDATA_FLAGS_STRING_TO_MOTIF_BASE | FGAMEDATA_FLAGS_STRING_TO_DEBRIS_MESH_SET ) ) {
 					// THESE FLAGS ARE NOT SUPPORTED FOR WIDESTRINGS!
 					FASSERT_MSG( 1, "Invalid usage of FGAMEDATA_FLAGS_STRINGS_* with a wide string resource!\n");  
-					FASSERT( pEntry->nBytesForData >= sizeof( u16 * ) );
-					u32 *pnAddress = (u32 *)pDest;
-					*pnAddress = NULL;
-					nNumBytesWritten = sizeof( u16 * );
+					nNumBytesWritten = _StoreZero( pEntry, pDest );
 
 				} else {
 					// copy the string, including the NULL 
@@ -1344,13 +1435,9 @@ static u32 _CopyField( FDataGamFile_Field_t *pField, const FGameData_TableEntry_
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static FGameDataFileHandle_t _GetFileHandleFromTableHandle( FGameDataTableHandle_t hTableHandle ) {
-	FDataGamFile_Table_t *pTable = _TH_2_TP( hTableHandle );
-	pTable -= pTable->nTableIndex;
+	const FDiscGameDataTable *pTable = _TH_2_TP( hTableHandle );
 
-	FDataGamFile_Header_t *pHeader = (FDataGamFile_Header_t *)pTable;
-	pHeader--;
-
-	return _HP_2_FH( pHeader );
+	return _HP_2_FH( fdisc_GetGameData( pTable ) );
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1385,13 +1472,13 @@ static void _CreateFilenameString( BOOL bFresTypeString, cchar *pszFilename ) {
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static BOOL _DoesTableNameMatchKeyword( FDataGamFile_Table_t *pTable ) {
+static BOOL _DoesTableNameMatchKeyword( const FDiscGameDataTable *pTable ) {
 
 	if( !_pszKeyword ) {
 		return FALSE;
 	}
 
-	if( fclib_stricmp( pTable->pszKeyString, _pszKeyword ) == 0 ) {
+	if( fclib_stricmp( fdisc_GetGameDataName( pTable ), _pszKeyword ) == 0 ) {
 		// we match
 		return TRUE;
 	}
@@ -1400,38 +1487,37 @@ static BOOL _DoesTableNameMatchKeyword( FDataGamFile_Table_t *pTable ) {
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static FGameDataFileHandle_t _LoadFieldStringCsvFile( FDataGamFile_Table_t *pTable, u32 nFieldIndex ) {
-	FDataGamFile_Field_t *pField;
+static FGameDataFileHandle_t _LoadFieldStringCsvFile( const FDiscGameDataTable *pTable, u32 nFieldIndex ) {
 	
-	if( nFieldIndex >= pTable->nNumFields ) {
-		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Invalid field index (%d) into a table with only %d fields.\n", nFieldIndex, pTable->nNumFields );
+	if( nFieldIndex >= pTable->nFields ) {
+		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Invalid field index (%d) into a table with only %d fields.\n", nFieldIndex, pTable->nFields );
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
-	pField = &pTable->paFields[nFieldIndex];
+	const FDataGamFile_Field_t Field = _GetField( pTable, nFieldIndex );
 
-	// pField must point to a string
-	if( pField->nDataType != FDATA_GAMEFILE_DATA_TYPE_STRING ) {
-		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Field [%d] of the table named '%s' is not a string so no file could be loaded.\n", nFieldIndex, pTable->pszKeyString );
+	// Field must be a string
+	if( Field.nDataType != FDATA_GAMEFILE_DATA_TYPE_STRING ) {
+		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Field [%d] of the table named '%s' is not a string so no file could be loaded.\n", nFieldIndex, fdisc_GetGameDataName( pTable ) );
 		return FGAMEDATA_INVALID_FILE_HANDLE;
 	}
 	// get the header to determine where to load this file
 	FGameDataFileHandle_t hFile = _GetFileHandleFromTableHandle( _TP_2_TH( pTable ) );
-	FDataGamFile_Header_t *pHeader = _FH_2_HP( hFile );
+	FDiscGameData *pHeader = _FH_2_HP( hFile );
 
-	if( pHeader->nFlags & (FDATA_GAMFILE_FLAGS_FMEM_LOADED | FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN) ) {
+	if( pHeader->nMemoryFlags & (FDATA_GAMFILE_FLAGS_FMEM_LOADED | FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN) ) {
 		// load the file into fmem memory
-		hFile = fgamedata_LoadFileToFMem( pField->pszValue );
+		hFile = fgamedata_LoadFileToFMem( Field.pszValue );
 	} else {
 		// load into fres memory
-		_CreateFilenameString( TRUE, pField->pszValue );
-		hFile = _HP_2_FH( fresload_Load( FGAMEDATA_RESTYPE, pField->pszValue ) );
+		_CreateFilenameString( TRUE, Field.pszValue );
+		hFile = _HP_2_FH( fresload_Load( FGAMEDATA_RESTYPE, Field.pszValue ) );
 	}
 
 	if( hFile == FGAMEDATA_INVALID_FILE_HANDLE ) {
 		cchar *pszFilename = fgamedata_GetFileNameFromTableHandle( _TP_2_TH( pTable ) );
 
 		DEVPRINTF( "fgamedata::_LoadFieldStringCsvFile(): Could not load file '%s', as referenced in file '%s', table '%s', field [%d].\n",
-				   pField->pszValue, pszFilename ? pszFilename : "unknown", pTable->pszKeyString, nFieldIndex );
+				   Field.pszValue, pszFilename ? pszFilename : "unknown", fdisc_GetGameDataName( pTable ), nFieldIndex );
 	}
 	
 	return hFile;
@@ -1442,8 +1528,8 @@ static FGameDataFileHandle_t _LoadFieldStringCsvFile( FDataGamFile_Table_t *pTab
 static FGameDataTableHandle_t _GetFirstNonKeywordTable( FGameDataWalker_t &rWalker ) { 
 	u32 nCurIndex;
 	FGameDataFileHandle_t hNewFile;
-	FDataGamFile_Header_t *pHeader;
-	FDataGamFile_Table_t *pTable;
+	FDiscGameData *pHeader;
+	const FDiscGameDataTable *pTable;
 	cchar *pszFilename;
 	BOOL bPreviousError = FALSE;
 
@@ -1464,10 +1550,10 @@ static FGameDataTableHandle_t _GetFirstNonKeywordTable( FGameDataWalker_t &rWalk
 			rWalker.aStack[nCurIndex].nFieldIndex = 0;
 		}
 
-		if( rWalker.aStack[nCurIndex].nFieldIndex >= pTable->nNumFields ) {
+		if( rWalker.aStack[nCurIndex].nFieldIndex >= pTable->nFields ) {
 			// we've moved too far, there are no more fields to load, move to the next table entry
 			pHeader = _FH_2_HP( _GetFileHandleFromTableHandle( rWalker.aStack[nCurIndex].hTable ) );
-			if( pTable->nTableIndex >= (pHeader->nNumTables-1) ) {
+			if( pTable->nIndex >= (pHeader->nTables-1) ) {
 				// pop
 				_PopCurrentTableFromStack( rWalker );
 		
@@ -1495,10 +1581,10 @@ static FGameDataTableHandle_t _GetFirstNonKeywordTable( FGameDataWalker_t &rWalk
 
 		// grab a ptr to our data header
 		pHeader = _FH_2_HP( hNewFile );
-		FASSERT( pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP );
+		FASSERT( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_CHECKED );
 
 		// make sure that the file is valid (has some tables)
-		if( pHeader->nNumTables == 0 ) {
+		if( pHeader->nTables == 0 ) {
 			// the loaded table doesn't have an tables, try loading the next field of this table
 			pszFilename = fgamedata_GetFileNameFromFileHandle( hNewFile );
 			
@@ -1509,7 +1595,7 @@ static FGameDataTableHandle_t _GetFirstNonKeywordTable( FGameDataWalker_t &rWalk
 		}
 
 		// grab the first table in the new file
-		pTable = &pHeader->paTables[0];
+		pTable = fdisc_GetGameDataTables( pHeader );
 		
 		// push the new table onto the stack
 		rWalker.aStack[ rWalker.nNextStackIndex ].hTable = _TP_2_TH( pTable );
@@ -1536,8 +1622,8 @@ static FGameDataTableHandle_t _GetFirstNonKeywordTable( FGameDataWalker_t &rWalk
 
 static void _PopCurrentTableFromStack( FGameDataWalker_t &rWalker ) {
 	u32 nCurIndex;
-	FDataGamFile_Header_t *pHeader;
-	FDataGamFile_Table_t *pTable;
+	FDiscGameData *pHeader;
+	const FDiscGameDataTable *pTable;
 
 	if( rWalker.nNextStackIndex == 0 ) {
 		return;
@@ -1553,14 +1639,14 @@ static void _PopCurrentTableFromStack( FGameDataWalker_t &rWalker ) {
 		rWalker.aStack[nCurIndex].nFieldIndex++;
 
 		// see if we should move to the next table
-		if( rWalker.aStack[nCurIndex].nFieldIndex < pTable->nNumFields ) {
+		if( rWalker.aStack[nCurIndex].nFieldIndex < pTable->nFields ) {
 			// there is another include field that needs to be processed on top of the stack, done
 			break;
 		} else {
 			pHeader = _FH_2_HP( _GetFileHandleFromTableHandle( rWalker.aStack[nCurIndex].hTable ) );
-			FASSERT( pHeader->nFlags & FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP );
+			FASSERT( pHeader->nMemoryFlags & FDATA_GAMFILE_FLAGS_CHECKED );
 
-			if( pTable->nTableIndex >= (pHeader->nNumTables-1) ) {
+			if( pTable->nIndex >= (pHeader->nTables-1) ) {
 				// pop another table from the stack
 				rWalker.nNextStackIndex--;
 				continue;

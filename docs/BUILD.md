@@ -97,10 +97,8 @@ do.
 ## The 64-bit build
 
 It compiles and links, but **you can't play it yet**: most of the data loaders
-still assume 4-byte pointers. Release starts and then crashes while loading the
-game's data. Debug stops straight away with a "Debug Assertion Failed" box, from an
-old check that refuses 8-byte pointers. It goes in its own folder, so it doesn't
-touch the 32-bit one:
+still assume 4-byte pointers. Release and Debug start and then crash while loading
+the game's data. It goes in its own folder, so it doesn't touch the 32-bit one:
 
 ```powershell
 cmake --preset x64

@@ -13,7 +13,7 @@ else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); [piece 1](#step-2b-1) is done and awaiting review |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); [piece 1](#step-2b-1) is done, [piece 2](#step-2b-2) is done and awaiting review |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
@@ -76,7 +76,8 @@ What changed, apart from the maths:
 - **Crash logger:** tried in a small program of its own, as 32-bit and x64, with
   a bad write and a call through a NULL pointer. All four stacks were right.
 - **CPU detection:** the same way. Both name the CPU and report its rated speed.
-- **Not checked:** this change has not been run in the game, 32-bit or 64-bit.
+- **In the game:** not run as part of this step. Since then the 32-bit build has run
+  mines 1 with it, during step 2b.
 
 For 2b, the x64 compiler points at about 1,230 lines in 124 files that squeeze a
 pointer through 32 bits (warnings C4311 and C4312). `MAScriptTypes.cpp` alone has
@@ -85,12 +86,11 @@ pointer through 32 bits (warnings C4311 and C4312). `MAScriptTypes.cpp` alone ha
 
 <a id="step-2b-1"></a>
 
-### Step 2b, piece 1: textures and fonts (2026-12-31, awaiting review)
+### Step 2b, piece 1: textures and fonts (2026-12-31)
 
-The 64-bit Release exe now starts, opens the master file, sets up Direct3D and
-creates the built-in font. **It still doesn't reach a menu.** It crashes in
-`_FixupPtrsAndValidateData` (`fgamedata.cpp:913`), loading the first game data
-table. That is piece 2.
+With this, the 64-bit Release exe starts, opens the master file, sets up Direct3D
+and creates the built-in font. It then crashed loading the first game data table,
+which is [piece 2](#step-2b-2).
 
 | What | Change |
 |---|---|
@@ -112,10 +112,47 @@ table. That is piece 2.
   crash log, and textures and the HUD look right. The main menu does too,
   and the level picker is the same as in a build from before this change.
 - **Builds:** all four, 0 errors, no warnings from the new files.
-- **64-bit Debug does not get this far.** It stops as it starts, with a "Debug
-  Assertion Failed" box: `ffile.cpp:141` refuses to run with 8-byte pointers. The
-  check is from the original source and is still there.
 - **Not checked:** the pause menu, and any level other than the one above.
+
+<a id="step-2b-2"></a>
+
+### Step 2b, piece 2: game data tables (2026-12-31, awaiting review)
+
+The 64-bit exe, Release and Debug, now loads its first game data tables. **It still
+doesn't reach a menu.** Both crash in `fdx8load_Create` (`fdx8load.cpp:76`), loading
+the first mesh, whose file is still used as if it were the 64-bit struct. That is
+piece 3.
+
+| What | Change |
+|---|---|
+| Startup check | `ffile.cpp` no longer refuses 8-byte pointers. File handles are only indexes, so nothing there depended on it |
+| Game data | The layout is described in `disc/fdisc_gamedata.h`. A file is checked once and then read where it is, without changing its offsets into pointers. The same goes for the game data inside world files |
+| Handles | File and table handles are as wide as a pointer |
+| Gaps between fields | Before a field that stores a pointer, `fgamedata.cpp` moves on to the next address a pointer can sit on. The new flag `FGAMEDATA_FLAGS_STRUCT_END` marks the end of a struct inside the struct, where the compiler can leave a gap too. Neither does anything in 32-bit |
+| Tables that didn't fit in 64-bit | Pointer sizes written as 4 bytes: `edetpackdrop.cpp`, `collectable.cpp` and `weapon_laser.cpp`, whose raw 4-byte slots are now a struct. A struct inside a struct: `eproj.h` (Corrosive's rockets) and `botpart.cpp` |
+| Field counts | `MG_HoldYourGround.cpp` and `BotTalkCsvFlags.h` divided a struct's size by 4 to count its fields. The counts are now written out, and checked in the 32-bit build |
+| Damaged files | Game data that is cut short or refers to something it doesn't have now fails to load. Data inside a world file is checked against the size it gives for itself |
+
+- **Every retail table:** all 915 `.csv` files (4,959 tables) and all 11,555 blocks
+  of game data in the 58 world files (58,947 tables) were read with the old and the
+  new code in a 32-bit test program. Every table, field, text and lookup is the same.
+  The new code gives identical results as x64.
+- **Filling structs:** each retail table was also read through the game's field
+  descriptions that have the same number of fields. In 32-bit the old and new code
+  gave the same result and the same bytes every time. As x64 the values are the same
+  and land in the right places.
+- **All 90 field descriptions against their structs:** 89 were compared with the
+  layouts in the compiler's debug information, 32-bit and x64, Debug and Release. The
+  other, for footstep sounds, was read by hand. All fit.
+- **Damaged input:** 248,460 files cut short were all rejected. 101,120 with random
+  changes were rejected or read without going outside the file.
+- **32-bit game:** Debug and Release each ran mines 1 for 40 to 60 seconds with no
+  crash log. The level and HUD look right, and the log is the same as before apart
+  from timings. One of the three Debug screenshots came out black; the next, taken at
+  the same point, was fine.
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **Not checked:** firing the laser, collectables, detpacks, Corrosive, bots falling
+  apart and Hold Your Ground in the game.
 
 ### Canine: modules replaced so far
 
@@ -124,9 +161,9 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 
 | Module | Canine files | Replaces | State |
 |---|---|---|---|
-| Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Not yet run in the game |
-| CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Not yet run in the game |
-| Disc file layouts | `disc/fdisc_*` | Nothing whole: the Fang2 loaders use it to read their files. Textures and fonts so far | Built and [compared on all retail files](#step-2b-1) (2026-12-31) |
+| Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Mines 1 runs with it in 32-bit |
+| CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Mines 1 runs with it in 32-bit |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the Fang2 loaders use it to read their files. Textures, fonts and game data so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2) (2026-12-31) |
 
 <a id="canine-maths"></a>
 
@@ -177,7 +214,8 @@ rounding in the last digits, these are the differences:
   They now use `#pragma init_seg( lib )`, so they come first.
 - **Builds:** 32-bit Debug and Release, 0 errors, no warnings from Canine's own
   files.
-- **Not checked:** the game has not been run with it.
+- **In the game:** not run at the time. Since then the 32-bit build has run mines 1
+  with it, during step 2b.
 
 ## Working rules
 

@@ -136,13 +136,21 @@ private:
 	} _UserProps_t;
 
 	// PC port: retail w_laser.csv is a 73-field table for a reworked weapon
-	// (charge and burst firing this source predates), so it is parsed into raw
-	// slots and the identifiable fields lifted out afterwards - see
-	// _FillUserPropsFromRetail(). Entry N sits at slot N below 8; entry 8 is a
-	// size-8 pair occupying slots 8 and 9; entries above 8 sit at slot N+1.
-	// 72 single slots + one pair = 74 u32s = 296 bytes.
+	// (charge and burst firing this source predates), so it is parsed into this
+	// struct and the identifiable fields lifted out afterwards - see
+	// InitSystem(). The members are named after the first table entry they hold.
 	typedef struct {
-		u32 auSlot[74];
+		cchar *apszEntry0[3];
+		f32 afEntry3[5];
+		f32 fRoundsPerSec;						// Entry 8 fills both of these
+		f32 fOORoundsPerSec;
+		f32 afEntry9[38];
+		FParticle_DefHandle_t ahEntry47[6];
+		f32 afEntry53[6];
+		CDamageProfile *apEntry59[4];
+		FExplosion_GroupHandle_t ahEntry63[2];
+		CFSoundGroup *apEntry65[6];
+		FDecalDefHandle_t ahEntry71[2];
 	} _RetailProps_t;
 
 

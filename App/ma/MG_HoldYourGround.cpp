@@ -107,7 +107,9 @@ typedef struct {
 
 } _InitData_t;
 
-#define _NUM_CSV_FIELDS		( sizeof( _InitData_t ) / 4 )
+// PC port: this was sizeof( _InitData_t ) / 4, which only counts the members while pointers are 4 bytes
+#define _NUM_CSV_FIELDS		( 12 + (4 * _NUM_SPAWN_PTS) + (12 * _NUM_WAVES) + _NUM_BRIDGES )
+static_assert( sizeof( void * ) != 4 || sizeof( _InitData_t ) == 4 * _NUM_CSV_FIELDS, "_NUM_CSV_FIELDS is wrong" );
 
 typedef struct {
 	u32 nNumPaths;

@@ -295,13 +295,12 @@ far in:
 The engine loaders go to Canine. The AI graph is game code, so it is fixed
 where it is, in the same way.
 
-**Game data tables assume structs have no gaps.** About 175 tables in 124 files
-describe a struct field by field, and `fgamedata.cpp` writes the fields back to
-back. In 64-bit the compiler leaves gaps so that pointers sit on 8-byte
-addresses, so every field after a gap would land in the wrong place. It also
-stores some pointers through a `u32 *`, which fills only half of an 8-byte one.
-Found by reading the code. The x64 build crashes earlier in the same file, on the
-pointers.
+**Game data tables assumed structs have no gaps.** Fixed in
+[piece 2](STATUS.md#step-2b-2). 90 tables in the game describe a struct field by
+field, and `fgamedata.cpp` wrote the fields back to back. In 64-bit the compiler
+leaves gaps so that pointers sit on 8-byte addresses, and the copying code now leaves
+the same ones. A new table needs `sizeof` of the real type for each pointer, and
+`FGAMEDATA_FLAGS_STRUCT_END` on the last field of a struct inside the struct.
 
 **General pointer arithmetic through `u32`**, notably in `flinklist.cpp`,
 `fang.cpp`, `fheap.cpp` and the collision code. Many of these are simple fixes
@@ -319,8 +318,8 @@ reviewed and committed on its own.
 
 | # | Piece | Main files | State |
 |---|---|---|---|
-| 1 | The [2 GB limit](#2gb-limit), the shared file reader in Canine, textures and fonts | `CMakeLists.txt`, `dx/fdx8tex.cpp`, `ftext.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-1) |
-| 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | |
+| 1 | The [2 GB limit](#2gb-limit), the shared file reader in Canine, textures and fonts | `CMakeLists.txt`, `dx/fdx8tex.cpp`, `ftext.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-1) |
+| 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-2) |
 | 3 | Meshes, collision and shader registers. Registers hold pointers in 32-bit slots, so the slots have to widen | `dx/fdx8load.cpp`, `fshaders.cpp`, `Fmesh.cpp`, `dx/fdx8sh.cpp` | |
 | 4 | Animations and camera animations | `fanim.cpp`, `fcamanim.cpp` | |
 | 5 | World and visibility data | `Fworld.cpp`, `fvis.cpp` | |

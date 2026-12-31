@@ -847,7 +847,7 @@ void CBotPart::_VerletConstraintCallback( CFVerlet *pVerlet ) {
 	F32_DATATABLE_0,																			\
 	F32_DATATABLE_0,																			\
 																					\
-	FGAMEDATA_VAR_TYPE_FLOAT|														\
+	FGAMEDATA_VAR_TYPE_FLOAT|FGAMEDATA_FLAGS_STRUCT_END|								\
 	FGAMEDATA_FLAGS_CONVERT_TO_U32 | FGAMEDATA_FLAGS_FLOAT_CLAMP_AND_GO,			\
 	sizeof( u32 ),																	\
 	F32_DATATABLE_0,																			\

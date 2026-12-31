@@ -527,7 +527,7 @@ typedef struct {
 } FDataGamFile_Table_t;
 
 enum {
-	FDATA_GAMFILE_FLAGS_OFFSETS_FIXEDUP		= 0x00000001,// The pointers in this file have been fixed up already
+	FDATA_GAMFILE_FLAGS_CHECKED				= 0x00000001,// This file has been checked already (PC port: was OFFSETS_FIXEDUP, but the offsets now stay as they are)
 	FDATA_GAMFILE_FLAGS_FMEM_LOADED			= 0x00000002,// This file has been loaded into fmem memory (if not set fres was used)
 	FDATA_GAMFILE_FLAGS_UNKNOWN_ORIGIN		= 0x00000004,// This file was neither fres or fmem loaded (probably loaded with the world)
 	

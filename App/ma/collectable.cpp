@@ -162,16 +162,16 @@ typedef struct {
 // the trailing field a u32 rather than a second HUD scale. nFlags is a plain
 // u32, so the recovered values are written as-is.
 const FGameData_TableEntry_t CCollectableType::m_aGameDataVocab[] = {
-	0x00001400u, 4,  0,  0,		// [ 0] pszMeshName
+	0x00001400u, sizeof( void * ),  0,  0,		// [ 0] pszMeshName
 	0x02000101u, 4,  0, 29,		// [ 1] uPoolSize            (-> u32)
 	0x04000101u, 4,  8, 29,		// [ 2] nAmmoCount           (-> s32)
 	0x04000101u, 4,  8, 29,		// [ 3] nAmmoCountSecondary  (-> s32, retail addition)
-	0x00081000u, 4,  0,  0,		// [ 4] pPickupSound         (sound group)
-	0x00081000u, 4,  0,  0,		// [ 5] pPickupSoundWeapon   (sound group)
-	0x00081000u, 4,  0,  0,		// [ 6] pRespawnSound        (sound group)
-	0x00001400u, 4,  0,  0,		// [ 7] pszParticleName
-	0x00001400u, 4,  0,  0,		// [ 8] pszRespawnParticleName
-	0x00001400u, 4,  0,  0,		// [ 9] pszEUKMeshName
+	0x00081000u, sizeof( void * ),  0,  0,		// [ 4] pPickupSound         (sound group)
+	0x00081000u, sizeof( void * ),  0,  0,		// [ 5] pPickupSoundWeapon   (sound group)
+	0x00081000u, sizeof( void * ),  0,  0,		// [ 6] pRespawnSound        (sound group)
+	0x00001400u, sizeof( void * ),  0,  0,		// [ 7] pszParticleName
+	0x00001400u, sizeof( void * ),  0,  0,		// [ 8] pszRespawnParticleName
+	0x00001400u, sizeof( void * ),  0,  0,		// [ 9] pszEUKMeshName
 	0x00000501u, 4,  1, 29,		// [10] fHUDScale
 	0x02000101u, 4,  0, 29,		// [11] uRetailTrailing      (-> u32, retail addition)
 
