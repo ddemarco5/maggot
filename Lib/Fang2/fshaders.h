@@ -20,15 +20,12 @@
 #ifndef _FSHADERS_H_
 #define _FSHADERS_H_ 1
 
+#include <stddef.h>	// Has uintptr_t with MSVC. <stdint.h> clashes with amx.h
 #include "fang.h"
 #include "fdata.h"
 
 
 struct FMesh_t;
-struct FShTexInst_t;
-struct FDiscMeshMaterial;
-class CFColorMotif;
-class FDiscView;
 
 
 typedef enum 
@@ -229,6 +226,10 @@ typedef enum
 	FSHADERS_SPECULAR_COUNT
 } FShaders_Specular_Types_e;
 
+// PC port: a shader register holds a number, the bits of a float, or a pointer, so it's as wide
+// as a pointer. It was a u32.
+typedef uintptr_t FShRegister_t;
+
 //
 // Surface Registers
 typedef enum
@@ -301,34 +302,6 @@ typedef struct
 
 } FLightShaderReg_t;
 
-
-// PC port: for loading the registers of a mesh. In the file, some registers are the offset of
-// a texture instance or a motif. Several can have the same one, also in different materials,
-// and then they share it once it's loaded too.
-struct FShadersMeshLoad_t
-{
-	const FDiscView *pFile;
-	FMesh_t *pMesh;
-
-	// What the registers refer to, as offsets in the file and as it is in the loaded mesh
-	u32 nTexInstCount;
-	u32 nMotifCount;
-	u32 *pnTexInstOffsets;
-	u32 *pnMotifOffsets;
-	FShTexInst_t *paTexInsts;
-	CFColorMotif *paMotifs;
-};
-
-// The most texture instances or motifs that a material can add.
-#define FSHADERS_MAX_TARGETS_PER_MTL	(FDATA_MAX_LIGHT_SHADER_REGS + FSH_MAX_LIGHTMAPS + FDATA_MAX_SURFACE_SHADER_REGS)
-
-// Checks the registers of a material and adds what they refer to. Returns FALSE if they are
-// damaged. The counts are the numbers of registers.
-extern BOOL fshaders_ReadRegisters( FShadersMeshLoad_t *pLoad, const FDiscMeshMaterial *pDiscMtl, u32 *pnLightCount, u32 *pnSurfaceCount );
-
-// Turn a copy of the registers in the file into those of the loaded mesh, and load the textures.
-extern BOOL fshaders_FixupLightRegisters( const FShadersMeshLoad_t *pLoad, u32 nLightShaderIdx, u32 nSpecularShaderIdx, u32 *pnRegisters );
-extern BOOL fshaders_FixupSurfaceRegisters( const FShadersMeshLoad_t *pLoad, u32 nShaderIdx, u32 *pnRegisters );
 
 extern const FShaderReg_t FShaders_aShaderRegs[FSHADERS_SHADER_COUNT];
 extern const FLightShaderReg_t FShaders_aLightShaderRegs[FSHADERS_DIFFUSE_COUNT];

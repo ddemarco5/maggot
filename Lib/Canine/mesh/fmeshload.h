@@ -8,23 +8,21 @@
 #define _FMESHLOAD_H_ 1
 
 #include "fang.h"
-#include "fshaders.h"
 #include "fdisc_mesh.h"
+#include "fmesh.h"
 
 
 // What it takes to finish a mesh.
 struct FMeshLoad {
 	FDiscMesh Disc;					// The mesh as it is in the file
-	FShadersMeshLoad_t Shaders;		// For fshaders_Fixup*Registers. Its pMesh is the new mesh
+	FMesh_t *pMesh;					// The new mesh, or NULL if there is none
 };
 
-// Checks the file and builds a mesh from it. These parts are left for the caller:
-//	- the registers of the materials are still those of the file, without their textures
-//	- the materials have no nDLHashKey, and the texture layers aren't counted by use
-//	- the vertex and index buffers don't exist, and there are no vertices for collisions
+// Checks the file and builds a mesh from it, with its textures. The vertex and index buffers
+// and the vertices for collisions are left for the caller.
 //
-// The mesh is in resource memory, and the rest of what pLoad refers to in fmem. The caller
-// releases both, also if this returns FALSE. File has to outlive pLoad.
+// The mesh is in resource memory, and this also allocates fmem that isn't needed afterwards.
+// The caller releases both, also if this returns FALSE. File has to outlive pLoad.
 extern BOOL fmeshload_Build( const FDiscView &File, cchar *pszResName, FMeshLoad *pLoad );
 
 #endif

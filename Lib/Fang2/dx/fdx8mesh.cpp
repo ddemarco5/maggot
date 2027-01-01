@@ -339,7 +339,7 @@ void CFMeshInst::CacheMeshData( u32 nPriority )
 		u32 nLightMapCount;
 		if ( m_panLightRegisterLMOverride )
 		{
-			nLightMapCount = m_panLightRegisterLMOverride[0];
+			nLightMapCount = (u32)m_panLightRegisterLMOverride[0];
 
 			for ( ii = 0; ii < nLightMapCount; ii++ )
 			{
@@ -379,7 +379,7 @@ void CFMeshInst::CacheMeshData( u32 nPriority )
 			FMeshMaterial_t *pMaterial = m_pMesh->aMtl;
 			for ( i = 0; i < m_pMesh->nMaterialCount; i++, pMaterial++ )
 			{
-				nLightMapCount = pMaterial->pnShLightRegisters[FSHADERS_LIGHT_REG_LMCOUNT];
+				nLightMapCount = (u32)pMaterial->pnShLightRegisters[FSHADERS_LIGHT_REG_LMCOUNT];
 
 				for ( ii = 0; ii < nLightMapCount; ii++ )
 				{
@@ -2157,11 +2157,11 @@ void CFMeshInst::AddShaderLights( void )
 
 	if ( !(m_nFlags & (FMESHINST_FLAG_NOLIGHT_AMBIENT | FMESHINST_FLAG_LM | FMESHINST_FLAG_VERT_RADIOSITY)) ) 
 	{
-		fsh_SetGlobalRegister( FSHREG_AMBIENT, (u32)&FMesh_AmbientMotif );
+		fsh_SetGlobalRegister( FSHREG_AMBIENT, (FShRegister_t)&FMesh_AmbientMotif );
 	} 
 	else 
 	{
-		fsh_SetGlobalRegister( FSHREG_AMBIENT, (u32)&FColor_MotifBlack );
+		fsh_SetGlobalRegister( FSHREG_AMBIENT, (FShRegister_t)&FColor_MotifBlack );
 	}
 }
 

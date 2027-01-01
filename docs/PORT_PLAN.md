@@ -321,23 +321,22 @@ needs them as it starts. Each is reviewed and committed on its own.
 | 1 | The [2 GB limit](#2gb-limit), the shared file reader in Canine, textures and fonts | `CMakeLists.txt`, `dx/fdx8tex.cpp`, `ftext.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-1) |
 | 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-2) |
 | 3a | Meshes, and the collision data in them | Canine's `mesh/fmeshload.cpp`, `dx/fdx8load.cpp`, `fshaders.cpp`, `fRenderSort.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-3a) |
-| 3b | Shader registers. They hold pointers in 32-bit slots, so the slots have to widen. Also [moves to Canine](#3b-moves) | `fsh.h`, `fshaders.cpp`, `dx/fdx8sh.cpp`, `Fmesh.cpp`, `fRenderSort.cpp` | Put off: comes after the other pieces, and before the 2 GB limit is lifted |
+| 3b | Shader registers. They held pointers in 32-bit slots, so the slots had to widen. Also [moves to Canine](#3b-moves) | Canine's `mesh/fmeshreg.cpp`, `fsh.h`, `dx/fdx8sh.cpp`, `Fmesh.cpp` | Done after piece 7, awaiting review. See [STATUS.md](STATUS.md#step-2b-3b) |
 | 4 | Animations and camera animations | Canine's `anim/fanimload.cpp`, `fanim.cpp`, `fcamanim.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-4) |
 | 5 | World and visibility data | Canine's `world/fworldload.cpp`, `fresload.cpp`, `Fworld.cpp`, `fvis.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-5) |
 | 6 | Sound banks, sound effects and particles | Canine's `sound/fsndfxload.cpp` and `particle/fparticleload.cpp`, `dx/fdx8audio.cpp`, `fsndfx.cpp`, `fparticle.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-6) |
-| 7 | AI pathfinding data. A level should mostly run from here | Canine's `disc/fdisc_aigraph.cpp`, `App/ma/Ai/AIGraph.cpp`, `AIMain.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-7) |
+| 7 | AI pathfinding data. A level should mostly run from here | Canine's `disc/fdisc_aigraph.cpp`, `App/ma/Ai/AIGraph.cpp`, `AIMain.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-7) |
 | 8 | Pointers cut to 32 bits: about 1,230 lines in 124 files, so several commits. The script natives' casts wait for [step 3](#pawn). Also the heap's default alignment, which is 4 bytes | Throughout | Next |
 
 More may turn up as the game gets further.
 
 <a id="3b-moves"></a>
 
-**Moves to Canine in piece 3b.** Piece 3a left new code in Fang2's `fshaders.cpp`:
-`fshaders_ReadRegisters` and the code around it, which checks a mesh file's shader
-registers and builds what they refer to. 3b reworks those registers anyway, so it
-moves this to Canine at the same time. What `dx/fdx8load.cpp` does with registers and
-material hashes goes along, if it can be rewritten as part of that. The TODO in
-`fmeshload.cpp` lists it.
+**Moved to Canine in piece 3b.** Piece 3a had left new code in Fang2's `fshaders.cpp`,
+which checks a mesh file's shader registers and builds what they refer to. It is now in
+Canine's `mesh/fmeshreg.cpp`, with what `dx/fdx8load.cpp` did with registers, textures and
+material hashes, rewritten. The Direct3D buffers are still to follow. The TODO in
+`fmeshload.cpp` lists them.
 
 **How the loaders are fixed (pieces 1 to 7).** Canine describes each file's layout
 as it is on disc, with 4-byte offsets where the old structs had pointers, and

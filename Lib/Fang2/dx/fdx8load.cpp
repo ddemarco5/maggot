@@ -26,8 +26,6 @@
 #include "fdx8vb.h"
 #include "fdx8mesh.h"
 #include "fmesh_coll.h"
-#include "fshaders.h"
-#include "fRenderSort.h"
 #include "fmeshload.h"
 
 
@@ -67,32 +65,7 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 	HRESULT hResult;
 	BYTE *pData;
 
-	FMesh_t *pNewMesh = Load.Shaders.pMesh;
-	FDX8Mesh_t *pDX8Mesh = pNewMesh->pMeshIS;
-
-	// Track the usage of scrolling and flipping
-	pNewMesh->nTexLayerIDCount_ST = 0;
-	pNewMesh->nTexLayerIDCount_Flip = 0;
-	for ( i = 0; i < pNewMesh->nTexLayerIDCount; i++ ) 
-	{
-		if ( pNewMesh->pTexLayerIDArray[i].nFlags & FMESH_TEXLAYERIDFLAG_USE_ST_INFO ) 
-		{
-			pNewMesh->nTexLayerIDCount_ST++;
-		}
-			
-		if ( pNewMesh->pTexLayerIDArray[i].nFlags & FMESH_TEXLAYERIDFLAG_USE_FLIP_INFO ) 
-		{
-			pNewMesh->nTexLayerIDCount_Flip++;
-		}
-	}
-	
-	for ( i = 0; i < pNewMesh->nMaterialCount; i++ ) 
-	{
-		fshaders_FixupLightRegisters( &Load.Shaders, pNewMesh->aMtl[i].nLightShaderIdx, pNewMesh->aMtl[i].nSpecularShaderIdx, pNewMesh->aMtl[i].pnShLightRegisters );
-		fshaders_FixupSurfaceRegisters( &Load.Shaders, pNewMesh->aMtl[i].nSurfaceShaderIdx, pNewMesh->aMtl[i].pnShSurfaceRegisters );
-		
-		pNewMesh->aMtl[i].nDLHashKey = frs_GenerateMaterialDLHash( &pNewMesh->aMtl[i] );
-	}
+	FDX8Mesh_t *pDX8Mesh = Load.pMesh->pMeshIS;
 
 	for ( i = 0; i < pDX8Mesh->nIBCount; i++ )
 	{
@@ -234,15 +207,15 @@ FMesh_t *fdx8load_Create( const void *pLoadedFile, u32 nLoadedBytes, cchar *pszR
 
 	if ( !bSuccess )
 	{
-		if ( Load.Shaders.pMesh )
+		if ( Load.pMesh )
 		{
-			fdx8load_Destroy( Load.Shaders.pMesh );
+			fdx8load_Destroy( Load.pMesh );
 		}
 		fres_ReleaseFrame( Frame );
 		return NULL;
 	}
 
-	return Load.Shaders.pMesh;
+	return Load.pMesh;
 }
 
 

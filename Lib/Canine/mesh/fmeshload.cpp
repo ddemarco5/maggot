@@ -4,8 +4,6 @@
 // TODO: Port the rest of Lib/Fang2/dx/fdx8load.cpp to here, and then take that file out of
 // the build. For now the work is split between the two. This file checks a mesh file and
 // builds the FMesh_t and all that belongs to it. fdx8load.cpp calls it, and still
-//	- counts the texture layers that scroll or flip
-//	- loads the textures, through the shader registers, and makes the materials' hash keys
 //	- creates the Direct3D vertex and index buffers, and the vertices for collisions
 //	- releases all of that again
 // That code is Fang2's, so it has to be written anew instead of copied.
@@ -20,6 +18,7 @@
 #include "fheap.h"
 #include "fmesh.h"
 #include "fmesh_coll.h"
+#include "fmeshreg.h"
 #include "fres.h"
 #include "fsh.h"
 #include "dx/fdx8mesh.h"
@@ -245,7 +244,7 @@ struct MeshParts {
 	FkDOP_Node_t *pNodes;
 	FMeshSeg_t *pSegments;
 	FMeshLight_t *pLights;
-	u32 *pRegisters;
+	FShRegister_t *pRegisters;
 	CFColorMotif *pMotifs;
 	FkDOP_Interval_t *pRanges;
 	CFVec3 *pRootPoints;
@@ -254,11 +253,6 @@ struct MeshParts {
 	FDX8MeshStrip_t *pStrips;
 	u16 *pIndexCounts;
 	u8 *pChildBones;
-};
-
-struct RegisterCounts {
-	u32 nLight;
-	u32 nSurface;
 };
 
 template< class T >
@@ -270,15 +264,14 @@ void PlacePart( T *&pPart, u32 nCount, u8 *pBlock, u32 &nBytes ) {
 
 // Sets the pointers to the parts, and returns the size of the block. Without a block it only
 // finds out the size.
-u32 PlaceParts( MeshParts &Parts, u8 *pBlock, const FMeshLoad &Load, u32 nRegisters ) {
-	const FDiscMesh &Disc = Load.Disc;
+u32 PlaceParts( MeshParts &Parts, u8 *pBlock, const FDiscMesh &Disc, const FMeshRegTargets &Targets, u32 nRegisters ) {
 	u32 nBytes = 0;
 
 	PlacePart( Parts.pMesh, 1, pBlock, nBytes );
 	PlacePart( Parts.pBones, Disc.pHeader->nBones, pBlock, nBytes );
 	PlacePart( Parts.pMaterials, Disc.pHeader->nMaterials, pBlock, nBytes );
 	PlacePart( Parts.pTexLayers, Disc.pHeader->nTexLayers, pBlock, nBytes );
-	PlacePart( Parts.pTexInsts, Load.Shaders.nTexInstCount, pBlock, nBytes );
+	PlacePart( Parts.pTexInsts, Targets.nTexInsts, pBlock, nBytes );
 	PlacePart( Parts.pBufferInfo, 1, pBlock, nBytes );
 	PlacePart( Parts.pDrawInfos, Disc.pHeader->nMaterials, pBlock, nBytes );
 	PlacePart( Parts.pClusters, Disc.nClusters, pBlock, nBytes );
@@ -290,7 +283,7 @@ u32 PlaceParts( MeshParts &Parts, u8 *pBlock, const FMeshLoad &Load, u32 nRegist
 	PlacePart( Parts.pSegments, Disc.pHeader->nSegments, pBlock, nBytes );
 	PlacePart( Parts.pLights, Disc.pHeader->nLights, pBlock, nBytes );
 	PlacePart( Parts.pRegisters, nRegisters, pBlock, nBytes );
-	PlacePart( Parts.pMotifs, Load.Shaders.nMotifCount, pBlock, nBytes );
+	PlacePart( Parts.pMotifs, Targets.nMotifs, pBlock, nBytes );
 	PlacePart( Parts.pRanges, Disc.nRanges, pBlock, nBytes );
 	PlacePart( Parts.pRootPoints, Disc.nRootPoints, pBlock, nBytes );
 	PlacePart( Parts.pTriangleData, Disc.nTriangleBytes / 4, pBlock, nBytes );
@@ -367,6 +360,13 @@ void BuildHeader( const MeshParts &Parts, const FDiscMesh &Disc ) {
 		Copy( &Layer.m_ScrollSTPerSec, &DiscLayer.afScroll );
 		Layer.m_fUVDegreeRotationPerSec = DiscLayer.fRotation;
 		Copy( &Layer.m_nCompressedUVRotAnchor, &DiscLayer.anRotationCenter );
+
+		if( Layer.nFlags & FMESH_TEXLAYERIDFLAG_USE_ST_INFO ) {
+			Mesh.nTexLayerIDCount_ST++;
+		}
+		if( Layer.nFlags & FMESH_TEXLAYERIDFLAG_USE_FLIP_INFO ) {
+			Mesh.nTexLayerIDCount_Flip++;
+		}
 	}
 }
 
@@ -398,26 +398,9 @@ void BuildBufferInfo( const MeshParts &Parts, const FDiscMesh &Disc ) {
 	}
 }
 
-// What the shader registers refer to.
-void BuildRegisterTargets( const FShadersMeshLoad_t &Shaders ) {
-	for( u32 i = 0; i < Shaders.nTexInstCount; i++ ) {
-		const auto &DiscTexInst = *Shaders.pFile->Get<FDiscTexInst>( Shaders.pnTexInstOffsets[i] );
-		FShTexInst_t &TexInst = Shaders.paTexInsts[i];
-
-		TexInst.TexInst.SetToDefaults();
-		TexInst.TexInst.SetFlags( DiscTexInst.nFlags );
-		TexInst.TexInst.SetMipmapBias( DiscTexInst.fMipmapBias );
-		TexInst.nTextureNameOffset = DiscTexInst.nNameOffset;
-		TexInst.nTexLayerID = DiscTexInst.nTexLayer;
-	}
-
-	for( u32 i = 0; i < Shaders.nMotifCount; i++ ) {
-		Copy( &Shaders.paMotifs[i], Shaders.pFile->Get<FDiscMotif>( Shaders.pnMotifOffsets[i] ) );
-	}
-}
-
 // Next is a copy because it moves along: its pointers are to what hasn't been used yet.
-void BuildMaterials( MeshParts Next, const FDiscMesh &Disc, const FDiscView &File, const RegisterCounts *pCounts ) {
+// Returns false if there isn't enough memory for the textures.
+bool BuildMaterials( MeshParts Next, const FDiscMesh &Disc, const FDiscView &File, const FMeshRegTargets &Targets, const FMeshRegCounts *pCounts ) {
 	for( u32 i = 0; i < Disc.pHeader->nMaterials; i++ ) {
 		const FDiscMeshMaterial &DiscMaterial = Disc.pMaterials[i];
 		FMeshMaterial_t &Material = Next.pMaterials[i];
@@ -425,8 +408,9 @@ void BuildMaterials( MeshParts Next, const FDiscMesh &Disc, const FDiscView &Fil
 		// The light registers have to come right after the surface registers, like in the file.
 		// fdx8sh.cpp reads the third register of shaders with only two, and expects the first
 		// light register there, which is 0.
-		Material.pnShSurfaceRegisters = Take<uint32_t>( Next.pRegisters, File, DiscMaterial.nSurfaceRegistersOffset, pCounts[i].nSurface );
-		Material.pnShLightRegisters = Take<uint32_t>( Next.pRegisters, File, DiscMaterial.nLightRegistersOffset, pCounts[i].nLight );
+		Material.pnShSurfaceRegisters = Next.pRegisters;
+		Material.pnShLightRegisters = Next.pRegisters + pCounts[i].nSurface;
+		Next.pRegisters += pCounts[i].nSurface + pCounts[i].nLight;
 		Material.nLightShaderIdx = DiscMaterial.nLightShader;
 		Material.nSpecularShaderIdx = DiscMaterial.nSpecularShader;
 		Material.nSurfaceShaderIdx = DiscMaterial.nSurfaceShader;
@@ -468,7 +452,13 @@ void BuildMaterials( MeshParts Next, const FDiscMesh &Disc, const FDiscView &Fil
 			Copy( &Cluster.TriList, &DiscCluster.Triangles );
 			Cluster.paStripBuffer = Take<FDiscMeshStrip>( Next.pStrips, File, DiscCluster.nStripsOffset, DiscCluster.nStrips );
 		}
+
+		if( !fmeshreg_Build( Targets, DiscMaterial, *Next.pMesh, Material ) ) {
+			return false;
+		}
 	}
+
+	return true;
 }
 
 // The trees of hulls and triangles for collisions. Next is as in BuildMaterials.
@@ -538,23 +528,23 @@ BOOL fmeshload_Build( const FDiscView &File, cchar *pszResName, FMeshLoad *pLoad
 	}
 
 	// Find out what the registers need.
-	FShadersMeshLoad_t &Shaders = pLoad->Shaders;
+	FMeshRegTargets Targets = {};
 	const u32 nMaterials = Disc.pHeader->nMaterials;
-	const u32 nMaxTargets = nMaterials * FSHADERS_MAX_TARGETS_PER_MTL;
-	RegisterCounts *pCounts = nullptr;
+	const u32 nMaxTargets = nMaterials * FMESHREG_MAX_TARGETS_PER_MATERIAL;
+	FMeshRegCounts *pCounts = nullptr;
 	u32 nRegisters = 0;
 
-	Shaders.pFile = &File;
+	Targets.pFile = &File;
 	if( nMaterials ) {
-		pCounts = (RegisterCounts *)fmem_Alloc( sizeof( RegisterCounts ) * nMaterials );
-		Shaders.pnTexInstOffsets = (u32 *)fmem_Alloc( sizeof( u32 ) * nMaxTargets );
-		Shaders.pnMotifOffsets = (u32 *)fmem_Alloc( sizeof( u32 ) * nMaxTargets );
-		if( !pCounts || !Shaders.pnTexInstOffsets || !Shaders.pnMotifOffsets ) {
+		pCounts = (FMeshRegCounts *)fmem_Alloc( sizeof( FMeshRegCounts ) * nMaterials );
+		Targets.pnTexInstOffsets = (u32 *)fmem_Alloc( sizeof( u32 ) * nMaxTargets );
+		Targets.pnMotifOffsets = (u32 *)fmem_Alloc( sizeof( u32 ) * nMaxTargets );
+		if( !pCounts || !Targets.pnTexInstOffsets || !Targets.pnMotifOffsets ) {
 			return FALSE;
 		}
 	}
 	for( u32 i = 0; i < nMaterials; i++ ) {
-		if( !fshaders_ReadRegisters( &Shaders, &Disc.pMaterials[i], &pCounts[i].nLight, &pCounts[i].nSurface ) ) {
+		if( !fmeshreg_Read( Targets, Disc.pMaterials[i], pCounts[i] ) ) {
 			DEVPRINTF( "fmeshload: material %u of mesh '%s' is damaged.\n", i, pszResName );
 			return FALSE;
 		}
@@ -562,21 +552,23 @@ BOOL fmeshload_Build( const FDiscView &File, cchar *pszResName, FMeshLoad *pLoad
 	}
 
 	MeshParts Parts;
-	u8 *pBlock = (u8 *)fres_AlignedAllocAndZero( PlaceParts( Parts, nullptr, *pLoad, nRegisters ), FCLASS_BYTE_ALIGN );
+	u8 *pBlock = (u8 *)fres_AlignedAllocAndZero( PlaceParts( Parts, nullptr, Disc, Targets, nRegisters ), FCLASS_BYTE_ALIGN );
 	if( !pBlock ) {
 		return FALSE;
 	}
-	PlaceParts( Parts, pBlock, *pLoad, nRegisters );
+	PlaceParts( Parts, pBlock, Disc, Targets, nRegisters );
 
-	Shaders.pMesh = Parts.pMesh;
-	Shaders.paTexInsts = Parts.pTexInsts;
-	Shaders.paMotifs = Parts.pMotifs;
+	Targets.pTexInsts = Parts.pTexInsts;
+	Targets.pMotifs = Parts.pMotifs;
 
 	BuildHeader( Parts, Disc );
 	BuildBufferInfo( Parts, Disc );
-	BuildRegisterTargets( Shaders );
-	BuildMaterials( Parts, Disc, File, pCounts );
 	BuildTrees( Parts, Disc, File );
+	fmeshreg_BuildTargets( Targets );
+	if( !BuildMaterials( Parts, Disc, File, Targets, pCounts ) ) {
+		return FALSE;
+	}
 
+	pLoad->pMesh = Parts.pMesh;
 	return TRUE;
 }

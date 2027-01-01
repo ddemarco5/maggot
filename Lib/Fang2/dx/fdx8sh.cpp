@@ -302,7 +302,7 @@ static BOOL _bWindowCreated;
 static BOOL _bShaderSystemOpen;
 
 static u32 _nShaderID, _nSurfaceShaderID;
-static u32 _anGlobalRegisters[FSHREG_GLOBAL_COUNT];		// Array of global registers
+static FShRegister_t _anGlobalRegisters[FSHREG_GLOBAL_COUNT];	// Array of global registers
 static u32 _nCurrentShader = 0xffffffff;
 static u32 _nCurrentVtxShader = 0xffffffff;
 static u32 _nCurrentPixelShader = 0xffffffff;
@@ -1846,16 +1846,16 @@ BOOL fsh_ModuleStartup( void )
 
 	// Init global registers...
 	_Default_GReg_Motif00.OpaqueBlack();
-	fsh_SetGlobalRegister( FSHREG_MOTIF_A0_C0, (u32)&_Default_GReg_Motif00 );
+	fsh_SetGlobalRegister( FSHREG_MOTIF_A0_C0, (FShRegister_t)&_Default_GReg_Motif00 );
 
 	_Default_GReg_Motif01.TransparentWhite();
-	fsh_SetGlobalRegister( FSHREG_MOTIF_A0_C1, (u32)&_Default_GReg_Motif01 );
+	fsh_SetGlobalRegister( FSHREG_MOTIF_A0_C1, (FShRegister_t)&_Default_GReg_Motif01 );
 
 	_Default_GReg_Motif10.OpaqueBlack();
-	fsh_SetGlobalRegister( FSHREG_MOTIF_A1_C0, (u32)&_Default_GReg_Motif10 );
+	fsh_SetGlobalRegister( FSHREG_MOTIF_A1_C0, (FShRegister_t)&_Default_GReg_Motif10 );
 
 	_Default_GReg_Motif11.OpaqueWhite();
-	fsh_SetGlobalRegister( FSHREG_MOTIF_A1_C1, (u32)&_Default_GReg_Motif11 );
+	fsh_SetGlobalRegister( FSHREG_MOTIF_A1_C1, (FShRegister_t)&_Default_GReg_Motif11 );
 
 	return TRUE;
 }
@@ -1869,7 +1869,7 @@ void fsh_ModuleShutdown( void )
 	_bModuleInitialized = FALSE;
 }
 
-u32 fsh_GetGlobalRegister( FShReg_e nRegNum ) 
+FShRegister_t fsh_GetGlobalRegister( FShReg_e nRegNum ) 
 {
 	FASSERT( _bModuleInitialized );
 	FASSERT( nRegNum>=FSHREG_GLOBAL_OFFSET && nRegNum<FSHREG_ONE_PAST_LAST );
@@ -1878,9 +1878,9 @@ u32 fsh_GetGlobalRegister( FShReg_e nRegNum )
 }
 
 // Returns previous value.
-u32 fsh_SetGlobalRegister( FShReg_e nRegNum, u32 nNewValue ) 
+FShRegister_t fsh_SetGlobalRegister( FShReg_e nRegNum, FShRegister_t nNewValue ) 
 {
-	u32 nPrevValue;
+	FShRegister_t nPrevValue;
 
 	FASSERT( _bModuleInitialized );
 	FASSERT( nRegNum>=FSHREG_GLOBAL_OFFSET && nRegNum<FSHREG_ONE_PAST_LAST );
@@ -3392,7 +3392,7 @@ FINLINE u32 fsh_GetCurrentNumPasses(BOOL *pbFastPass)
 			m_nLMMode = LM_NONE;
 			if (FSh_pnLightMapInputRegisters)
 			{
-				m_nLM = FSh_pnLightMapInputRegisters[0];
+				m_nLM = (u32)FSh_pnLightMapInputRegisters[0];
 				if (m_nLM > 0 && FSh_pnLightMapInputRegisters[1])
 				{
 					if ( !(FSh_shaderFlags&FSh_RENDER_MOTIF_LIGHTMAPS) )
@@ -3460,7 +3460,7 @@ u32 fsh_GetNumDiffusePasses(u32 shaderID, u32 diffuseID, BOOL *pbFastPass)
 				m_nLMMode = LM_NONE;
 				if (FSh_pnLightMapInputRegisters)
 				{
-					m_nLM = FSh_pnLightMapInputRegisters[0];
+					m_nLM = (u32)FSh_pnLightMapInputRegisters[0];
 
 					if (m_nLM > 0 && FSh_pnLightMapInputRegisters[1])
 					{
@@ -3499,7 +3499,7 @@ u32 fsh_GetNumDiffusePasses(u32 shaderID, u32 diffuseID, BOOL *pbFastPass)
 	m_nLMMode = LM_NONE;
 	if (FSh_pnLightMapInputRegisters)
 	{
-		m_nLM = FSh_pnLightMapInputRegisters[0];
+		m_nLM = (u32)FSh_pnLightMapInputRegisters[0];
 
 		if (m_nLM > 0 && FSh_pnLightMapInputRegisters[1])
 		{
@@ -4593,7 +4593,7 @@ void _HandleFastShader()
 		FShTexInst_t *pShTexInst = (FShTexInst_t *)FSh_pnLightMapInputRegisters[1];
 		if (pShTexInst)
 		{
-			if( (u32)pShTexInst < 0xffffffff ) 
+			if( (FShRegister_t)pShTexInst != 0xffffffff ) 
 			{
 				//Make sure that my lightmap texture does not wrap. This is CRITICAL for filtering.
 				pShTexInst->TexInst.ClearFlag(CFTexInst::FLAG_WRAP_S);
@@ -5302,7 +5302,7 @@ void _SetPassDXState()
 					pShTexInst = (FShTexInst_t *)FSh_pnLightMapInputRegisters[i*3+1];
 					if (pShTexInst )
 					{
-						if( (u32)pShTexInst < 0xffffffff ) 
+						if( (FShRegister_t)pShTexInst != 0xffffffff ) 
 						{
 							//Make sure that my lightmap texture does not wrap. This is CRITICAL for filtering.
 							pShTexInst->TexInst.ClearFlag(CFTexInst::FLAG_WRAP_S);
@@ -5734,7 +5734,7 @@ FSTATIC void _Reset( void )
 {
 	// Default global registers...
 	_Default_GReg_Ambient.OpaqueBlack();
-	fsh_SetGlobalRegister( FSHREG_AMBIENT, (u32)&_Default_GReg_Ambient );
+	fsh_SetGlobalRegister( FSHREG_AMBIENT, (FShRegister_t)&_Default_GReg_Ambient );
 
 	// Reset lights...
 	_nLightCount = 0;

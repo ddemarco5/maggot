@@ -207,8 +207,8 @@ struct FMeshMaterial_t
 	// WARNING:  FMeshMaterial_t is embedded in data exported by PASM
 	////////////////////////////////////////////////////////////////////////////
 
-	u32 *pnShLightRegisters;			// Pointer to shader's lighting register array
-	u32 *pnShSurfaceRegisters;			// Pointer to shader's surface register array
+	FShRegister_t *pnShLightRegisters;	// Pointer to shader's lighting register array
+	FShRegister_t *pnShSurfaceRegisters;	// Pointer to shader's surface register array
 	u8  nLightShaderIdx;				// Light Shader index for this material
 	u8  nSpecularShaderIdx;				// Specular Shader index for this material
 	u16 nSurfaceShaderIdx;				// Surface Shader index for this material
@@ -242,8 +242,8 @@ struct FMeshMaterial_t
 
 	void ChangeEndian( void )
 	{
-		pnShLightRegisters = (u32 *)fang_ConvertEndian( pnShLightRegisters );
-		pnShSurfaceRegisters = (u32 *)fang_ConvertEndian( pnShSurfaceRegisters );
+		pnShLightRegisters = (FShRegister_t *)fang_ConvertEndian( pnShLightRegisters );
+		pnShSurfaceRegisters = (FShRegister_t *)fang_ConvertEndian( pnShSurfaceRegisters );
 		nLightShaderIdx = fang_ConvertEndian( nLightShaderIdx );
 		nSpecularShaderIdx = fang_ConvertEndian( nSpecularShaderIdx );
 		nSurfaceShaderIdx = fang_ConvertEndian( nSurfaceShaderIdx );
@@ -985,7 +985,7 @@ FCLASS_ALIGN_PREFIX class CFMeshInst
 		void *m_pPostDrawData;
 
 		// Light register override for instance lightmaps
-		u32 *m_panLightRegisterLMOverride;
+		FShRegister_t *m_panLightRegisterLMOverride;
 
 		#if FANG_PLATFORM_GC
 			u16 m_nStartingMatrixBufferIdx;
@@ -1102,7 +1102,7 @@ FINLINE void CFMeshInst::OverrideZMask(CFTexInst *pTex)
 	u32 i;
 	for (i=0; i<m_pMesh->nMaterialCount; i++)
 	{
-		m_pMesh->aMtl[i].pnShLightRegisters[FSHADERS_LIGHT_REG_ZMASK] = (u32)pTex;
+		m_pMesh->aMtl[i].pnShLightRegisters[FSHADERS_LIGHT_REG_ZMASK] = (FShRegister_t)pTex;
 	}
 }
 

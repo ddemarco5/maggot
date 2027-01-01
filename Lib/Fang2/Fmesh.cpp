@@ -838,14 +838,15 @@ void CFMeshInst::SetLightmaps( cchar **pLightMapNameArray, const u16 *anLightMap
 
 	// We need to allocate enough space for the standard 13 registers, plus 3 more for each 
 	// lightmap (FShTexInst_t pointer, uv index, and motif index)
-	m_panLightRegisterLMOverride = (u32 *)fres_AllocAndZero( sizeof( u32 ) * (iLMCount * 3) + 1 );
+	// PC port: the + 1 used to add a byte instead of a register. In 32-bit, rounding up hid that.
+	m_panLightRegisterLMOverride = (FShRegister_t *)fres_AlignedAllocAndZero( sizeof( FShRegister_t ) * (iLMCount * 3 + 1), sizeof( FShRegister_t ) );
 	if ( !m_panLightRegisterLMOverride )
 	{
 		return;
 	}
 
 	m_panLightRegisterLMOverride[0] = 0;
-	u32 *pLightmapRegister = &m_panLightRegisterLMOverride[1];
+	FShRegister_t *pLightmapRegister = &m_panLightRegisterLMOverride[1];
 	for ( i = 0; i < nArrayCount; i++ )
 	{
 		if ( pLightMapNameArray[i] != NULL )
@@ -857,13 +858,13 @@ void CFMeshInst::SetLightmaps( cchar **pLightMapNameArray, const u16 *anLightMap
 				DEVPRINTF( "fshaders::_FixupShTexInst() - Could not load lightmap texture '%s' for object '%s'. Removing static lighting.\n", pLightMapNameArray[i], m_pMesh->szName );
 				goto __LOADFAILED;
 			}
-			(*pLightmapRegister) = (u32)fres_AllocAndZero( sizeof( FShTexInst_t ) );
+			(*pLightmapRegister) = (FShRegister_t)fres_AllocAndZero( sizeof( FShTexInst_t ) );
 			FShTexInst_t *pShTexInst = (FShTexInst_t *)(*pLightmapRegister);
 			pShTexInst->TexInst.SetTexDef( pTexDef );
 			pLightmapRegister++;
 			(*pLightmapRegister) = 1;
 			pLightmapRegister++;
-			(*pLightmapRegister) = (u32)anLightMapMotif[i];
+			(*pLightmapRegister) = anLightMapMotif[i];
 			pLightmapRegister++;
 			m_panLightRegisterLMOverride[0]++;
 		}
@@ -1522,7 +1523,7 @@ BOOL CFMeshInst::SetupShaderParameters( FMeshMaterial_t *pMaterial, u32 nPasses 
 	fsh_SetDepthBias( pMaterial->nDepthBiasLevel );
 
 	// Set shader registers
-	u32 *pnLightmapRegisters = NULL;
+	FShRegister_t *pnLightmapRegisters = NULL;
 #if !FANG_PLATFORM_PS2	//ARG
 	if ( m_panLightRegisterLMOverride && pMaterial->pnShLightRegisters[FSHADERS_LIGHT_REG_LMCOUNT] )
 	{

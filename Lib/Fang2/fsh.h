@@ -123,12 +123,12 @@ struct FShTexInst_t
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 extern FShaderType_e FSh_shaderType;
 extern FSh_ShaderFlags_e FSh_shaderFlags;
-extern u32 FSh_anDynamicSurfaceRegisters[FDATA_MAX_SURFACE_SHADER_REGS];
-extern u32 FSh_anDynamicLightRegisters[FDATA_MAX_LIGHT_SHADER_REGS + (FSH_MAX_LIGHTMAPS * 3)];
-extern const u32 *FSh_pnSurfaceInputRegisters;				// Pointer to array of input registers
-extern const u32 *FSh_pnLightInputRegisters;				// Pointer to array of input registers
-extern const u32 *FSh_pnLightMapInputRegisters;				// Pointer to array of input registers
-FINLINE void fsh_SetRegisters( const u32 *pnSurfaceInputRegisters, const u32 *pnLightInputRegisters, const u32 *pnLightMapInputRegisters )
+extern FShRegister_t FSh_anDynamicSurfaceRegisters[FDATA_MAX_SURFACE_SHADER_REGS];
+extern FShRegister_t FSh_anDynamicLightRegisters[FDATA_MAX_LIGHT_SHADER_REGS + (FSH_MAX_LIGHTMAPS * 3)];
+extern const FShRegister_t *FSh_pnSurfaceInputRegisters;		// Pointer to array of input registers
+extern const FShRegister_t *FSh_pnLightInputRegisters;		// Pointer to array of input registers
+extern const FShRegister_t *FSh_pnLightMapInputRegisters;		// Pointer to array of input registers
+FINLINE void fsh_SetRegisters( const FShRegister_t *pnSurfaceInputRegisters, const FShRegister_t *pnLightInputRegisters, const FShRegister_t *pnLightMapInputRegisters )
 {
 	FSh_pnLightInputRegisters = pnLightInputRegisters;
 	FSh_pnSurfaceInputRegisters = pnSurfaceInputRegisters;
@@ -139,15 +139,15 @@ FINLINE void fsh_SetRegisters( const u32 *pnSurfaceInputRegisters, const u32 *pn
 //
 FINLINE void fsh_UseDynamicRegisters( void )
 {
-	fang_MemZero( FSh_anDynamicSurfaceRegisters, sizeof(u32) * FDATA_MAX_SURFACE_SHADER_REGS );
-	fang_MemZero( FSh_anDynamicLightRegisters, sizeof(u32) * FDATA_MAX_LIGHT_SHADER_REGS );
+	fang_MemZero( FSh_anDynamicSurfaceRegisters, sizeof(FShRegister_t) * FDATA_MAX_SURFACE_SHADER_REGS );
+	fang_MemZero( FSh_anDynamicLightRegisters, sizeof(FShRegister_t) * FDATA_MAX_LIGHT_SHADER_REGS );
 	FSh_pnSurfaceInputRegisters = FSh_anDynamicSurfaceRegisters;
 	FSh_pnLightInputRegisters = FSh_anDynamicLightRegisters;
 }
 
 //
 //
-FINLINE void fsh_SetSurfaceRegister( u32 regID, u32 InputRegister )
+FINLINE void fsh_SetSurfaceRegister( u32 regID, FShRegister_t InputRegister )
 {
 	FASSERT( regID >= 0 && regID < FDATA_MAX_SURFACE_SHADER_REGS );
 	FSh_anDynamicSurfaceRegisters[regID] = InputRegister;
@@ -155,7 +155,7 @@ FINLINE void fsh_SetSurfaceRegister( u32 regID, u32 InputRegister )
 
 //
 //
-FINLINE void fsh_SetLightRegister( u32 regID, u32 InputRegister )
+FINLINE void fsh_SetLightRegister( u32 regID, FShRegister_t InputRegister )
 {
 	FASSERT( regID >= 0 && regID < FDATA_MAX_LIGHT_SHADER_REGS );
 	FSh_anDynamicLightRegisters[regID] = InputRegister;
@@ -175,15 +175,15 @@ FINLINE void fsh_SetShaderFlags( FSh_ShaderFlags_e shaderFlags )
 
 //
 //
-FINLINE void fsh_SetupShaderRegisters( u32 *pnShLightRegisters, u32 *pnSurfaceRegisters, u32 *pnLightmapRegisters, CFColorMotif *pEmissiveOverride )
+FINLINE void fsh_SetupShaderRegisters( FShRegister_t *pnShLightRegisters, FShRegister_t *pnSurfaceRegisters, FShRegister_t *pnLightmapRegisters, CFColorMotif *pEmissiveOverride )
 {
 	if ( pEmissiveOverride )
 	{
 		// Copy over the base light registers
-		fang_MemCopy( FSh_anDynamicLightRegisters, pnShLightRegisters, sizeof(u32) * ((FSHADERS_LIGHT_REG_LMCOUNT + 1) + (pnShLightRegisters[FSHADERS_LIGHT_REG_LMCOUNT] * 3)) );
+		fang_MemCopy( FSh_anDynamicLightRegisters, pnShLightRegisters, sizeof(FShRegister_t) * ((FSHADERS_LIGHT_REG_LMCOUNT + 1) + ((u32)pnShLightRegisters[FSHADERS_LIGHT_REG_LMCOUNT] * 3)) );
 
 		// Set the override
-		FSh_anDynamicLightRegisters[FSHADERS_LIGHT_REG_EMOTIF] = (u32)pEmissiveOverride;
+		FSh_anDynamicLightRegisters[FSHADERS_LIGHT_REG_EMOTIF] = (FShRegister_t)pEmissiveOverride;
 
 		// Set the registers
 		fsh_SetRegisters( pnSurfaceRegisters, FSh_anDynamicLightRegisters, pnLightmapRegisters );
@@ -202,8 +202,8 @@ FINLINE void fsh_SetupShaderRegisters( u32 *pnShLightRegisters, u32 *pnSurfaceRe
 extern BOOL fsh_ModuleStartup( void );
 extern void fsh_ModuleShutdown( void );
 
-extern u32 fsh_GetGlobalRegister( FShReg_e nRegNum );
-extern u32 fsh_SetGlobalRegister( FShReg_e nRegNum, u32 nNewValue );
+extern FShRegister_t fsh_GetGlobalRegister( FShReg_e nRegNum );
+extern FShRegister_t fsh_SetGlobalRegister( FShReg_e nRegNum, FShRegister_t nNewValue );
 
 extern void fsh_Open( void );
 extern void fsh_Close( void );

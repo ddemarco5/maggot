@@ -26,6 +26,7 @@ set(CANINE_SOURCES
 
     # Meshes, from the file to the structs of the engine
     mesh/fmeshload.cpp
+    mesh/fmeshreg.cpp
 
     # The same for animations, particle effects and sound effects
     anim/fanimload.cpp

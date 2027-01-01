@@ -39,7 +39,6 @@ struct FMeshMaterial_t;
 
 extern BOOL frs_ModuleStartup( void );
 extern void frs_ModuleShutdown( void );
-extern u32  frs_GenerateMaterialDLHash( FMeshMaterial_t *pMaterial );
 extern BOOL frs_AddMeshInst( CFMeshInst *pMeshInst, FViewportPlanesMask_t nPlanesMask, f32 fDistToCamSq, f32 fVPtoScreenPixelRatio );
 extern BOOL frs_AddVolumeMesh( CFMeshInst *pMeshInst, FViewportPlanesMask_t nPlanesMask, f32 fDistToCamSq );
 extern BOOL frs_AddVolumeMeshMaterial( CFMeshInst *pMeshInst, FMeshMaterial_t *pMat, FViewportPlanesMask_t nPlanesMask, f32 fDistToCam );
