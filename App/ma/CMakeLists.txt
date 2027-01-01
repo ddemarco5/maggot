@@ -324,12 +324,6 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
 
     # Bink and Intel JPEG carry no SAFESEH data.
     target_link_options(ma_win PRIVATE /SAFESEH:NO)
-else()
-    # Temporary. Much of the code still cuts pointers to 32 bits, which only works
-    # while all memory is below 2 GB. This stays until script objects no longer sit
-    # in 32-bit cells (steps 3c and 3d). New code must not rely on it. See "The 2 GB
-    # limit is temporary" in docs/PORT_PLAN.md.
-    target_link_options(ma_win PRIVATE /LARGEADDRESSAWARE:NO /HIGHENTROPYVA:NO)
 endif()
 
 # Runtime files that go beside the executable: Bink (movies), OpenAL Soft

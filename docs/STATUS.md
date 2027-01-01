@@ -14,7 +14,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
-| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Started. [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), and [3c, handles instead of pointers](#step-3c), are done (2026-12-31) |
+| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
 <a id="step-1-cmake"></a>
@@ -94,7 +94,7 @@ which is [piece 2](#step-2b-2).
 
 | What | Change |
 |---|---|
-| 2 GB limit | The 64-bit `ma_win` is linked with `/LARGEADDRESSAWARE:NO` and `/HIGHENTROPYVA:NO`. [Why, and until when](PORT_PLAN.md#2gb-limit) |
+| 2 GB limit | The 64-bit `ma_win` is linked with `/LARGEADDRESSAWARE:NO` and `/HIGHENTROPYVA:NO`, so that cut pointers still worked. [Lifted in 3d](#step-3d) |
 | File reader | `disc/fdisc_view.h` in Canine: looks up data in a loaded file, and returns NULL if it's outside the file or misaligned |
 | Textures | The header is described in `disc/fdisc_tex.h`. `ftex_ReadTexture` fills `FTexInfo_t` from it, for texture files and for the built-in font's texture |
 | Fonts | The file is described in `disc/fdisc_font.h`. `ftext.cpp` fills the font struct from it and points at the letter arrays in the file, which hold no pointers. The struct is now separate from the file, so each font takes 604 bytes more in the 32-bit build |
@@ -312,7 +312,7 @@ play. This is [piece 7](#step-2b-7).
 **The 64-bit exe, Release and Debug, now runs mines 1 with the right path data.** Ten other
 levels also load and run in 64-bit Release. This was the last piece that fixes how a file is
 loaded. What's left of 2b is pointers cut to 32 bits (piece 8) and the shader registers (3b),
-which both still work because of the [2 GB limit](PORT_PLAN.md#2gb-limit).
+which both still work because of the [2 GB limit](#step-3d).
 
 | What | Change |
 |---|---|
@@ -348,7 +348,7 @@ which both still work because of the [2 GB limit](PORT_PLAN.md#2gb-limit).
 
 **No shader register holds a cut pointer any more.** A register is a number, a colour or a
 texture that a material passes to its shader, and it was 32 bits wide whatever it held. That
-only worked in 64-bit because of the [2 GB limit](PORT_PLAN.md#2gb-limit).
+only worked in 64-bit because of the [2 GB limit](#step-3d).
 
 | What | Change |
 |---|---|
@@ -393,7 +393,7 @@ lightmap without a light.
 ### Step 2b, piece 8: cut pointers (2026-12-31)
 
 **Outside the scripts, no pointer is known to be cut to 32 bits any more.** This is the last
-piece of 2b. The [2 GB limit](PORT_PLAN.md#2gb-limit) stays on until the end of step 3,
+piece of 2b. The [2 GB limit](#step-3d) stays on until the end of step 3,
 because scripts still hold game objects in 32-bit cells.
 
 | What | Change |
@@ -525,8 +525,8 @@ gets the placeholder, and the log says so.
 ### Step 3c: handles instead of pointers (2026-12-31)
 
 **Scripts no longer see pointers.** Their variables are 32-bit, so a 64-bit pointer didn't fit, and
-the game only worked because of [the 2 GB limit](PORT_PLAN.md#2gb-limit). Now scripts get a
-handle for each object, in 32-bit as well. The limit itself is still there: lifting it is 3d.
+the game only worked because of [the 2 GB limit](#step-3d). Now scripts get a
+handle for each object, in 32-bit as well.
 
 | Where | What |
 |---|---|
@@ -553,6 +553,30 @@ handle for each object, in 32-bit as well. The limit itself is still there: lift
   shorter 64-bit run. They also did after restoring a checkpoint halfway.
 - **The table** held 318 objects in that run. It has room for 4,096, and the log says if it is full.
 - **Not checked:** movie handles in the game, and other levels.
+
+<a id="step-3d"></a>
+
+### Step 3d: the 2 GB limit is gone (2026-12-31)
+
+**The 64-bit game no longer depends on its memory being below 2 GB.** Since
+[the start of 2b](#step-2b-1) it was linked with `/LARGEADDRESSAWARE:NO`, which kept all memory
+where a pointer cut to 32 bits still works. That hid mistakes, so it was only there until the
+last known cut pointers were gone. Now `App/ma/CMakeLists.txt` sets nothing, and Windows puts
+the game above 4 GB. A cut pointer that is still left will crash when it is used.
+
+Only the link options changed. The 32-bit build is the same as before.
+
+- **Search:** the compiler stops at a cast that cuts a pointer, but not if it goes through
+  `uintptr_t` first. All of those were looked at, along with casts of handles and of references.
+  What is left are distances, indexes and numbers. Some log messages print half an address.
+- **Memory:** while mines 1 ran, Release and Debug had nothing of their own below 4 GB.
+- **Mines 1, with and without the limit:** a test copy sent the scripts events, killed all 16
+  robots, restored a checkpoint, sent the events again and killed the player. Both made the same
+  1,125 different script calls and wrote the same log. No crash.
+- **Mines 1, normal exes:** 64-bit Release and Debug run it with all 14 scripts. The Release log and
+  the checkpoint size are the same as before. All four builds have 0 errors.
+- **Not checked:** other levels, driving, the Coliseum, movies started by scripts, and a long play
+  session. If the 64-bit build crashes somewhere and the 32-bit one doesn't, suspect a cut pointer.
 
 <a id="canine-modules"></a>
 

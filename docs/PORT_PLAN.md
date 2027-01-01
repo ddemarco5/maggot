@@ -250,25 +250,11 @@ for now, like the shaders, and [later at first run](#first-run).
 | 3a | Convert the scripts during the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3a) |
 | 3b | Run them on Pawn | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3b) |
 | 3c | Handles instead of pointers in script cells | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3c) |
-| [3d](#2gb-limit) | Lift the 2 GB limit | Not started |
-
-**Done when:** both builds run retail's scripts on Pawn, SmallAMX is out of the
-build, and the 64-bit build plays level 1 without the 2 GB limit.
+| 3d | Lift the 2 GB limit | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3d) |
 
 **Left for later:** new scripts written for Pawn 4. Its compiler passes natives an
 address where retail's scripts pass an offset into script data, so natives would
 have to accept both.
-
-<a id="2gb-limit"></a>
-
-### 3d: lift the 2 GB limit
-
-**The 2 GB limit is temporary.** The 64-bit game is linked with
-`/LARGEADDRESSAWARE:NO`, which keeps all of its memory below 2 GB, where a pointer
-cut to 32 bits still works. As far as we know, nothing needs that any more. The limit
-hides cut pointers rather than fixing them, so new code must not rely on it.
-
-Lifting it is a commit of its own.
 
 <a id="first-run"></a>
 
