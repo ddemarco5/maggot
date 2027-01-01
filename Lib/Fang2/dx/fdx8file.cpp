@@ -436,13 +436,13 @@ static BOOL _NextMFRead( u32 nReadIdx )
 
 		FASSERT( ((u32)pToken->nStartPosition & 2047) == 0 );
 		FASSERT( ((u32)pToken->nReadAmount & 2047) == 0 );
-		FASSERT( ((u32)pToken->pDestination & 31) == 0 );
+		FASSERT( ((uintptr_t)pToken->pDestination & 31) == 0 );
 		
 		_apPendingAsyncReads[nReadIdx] = &FFile_paFileCookie[FFile_hAsyncMasterFile];
 		_apPendingAsyncReads[nReadIdx]->m_pCallback = pToken->pCallback;
 		_apPendingAsyncReads[nReadIdx]->m_Overlapped.Offset = pToken->nStartPosition;
 		_apPendingAsyncReads[nReadIdx]->m_Overlapped.OffsetHigh = 0;
-		_apPendingAsyncReads[nReadIdx]->m_Overlapped.hEvent = (HANDLE)nReadIdx;  // ReadFileEx does not use the handle, so put the Async read index there
+		_apPendingAsyncReads[nReadIdx]->m_Overlapped.hEvent = (HANDLE)(uintptr_t)nReadIdx;  // ReadFileEx does not use the handle, so put the Async read index there
 		_apPendingAsyncReads[nReadIdx]->m_bAsyncReadInProgress = TRUE;
 		_apPendingAsyncReads[nReadIdx]->m_pUser = pToken->pUser;
 		_apPendingAsyncReads[nReadIdx]->m_pLastDestBuffer = pToken->pDestination;
@@ -481,7 +481,7 @@ static BOOL _NextMFRead( u32 nReadIdx )
 //
 static void CALLBACK _AsyncReadCallback( DWORD dwErrorCode, DWORD dwNumberOfBytesTransfered, LPOVERLAPPED lpOverlapped )
 {
-	u32 nAsyncIndex = (u32)lpOverlapped->hEvent;
+	u32 nAsyncIndex = (u32)(uintptr_t)lpOverlapped->hEvent;
 
 	if ( nAsyncIndex < 0 || nAsyncIndex >= FFILE_MAX_SIMULTANEOUS_ASYNC_READS )
 	{
@@ -630,7 +630,7 @@ s32 ffile_OSDir_Read( CFPlatformFileCookie *pCookie, u32 uReadAmt, void *pDestDa
 				_apPendingAsyncReads[i]->m_Overlapped.Offset = pCookie->m_nPosition;
 			}
 			_apPendingAsyncReads[i]->m_Overlapped.OffsetHigh = 0;
-			_apPendingAsyncReads[i]->m_Overlapped.hEvent = (HANDLE)i;  // ReadFileEx does not use the handle, so put the Async read index there
+			_apPendingAsyncReads[i]->m_Overlapped.hEvent = (HANDLE)(uintptr_t)i;  // ReadFileEx does not use the handle, so put the Async read index there
 			_apPendingAsyncReads[i]->m_bAsyncReadInProgress = TRUE;
 			_apPendingAsyncReads[i]->m_pUser = pUser;
 			_apPendingAsyncReads[i]->m_nAsyncReadAmount = uReadAmt;

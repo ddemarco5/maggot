@@ -642,7 +642,7 @@ BOOL CEProj_Saw::_UpdateCarveModeMtxAndRelocate( CEProj *pProj ) {
 			if( pszName && pszCurrentAttachedBoneName ) {
 				bAttach = fclib_stricmp( pszName, pszCurrentAttachedBoneName );
 			} else {
-				bAttach = (u32)pszName | (u32)pszCurrentAttachedBoneName;
+				bAttach = pszName || pszCurrentAttachedBoneName;
 			}
 		}
 

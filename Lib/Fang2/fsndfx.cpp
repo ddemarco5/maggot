@@ -151,7 +151,7 @@ u32 fsndfx_GetNumFxsInBank( FSndFx_BankHandle_t hBank ) {
 	// see if hBank is even loaded anymore
 	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)hBank;
 	if( pHeader->nKey >= _MAX_LOADED_SFX_BANKS ||
-		(u32)pHeader != (u32)_apBanks[pHeader->nKey] ) {
+		(uintptr_t)pHeader != (uintptr_t)_apBanks[pHeader->nKey] ) {
 		// this is a valid bank handle
 		return 0;
 	}
@@ -168,7 +168,7 @@ FSndFx_FxHandle_t fsndfx_GetFxHandle( FSndFx_BankHandle_t hBank, u32 nFxIndex ) 
 	// see if hBank is even loaded anymore
 	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)hBank;
 	if( pHeader->nKey >= _MAX_LOADED_SFX_BANKS ||
-		(u32)pHeader != (u32)_apBanks[pHeader->nKey] ) {
+		(uintptr_t)pHeader != (uintptr_t)_apBanks[pHeader->nKey] ) {
 		// this is a valid bank handle
 		return FSNDFX_INVALID_FX_HANDLE;
 	}
@@ -589,7 +589,7 @@ static void _ResLoadDestroy( void *pBase ) {
 
 	FASSERT( _bModuleInited );
 	FASSERT( _nNumLoadedBanks );
-	FASSERT( (u32)pHeader == (u32)_apBanks[_nNumLoadedBanks-1] );
+	FASSERT( pHeader == _apBanks[_nNumLoadedBanks-1] );
 	
 	_nNumLoadedBanks--;
 	_apBanks[_nNumLoadedBanks] = NULL;	

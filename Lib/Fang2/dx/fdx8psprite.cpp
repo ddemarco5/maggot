@@ -183,7 +183,7 @@ FViewportPlanesMask_t CFPSpriteGroup::Render( BOOL bPerformFrustumTest, FViewpor
 	CFVec3A TempVec3A;
 
 	FASSERT( _bWindowCreated );
-	FASSERT( (u32)m_pBase == FMATH_BYTE_ALIGN_UP( (u32)m_pBase, FPSPRITE_BYTE_ALIGNMENT ) );
+	FASSERT( (uintptr_t)m_pBase == FMATH_BYTE_ALIGN_UP( (uintptr_t)m_pBase, FPSPRITE_BYTE_ALIGNMENT ) );
 	FASSERT( m_nRenderCount <= m_nMaxCount );
 	FASSERT( m_nRenderStartIndex <= m_nMaxCount );
 

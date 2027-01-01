@@ -1717,7 +1717,7 @@ void CFDebrisSpawner::KillAll( void ) {
 
 void CFDebrisSpawner::Spawn( void ) {
 	FASSERT( IsSpawnerSystemInitialized() );
-	FASSERT_MSG( m_pSmokeTrailAttrib != (SmokeTrailAttrib_t *)0xffffffff, "You must call CFDebrisSpawner::InitToDefaults() before using a Debris Spawner." );
+	FASSERT_MSG( m_pSmokeTrailAttrib != (SmokeTrailAttrib_t *)(uintptr_t)0xffffffff, "You must call CFDebrisSpawner::InitToDefaults() before using a Debris Spawner." );
 
 	if( m_pDebrisGroup == NULL ) {
 		Kill();
@@ -1764,7 +1764,7 @@ void CFDebrisSpawner::Spawn( void ) {
 // Returns FALSE if the debris was not spawned (always tries to spawn 1 particle).
 BOOL CFDebrisSpawner::Spawn( CFWorldMesh *pWorldMesh, u32 nBoneIndex ) {
 	FASSERT( IsSpawnerSystemInitialized() );
-	FASSERT_MSG( m_pSmokeTrailAttrib != (SmokeTrailAttrib_t *)0xffffffff, "You must call CFDebrisSpawner::InitToDefaults() before using a Debris Spawner." );
+	FASSERT_MSG( m_pSmokeTrailAttrib != (SmokeTrailAttrib_t *)(uintptr_t)0xffffffff, "You must call CFDebrisSpawner::InitToDefaults() before using a Debris Spawner." );
 	if( m_pDebrisGroup == NULL ) {
 		Kill();
 		return FALSE;

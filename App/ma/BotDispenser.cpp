@@ -1138,7 +1138,7 @@ void CBotDispenser::ConfigureAI( CBot *pBot, f32 fFeetToWalkInZDir ) {
 
 	//new (hehe) script event that gets triggered when an autobot is born.
 	//I'm considering born to be when the bot is actually set free into the world
-	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("AutoBot"), AUTOBOT_BORN, (u32) pBot, (u32) CAlarmNet::FindAlarmNet(this));
+	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("AutoBot"), AUTOBOT_BORN, (uintptr_t) pBot, (uintptr_t) CAlarmNet::FindAlarmNet(this));
 }
 
 void CBotDispenser::ToggleArmSound( BOOL bOn ) {

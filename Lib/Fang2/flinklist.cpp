@@ -60,13 +60,13 @@ void flinklist_InitPool( FLinkRoot_t *pLinkRoot, void *pFirstEntry, int nEntryBy
 void *flinklist_AddHead( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 	FLink_t *pLink;
 
-	FASSERT( (u32)pStructure );
+	FASSERT( (uintptr_t)pStructure );
 
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		LINKLIST_VALIDATE_REDUNDANCY( pLinkRoot, pStructure );
 
-		pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 		FASSERT(pLink != pLinkRoot->pHeadLink);
 
 		pLink->pPrevLink = NULL;
@@ -85,8 +85,8 @@ void *flinklist_AddHead( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 //add new item into list before the current item
 void *flinklist_AddBefore( FLinkRoot_t *pLinkRoot, void *pCurrent, void *pStructure )
 {
-	FASSERT( (u32)pCurrent );
-	FASSERT( (u32)pStructure );
+	FASSERT( (uintptr_t)pCurrent );
+	FASSERT( (uintptr_t)pStructure );
 
 	if (pStructure)
 	{
@@ -103,7 +103,7 @@ void *flinklist_AddBefore( FLinkRoot_t *pLinkRoot, void *pCurrent, void *pStruct
 			if (pNew->pPrevLink)
 				pNew->pPrevLink->pNextLink = pNew;
 
-			//ME:  was:  if (pCurrent == (FLink_t *) ( (s32)pLinkRoot->pHeadLink + pLinkRoot->nStructOffset))
+			//ME:  was:  if (pCurrent == (FLink_t *) ( (uintptr_t)pLinkRoot->pHeadLink + pLinkRoot->nStructOffset))
 			if( pCur == pLinkRoot->pHeadLink )
 			{
 				pLinkRoot->pHeadLink = pNew;
@@ -123,8 +123,8 @@ void *flinklist_AddBefore( FLinkRoot_t *pLinkRoot, void *pCurrent, void *pStruct
 //add new into list after another one
 void *flinklist_AddAfter( FLinkRoot_t *pLinkRoot, void *pAfterStructure, void *pStructure )
 {
-	FASSERT( (u32)pStructure );
-	FASSERT( (u32)pAfterStructure || !pLinkRoot->nCount);
+	FASSERT( (uintptr_t)pStructure );
+	FASSERT( (uintptr_t)pAfterStructure || !pLinkRoot->nCount);
 
 	if (pStructure)
 	{
@@ -140,8 +140,8 @@ void *flinklist_AddAfter( FLinkRoot_t *pLinkRoot, void *pAfterStructure, void *p
 			if (pNew->pNextLink)
 				pNew->pNextLink->pPrevLink = pNew;
 
-			//ME:  was  ( (s32)pLinkRoot->pTailLink + pLinkRoot->nStructOffset))
-			if (pAfterStructure == (FLink_t *) ( (s32)pLinkRoot->pTailLink - pLinkRoot->nStructOffset))
+			//ME:  was  ( (uintptr_t)pLinkRoot->pTailLink + pLinkRoot->nStructOffset))
+			if (pAfterStructure == (FLink_t *) ( (uintptr_t)pLinkRoot->pTailLink - pLinkRoot->nStructOffset))
 			{
 				pLinkRoot->pTailLink = pNew;
 			}
@@ -162,13 +162,13 @@ void *flinklist_AddAfter( FLinkRoot_t *pLinkRoot, void *pAfterStructure, void *p
 void *flinklist_AddTail( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 	FLink_t *pLink;
 
-	FASSERT( (u32)pStructure );
+	FASSERT( (uintptr_t)pStructure );
 
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		LINKLIST_VALIDATE_REDUNDANCY( pLinkRoot, pStructure );
 
-		pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 
 		FASSERT(pLink != pLinkRoot->pTailLink);
 		pLink->pNextLink = NULL;
@@ -191,7 +191,7 @@ void *flinklist_Remove( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
-		_RemoveLink( pLinkRoot, (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset ) );
+		_RemoveLink( pLinkRoot, (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset ) );
 	}
 
 	return pStructure;
@@ -205,7 +205,7 @@ void *flinklist_RemoveHead( FLinkRoot_t *pLinkRoot ) {
 	if( (pLink=pLinkRoot->pHeadLink) ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		_RemoveLink( pLinkRoot, pLink );
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)( (uintptr_t)pLink - pLinkRoot->nStructOffset );
 	}
 
 	return NULL;
@@ -219,7 +219,7 @@ void *flinklist_RemoveTail( FLinkRoot_t *pLinkRoot ) {
 	if( (pLink = pLinkRoot->pTailLink) ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		_RemoveLink( pLinkRoot, pLink );
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)( (uintptr_t)pLink - pLinkRoot->nStructOffset );
 	}
 
 	return NULL;
@@ -239,7 +239,7 @@ void *flinklist_MoveHeadToTail( FLinkRoot_t *pLinkRoot ) {
 	
 	if( (pTempLink = pLinkRoot->pTailLink) == pLink ) {
 		// already there...
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)( (uintptr_t)pLink - pLinkRoot->nStructOffset );
 	}
 	
 	pTempLink->pNextLink = pLink;
@@ -252,7 +252,7 @@ void *flinklist_MoveHeadToTail( FLinkRoot_t *pLinkRoot ) {
 	pLink->pNextLink = NULL;
 	pLinkRoot->pTailLink = pLink;
 	
-	return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+	return (void *)( (uintptr_t)pLink - pLinkRoot->nStructOffset );
 }
 
 // Moves any link to the end...
@@ -261,7 +261,7 @@ void flinklist_MoveLinkToTail( FLinkRoot_t *pLinkRoot, void *pStructure ) {
 	
 	LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 	
-	pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+	pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 	
 	if( pLinkRoot->pHeadLink == pLink ) {
 		// call a specialized version...
@@ -325,13 +325,13 @@ void flinklist_Validate_CheckLinkIntegrity( const FLinkRoot_t *pLinkRoot ) {
 	// Check to see if count matches the number of entries...
 	nCount = 0;
 	if( pLinkRoot->pHeadLink ) {
-		pStructure = (void *)( (s32)pLinkRoot->pHeadLink - pLinkRoot->nStructOffset );
+		pStructure = (void *)( (uintptr_t)pLinkRoot->pHeadLink - pLinkRoot->nStructOffset );
 		while( pStructure ) {
 			FASSERT( nCount < pLinkRoot->nCount );
 			nCount++;
-			pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+			pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 			if( pLink->pNextLink ) {
-				pStructure = (void *)( (s32)pLink->pNextLink - pLinkRoot->nStructOffset );
+				pStructure = (void *)( (uintptr_t)pLink->pNextLink - pLinkRoot->nStructOffset );
 			} else {
 				pStructure = NULL;
 			}
@@ -352,13 +352,13 @@ void flinklist_Validate_CheckForRedundantEntry( const FLinkRoot_t *pLinkRoot, vo
 	}
 
 	if( pLinkRoot->pHeadLink ) {
-		pStructure = (void *)( (s32)pLinkRoot->pHeadLink - pLinkRoot->nStructOffset );
+		pStructure = (void *)( (uintptr_t)pLinkRoot->pHeadLink - pLinkRoot->nStructOffset );
 		while( pStructure ) {
 			FASSERT( pStructure != pTestStructure );
 
-			pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+			pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 			if( pLink->pNextLink ) {
-				pStructure = (void *)( (s32)pLink->pNextLink - pLinkRoot->nStructOffset );
+				pStructure = (void *)( (uintptr_t)pLink->pNextLink - pLinkRoot->nStructOffset );
 			} else {
 				pStructure = NULL;
 			}

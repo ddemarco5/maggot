@@ -369,7 +369,7 @@ void *fang_MemCopy( void *pDst, const void *pSrc, u32 nBytes ) {
 		
 	} else if( (((u32)pDst | (u32)pSrc) & 3) == 0 ) {
 #else
-	if( (((u32)pDst | (u32)pSrc) & 3) == 0 ) {
+	if( (((uintptr_t)pDst | (uintptr_t)pSrc) & 3) == 0 ) {
 #endif
 		// Source and destination pointers are on an even 4-byte boundary...
 		
@@ -379,7 +379,7 @@ void *fang_MemCopy( void *pDst, const void *pSrc, u32 nBytes ) {
 		nBytes &= 3;
 		
 //ARG	} else if( (((u32)pDst | (u32)pSrc) & 2) == 0 ) {
-	} else if( (((u32)pDst | (u32)pSrc) & 1) == 0 ) {	//ARG - BUG
+	} else if( (((uintptr_t)pDst | (uintptr_t)pSrc) & 1) == 0 ) {	//ARG - BUG
 		// Source and destination pointers are on an even 2-byte boundary...
 		
 		nWordCount = nBytes >> 1;
@@ -415,7 +415,7 @@ BOOL fang_IsMemIdentical( const void *pSrc1, const void *pSrc2, u32 nBytes ) {
 	pnSrc1 = (const u8 *)pSrc2;
 	pnSrc2 = (const u8 *)pSrc1;
 
-	if( (((u32)pSrc1 | (u32)pSrc2) & 3) == 0 ) {
+	if( (((uintptr_t)pSrc1 | (uintptr_t)pSrc2) & 3) == 0 ) {
 		// Source and destination pointers are on an even 4-byte boundary...
 
 		nWordCount = nBytes >> 2;
@@ -429,7 +429,7 @@ BOOL fang_IsMemIdentical( const void *pSrc1, const void *pSrc2, u32 nBytes ) {
 			pnSrc2 += 4;
 		}
 //ARG	} else if( (((u32)pSrc1 | (u32)pSrc2) & 2) == 0 ) {
-	} else if( (((u32)pSrc1 | (u32)pSrc2) & 1) == 0 ) {	//ARG - BUG
+	} else if( (((uintptr_t)pSrc1 | (uintptr_t)pSrc2) & 1) == 0 ) {	//ARG - BUG
 		// Source and destination pointers are on an even 2-byte boundary...
 
 		nWordCount = nBytes >> 1;
@@ -464,7 +464,7 @@ void *fang_MemZero( void *pDst, u32 nBytes ) {
 
 	pnDst = (u8 *)pDst;
 
-	if( ((u32)pDst & 3) == 0 ) {
+	if( ((uintptr_t)pDst & 3) == 0 ) {
 		// Source pointer is on an even 4-byte boundary...
 
 		nWordCount = nBytes >> 2;
@@ -475,7 +475,7 @@ void *fang_MemZero( void *pDst, u32 nBytes ) {
 			pnDst += 4;
 		}
 //ARG	} else if( ((u32)pDst & 2) == 0 ) {
-	} else if( ((u32)pDst & 1) == 0 ) {	//ARG - BUG
+	} else if( ((uintptr_t)pDst & 1) == 0 ) {	//ARG - BUG
 		// Source pointer is on an even 2-byte boundary...
 
 		nWordCount = nBytes >> 1;
@@ -506,7 +506,7 @@ void *fang_MemSet( void *pDst, u8 nValue, u32 nBytes ) {
 
 	pnDst = (u8 *)pDst;
 
-	if( ((u32)pDst & 3) == 0 ) {
+	if( ((uintptr_t)pDst & 3) == 0 ) {
 		// Source pointer is on an even 4-byte boundary...
 
 		nValue32 = (u32)( nValue | (nValue<<8) | (nValue<<16) | (nValue<<24) );
@@ -519,7 +519,7 @@ void *fang_MemSet( void *pDst, u8 nValue, u32 nBytes ) {
 			pnDst += 4;
 		}
 //ARG	} else if( ((u32)pDst & 2) == 0 ) {
-	} else if( ((u32)pDst & 1) == 0 ) {	//ARG - BUG
+	} else if( ((uintptr_t)pDst & 1) == 0 ) {	//ARG - BUG
 		// Source pointer is on an even 2-byte boundary...
 
 		nValue16 = (u16)( nValue | (nValue<<8) );
@@ -631,15 +631,16 @@ s16 fang_ConvertEndian( s16 num ) {
 }
 
 void* fang_ConvertEndian( void *ptr ) {
-	u32 num = (u32)ptr;
-	u32 b1, b2, b3, b4;
+	uintptr_t num = (uintptr_t)ptr;
+	uintptr_t nResult = 0;
 
-	b1 = (num>>0)&0xff;
-	b2 = (num>>8)&0xff;
-	b3 = (num>>16)&0xff;
-	b4 = (num>>24)&0xff;
+	// PC port: a pointer can be more than 4 bytes
+	for( u32 i=0; i<sizeof(void *); i++ ) {
+		nResult = (nResult<<8) | (num&0xff);
+		num >>= 8;
+	}
 
-	return (void *)( (b1<<24) | (b2<<16) | (b3<<8) | b4 );
+	return (void *)nResult;
 }
 
 s8 fang_ConvertEndian( s8 num ) {
@@ -925,7 +926,7 @@ static void _PrintMemLeakInfo( void ) {
 		DEVPRINTF( "**\n" );
 		DEVPRINTF( "**      Allocated by: %s\n", pInfo->szFileName );
 		DEVPRINTF( "**       Line Number: %i\n", pInfo->nLineNum );
-		DEVPRINTF( "**           Address: 0x%08x\n", (u32)(pInfo+1) );
+		DEVPRINTF( "**           Address: 0x%p\n", pInfo+1 );
 		DEVPRINTF( "**        Byte Count: %i\n", pInfo->nBytesAlloc );
 		DEVPRINTF( "*********************************************************\n" );
 		DEVPRINTF( "\n" );
@@ -953,10 +954,10 @@ static void *_Malloc( u32 nBytes, u32 nByteAlignment ) {
 		return NULL;
 	}
 
-	pUserMemBlock = (void *)FMATH_BYTE_ALIGN_UP( (u32)pMallocMemBlock + sizeof(_MallocInfo_t), nByteAlignment );
+	pUserMemBlock = (void *)FMATH_BYTE_ALIGN_UP( (uintptr_t)pMallocMemBlock + sizeof(_MallocInfo_t), nByteAlignment );
 
 	pInfo = (_MallocInfo_t *)pUserMemBlock - 1;
-	FASSERT( (u32)pInfo >= (u32)pMallocMemBlock );
+	FASSERT( (uintptr_t)pInfo >= (uintptr_t)pMallocMemBlock );
 
 	pInfo->pMemBlock = pMallocMemBlock;
 

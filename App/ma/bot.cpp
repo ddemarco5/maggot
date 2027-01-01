@@ -1315,11 +1315,11 @@ void CBot::Die( BOOL bSpawnDeathEffects/*=TRUE*/, BOOL bSpawnGoodies ) {
 	m_uLifeCycleState = BOTLIFECYCLE_DYING;
 	m_uBotDeathFlags &= ~BOTDEATHFLAG_PLAYDEATHANIM_STARTED;
 
-	CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "BotDie" ), 0, (u32)this, 0 );
+	CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "BotDie" ), 0, (uintptr_t)this, 0 );
 	if (HasAlarmSysUse())
 	{
 		CAlarmNet* pNet = AlarmSys_GetAutoBotNet(this);
-		CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "AutoBot" ), AUTOBOT_DIED, (u32)this, (u32)pNet);
+		CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "AutoBot" ), AUTOBOT_DIED, (uintptr_t)this, (uintptr_t)pNet);
 	}
 
 	CEntity::Die( bSpawnDeathEffects, bSpawnGoodies );
@@ -8481,7 +8481,7 @@ void CBot::PullThePlug( BOOL bMakeSoundEffects ) {
 	}
 
 	if( m_nPossessionPlayerIndex >= 0 ) {
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), m_nPossessionPlayerIndex, (u32) this, FALSE);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), m_nPossessionPlayerIndex, (uintptr_t) this, FALSE);
 
 		CPlayer* pPlayer = &Player_aPlayer[ m_nPossessionPlayerIndex ];
 		CBot* pPlayerBot = (CBot *)pPlayer->m_pEntityOrig;
@@ -8866,7 +8866,7 @@ void CBot::Possess( s32 nPlayerIndex, f32 fPossessionArmorModifier ) {
 		FASSERT( eStatus == CVehicle::STATION_STATUS_ENTERING );
 	}
 
-    CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), nPlayerIndex, (u32) this, TRUE);
+    CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), nPlayerIndex, (uintptr_t) this, TRUE);
 
 	// AS THE VERY LAST THING, CALL THE BOT DOING THE POSSESSING TO NOTIFY THEM THAT THEY HAVE POSSESSED SOMEONE
 	pBotThatIsDoingThePossession->HavePossessedBot( this ); 
@@ -9556,7 +9556,7 @@ BOOL CBot::CheckpointSave( void )
 	CFCheckPoint::SaveData( m_nBotFlags2);
 	CFCheckPoint::SaveData( (u32&) m_uLifeCycleState );
 	CFCheckPoint::SaveData( m_uBotDeathFlags );
-	CFCheckPoint::SaveData( (u32&) m_pInventory );
+	CFCheckPoint::SavePointer( m_pInventory );
 	CFCheckPoint::SaveData( (u32&) m_eSpotLightState );
 	CFCheckPoint::SaveData( (u32&) m_nSleepState );
 
@@ -9616,7 +9616,7 @@ void CBot::CheckpointRestore( void )
 	CFCheckPoint::LoadData( m_nBotFlags2);
 	CFCheckPoint::LoadData( (u32&) m_uLifeCycleState );
 	CFCheckPoint::LoadData( m_uBotDeathFlags );
-	CFCheckPoint::LoadData( (u32&) pInventory );
+	CFCheckPoint::LoadPointer( pInventory );
 	CFCheckPoint::LoadData( (u32&) m_eSpotLightState );
 	CFCheckPoint::LoadData( (u32&) m_nSleepState );
 

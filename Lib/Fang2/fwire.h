@@ -147,7 +147,7 @@ public:
 	static void ModuleShutdown( void );
 	static FINLINE BOOL IsModuleInitialized( void ) { return m_bSystemInitialized; }
 
-	static FINLINE BOOL IsCreated( void ) { return (BOOL)m_pMeshPool; }
+	static FINLINE BOOL IsCreated( void ) { return m_pMeshPool != NULL; }
 	static BOOL Create( const CCreateInfo *pCreateInfo );
 	static void Destroy( void );
 

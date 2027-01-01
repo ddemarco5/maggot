@@ -146,7 +146,7 @@ void CGroundSearch::Investigate(const CFVec3A& Pt_WS)
 												m_pBrain->GetAIMover()->GetMinHeight(), //h
 												&m_SearchResults,
 												uSearchFlags,
-												(u32) m_pBrain);
+												(uintptr_t) m_pBrain);
 		aimain_pGraphSearcher->SubmitQuery(&m_SearchQuery);
 		m_SearchQuery.SetFudgeDestDist(7.0);
 		m_SearchQuery.SetMaxJumpDist(GetBrain()->GetMaxJumpDist());
@@ -1217,7 +1217,7 @@ void CGroundCombat::Init(CAIBrain* pBrain, u8 uThoughtFlags, u8 uThoughtType, CA
 //		ai_TalkModeEnd(m_pBrain);
 //	}
 
-	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_ATTACK_INIT, (u32)(this->m_pBrain->GetAIMover()->GetEntity()), (u32) m_pEnemy);
+	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_ATTACK_INIT, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), (uintptr_t) m_pEnemy);
 
 	//Note: Ok to do this even without an enemy!
 	AISoundHandle uRageHandle = AIEnviro_AddSound(m_pBrain->GetLoc(), (f32) m_pBrain->GetAttackNotifyRadius(), 5.0f, AISOUNDTYPE_RAGE, 0, m_pBrain->GetAIMover()->GetEntity());
@@ -2803,7 +2803,7 @@ BOOL CGroundCombat::RequestSearch(const CFVec3A &WhereTo, s8 nReason, f32 fFudge
 														s_pWD->pMover->GetMinHeight(), //h
 														&m_aSearchResults[nSlot],
 														uSearchParams,
-														(u32) m_pBrain);
+														(uintptr_t) m_pBrain);
 		aimain_pGraphSearcher->SubmitQuery(&(m_aSearchQuery[nSlot]));
 		if (fFudgeDestDist > 0.001f)
 		{

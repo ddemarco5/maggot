@@ -40,7 +40,7 @@ class CFScriptInst;
 class CFEventListener;
 class CFScript;
 
-typedef void EventListenerCallback_t(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+typedef void EventListenerCallback_t(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 
 
 
@@ -87,15 +87,15 @@ public:
 	static BOOL AttachObjectToScript(const char *pszScriptFileName, void *pObject);
 
 	// Returns TRUE if all went well.  Returns FALSE if unable to add the listener.
-	static BOOL RegisterEventListener(EventListenerCallback_t *pfcnNotify, u32 *phListenerHandle = NULL, u64 *puEventFlags = NULL, u32 uUserData = 0);
-	static void SetNotifyForListener(u32 hListenerHandle, s32 nWhichEvent);
-	static void StopNotifyForListener(u32 hListenerHandle, s32 nWhichEvent);
-	static void SetDisableForListener(u32 hListenerHandle, BOOL bDisable);
+	static BOOL RegisterEventListener(EventListenerCallback_t *pfcnNotify, uintptr_t *phListenerHandle = NULL, u64 *puEventFlags = NULL, uintptr_t uUserData = 0);
+	static void SetNotifyForListener(uintptr_t hListenerHandle, s32 nWhichEvent);
+	static void StopNotifyForListener(uintptr_t hListenerHandle, s32 nWhichEvent);
+	static void SetDisableForListener(uintptr_t hListenerHandle, BOOL bDisable);
 
 	static BOOL DoInitScripts();
 	static BOOL DoEndScripts();
 	static BOOL Work();
-	static void TriggerEvent(s32 nWhichEvent, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+	static void TriggerEvent(s32 nWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 	static CFScriptInst *GetScriptInstList( void );
 	static CFEventListener *GetEventListenerList( void );
 	static FINLINE u32 NumScriptInsts( void ) { return m_uNumScriptInsts; };
@@ -169,7 +169,7 @@ private:
 	{
 	public:
 		u32 m_uEventNum;
-		u32 m_uData1, m_uData2, m_uData3;
+		uintptr_t m_uData1, m_uData2, m_uData3;
 
 		FCLASS_STACKMEM_NOALIGN(CEventInst);
 	} FCLASS_ALIGN_SUFFIX;

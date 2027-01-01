@@ -50,7 +50,7 @@ CMeshEntity *CSpaceDock::s_apFence[5];
 CEntity *CSpaceDock::s_pCamPos = NULL;
 //CEntity *CSpaceDock::s_pETrigger = NULL;
 
-u32 CSpaceDock::s_hEventListener;
+uintptr_t CSpaceDock::s_hEventListener;
 
 CCamManualInfo CSpaceDock::s_oCamInfo;
 CFMtx43A CSpaceDock::s_mtxCam;
@@ -630,7 +630,7 @@ void CSpaceDock::Draw()
 //==================
 // private functions
 
-void CSpaceDock::_EventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3)
+void CSpaceDock::_EventCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
 {
 	if(!s_bSystemInitted)
 	{
@@ -754,7 +754,7 @@ void CSpaceDock::_UpdateCraneBones()
 
 /*
 // Glitch turn around test callback
-void CSpaceDock::_TurnAroundCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3)
+void CSpaceDock::_TurnAroundCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
 {
 	CEntity *pTriggerEntity = (CEntity *)(uEventData2);
 	if( pTriggerEntity == NULL ) return;

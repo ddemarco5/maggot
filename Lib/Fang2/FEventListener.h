@@ -23,14 +23,14 @@
 
 #define	FEVENT_LISTENER_MAX_STATE_SAVES	( 2 )
 
-typedef void EventListenerCallback_t(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+typedef void EventListenerCallback_t(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 
 FCLASS_ALIGN_PREFIX class CFEventListener
 {
 public:
 	FINLINE CFEventListener() { m_pfcnCallback = NULL; m_uUserData = 0; m_uEventFlags = 0; m_bDisabled = FALSE; }
 
-	BOOL FINLINE Init(EventListenerCallback_t *pfcnCallback, u32 uUserData, u64 *puEventFlags)
+	BOOL FINLINE Init(EventListenerCallback_t *pfcnCallback, uintptr_t uUserData, u64 *puEventFlags)
 	{
 		FASSERT(pfcnCallback != NULL);
 
@@ -58,7 +58,7 @@ public:
 		m_uEventFlags &= ~(1 << nWhichEvent);
 	}
 
-	BOOL FINLINE OnEvent(s32 nWhichEvent, u32 uEventData1, u32 uEventData2, u32 uEventData3)
+	BOOL FINLINE OnEvent(s32 nWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
 	{
 		FASSERT(m_pfcnCallback != NULL);
 		m_pfcnCallback(nWhichEvent, m_uUserData, uEventData1, uEventData2, uEventData3);
@@ -68,7 +68,7 @@ public:
 
 	u64 m_uEventFlags;
 	BOOL m_bDisabled;
-	u32 m_uUserData;
+	uintptr_t m_uUserData;
 	s32 m_hStateSave[FEVENT_LISTENER_MAX_STATE_SAVES];	// allows clients to associate a state save data handle with event listeners
 
 private:

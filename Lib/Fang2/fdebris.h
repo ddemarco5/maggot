@@ -631,7 +631,7 @@ public:
 	static FINLINE BOOL IsSpawnerSystemInitialized( void ) { return m_bSystemInitialized; }
 
 #if FANG_DEBUG_BUILD || FANG_TEST_BUILD
-	FINLINE CFDebrisSpawner() { m_bCameFromFreePool=FALSE; m_nListMember=LIST_MEMBER_NONE; m_pSmokeTrailAttrib=(SmokeTrailAttrib_t *)0xffffffff; }
+	FINLINE CFDebrisSpawner() { m_bCameFromFreePool=FALSE; m_nListMember=LIST_MEMBER_NONE; m_pSmokeTrailAttrib=(SmokeTrailAttrib_t *)(uintptr_t)0xffffffff; }
 #else
 	FINLINE CFDebrisSpawner() { m_bCameFromFreePool=FALSE; m_nListMember=LIST_MEMBER_NONE; }
 #endif

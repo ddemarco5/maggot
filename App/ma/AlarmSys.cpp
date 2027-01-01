@@ -529,7 +529,7 @@ BOOL CAlarmNet::DeployAutoBot(s32 uAutoBotId)
 						m_uNumAutoBotsSoFar++;
 						bDeployed = TRUE;
 
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("AutoBot"), AUTOBOT_BORN, (u32) pBot, (u32) this);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("AutoBot"), AUTOBOT_BORN, (uintptr_t) pBot, (uintptr_t) this);
 					}
 				}
 			}
@@ -609,7 +609,7 @@ void CAlarmNet::TurnOn(CEntity* pIntruder, CFVec3A* pLastIntruderPos_WS)
 			m_uIntruderGUID = pIntruder->Guid();
 		}
 
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("alarm"), (u32) this, 1, (u32) m_pIntruder);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("alarm"), (uintptr_t) this, 1, (uintptr_t) m_pIntruder);
 
 	}
 
@@ -661,7 +661,7 @@ void CAlarmNet::TurnOff( BOOL bImmediately/*=FALSE*/ )
 		m_uIntruderGUID = 0;
 		m_uNumAutoBotsSoFar = 0;
 
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("alarm"), (u32) this, 0, (u32) NULL);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("alarm"), (uintptr_t) this, 0, (u32) NULL);
 	}
 }
 

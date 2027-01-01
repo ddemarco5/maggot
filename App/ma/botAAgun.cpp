@@ -946,7 +946,7 @@ BOOL CBotAAGun::CheckpointSave( void ) {
 
 	CBot::CheckpointSave();
 
-	CFCheckPoint::SaveData( (u32 &)m_pDriverBot );
+	CFCheckPoint::SavePointer( m_pDriverBot );
 	CFCheckPoint::SaveData( m_fGunHeading );
 	CFCheckPoint::SaveData( m_fGunPitch );
 
@@ -978,7 +978,7 @@ void CBotAAGun::CheckpointRestore( void ) {
 
 	fforce_Kill( &m_hForce );
 
-	CFCheckPoint::LoadData( (u32 &)m_pDriverBot );
+	CFCheckPoint::LoadPointer( m_pDriverBot );
 	CFCheckPoint::LoadData( m_fGunHeading );
 	CFCheckPoint::LoadData( m_fGunPitch );	
 

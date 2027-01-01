@@ -2688,8 +2688,8 @@ BOOL CEntity::CheckpointSave( void ) {
 	CFCheckPoint::SaveData( m_fAmbientVolume );
 
 	CFCheckPoint::SaveData( m_fArmorModifier );
-	CFCheckPoint::SaveData( (u32 &)m_pArmorProfile );
-	CFCheckPoint::SaveData( (u32 &)m_pDamageProfile );
+	CFCheckPoint::SavePointer( m_pArmorProfile );
+	CFCheckPoint::SavePointer( m_pDamageProfile );
 
 	CFCheckPoint::SaveData( m_fNormHealth );
 	CFCheckPoint::SaveData( m_fHealthContainerCount );
@@ -2703,9 +2703,9 @@ BOOL CEntity::CheckpointSave( void ) {
 
 	if( IsRestoreAttach() )
 	{
-		CFCheckPoint::SaveData( (u32&) m_pParentEntity );
-		CFCheckPoint::SaveData( (u32&) m_pParentMtxToWorld );
-		CFCheckPoint::SaveData( (u32&) m_pszAttachBone );
+		CFCheckPoint::SavePointer( m_pParentEntity );
+		CFCheckPoint::SavePointer( m_pParentMtxToWorld );
+		CFCheckPoint::SavePointer( m_pszAttachBone );
 		CFCheckPoint::SaveData( m_PreviousParentMtxToWorld );
 	}
 
@@ -2751,8 +2751,8 @@ void CEntity::CheckpointRestore( void ) {
 	CFCheckPoint::LoadData( m_fAmbientVolume );
 
 	CFCheckPoint::LoadData( m_fArmorModifier );
-	CFCheckPoint::LoadData( (u32 &)m_pArmorProfile );
-	CFCheckPoint::LoadData( (u32 &)m_pDamageProfile );
+	CFCheckPoint::LoadPointer( m_pArmorProfile );
+	CFCheckPoint::LoadPointer( m_pDamageProfile );
 
 	CFCheckPoint::LoadData( m_fNormHealth );
 	CFCheckPoint::LoadData( m_fHealthContainerCount );
@@ -2792,9 +2792,9 @@ void CEntity::CheckpointRestore( void ) {
 
 	if( IsRestoreAttach() )
 	{
-		CFCheckPoint::LoadData( (u32&) m_pParentEntity );
-		CFCheckPoint::LoadData( (u32&) m_pParentMtxToWorld );
-		CFCheckPoint::LoadData( (u32&) m_pszAttachBone );
+		CFCheckPoint::LoadPointer( m_pParentEntity );
+		CFCheckPoint::LoadPointer( m_pParentMtxToWorld );
+		CFCheckPoint::LoadPointer( m_pszAttachBone );
 		CFCheckPoint::LoadData( m_PreviousParentMtxToWorld );
 		if( m_pParentEntity )
 		{
@@ -4703,7 +4703,7 @@ BOOL CEntity::ActionNearby( CEntity *pFromWho )
 {
 	FASSERT( IsCreated() );
 
-	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("action"), (u32)(this), (u32)(pFromWho), 0);
+	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("action"), (uintptr_t)(this), (uintptr_t)(pFromWho), 0);
 
 	if (HasAlarmSysUse())
 	{

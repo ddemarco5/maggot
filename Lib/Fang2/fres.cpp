@@ -681,7 +681,7 @@ void *_fres_Alloc( u32 nBytes ) {
 		fheap_TrackMem( _pszAllocFileName, _nAllocLineNumber, nBytes );
 	#endif // FHEAP_TRACK_MEM_ALLOCATIONS
 	
-	return FRes_CFHeap.AllocHeap1( nBytes, 4 );
+	return FRes_CFHeap.AllocHeap1( nBytes, sizeof(void *) );
 }
 
 void *_fres_AllocAndZero( u32 nBytes ) {
@@ -691,7 +691,7 @@ void *_fres_AllocAndZero( u32 nBytes ) {
 		fheap_TrackMem( _pszAllocFileName, _nAllocLineNumber, nBytes );
 	#endif // FHEAP_TRACK_MEM_ALLOCATIONS
 	
-	return FRes_CFHeap.AllocAndZeroHeap1( nBytes, 4 );
+	return FRes_CFHeap.AllocAndZeroHeap1( nBytes, sizeof(void *) );
 }
 
 void *_fres_AllocWithOffset( u32 nBytes, u32 nOffset ) {
@@ -701,7 +701,7 @@ void *_fres_AllocWithOffset( u32 nBytes, u32 nOffset ) {
 		fheap_TrackMem( _pszAllocFileName, _nAllocLineNumber, nBytes );
 	#endif // FHEAP_TRACK_MEM_ALLOCATIONS
 	
-	return FRes_CFHeap.AllocHeap1( nBytes, 4, nOffset );
+	return FRes_CFHeap.AllocHeap1( nBytes, sizeof(void *), nOffset );
 }
 
 void *_fres_AllocAndZeroWithOffset( u32 nBytes, u32 nOffset ) {
@@ -711,7 +711,7 @@ void *_fres_AllocAndZeroWithOffset( u32 nBytes, u32 nOffset ) {
 		fheap_TrackMem( _pszAllocFileName, _nAllocLineNumber, nBytes );
 	#endif // FHEAP_TRACK_MEM_ALLOCATIONS
 	
-	return FRes_CFHeap.AllocAndZeroHeap1( nBytes, 4, nOffset );
+	return FRes_CFHeap.AllocAndZeroHeap1( nBytes, sizeof(void *), nOffset );
 }
 
 void *_fres_AlignedAlloc( u32 nBytes, u32 nByteAlignment ) {
@@ -804,7 +804,7 @@ void *_fres_AlignedAllocAndZeroWithOffset( u32 nBytes, u32 nByteAlignment, u32 n
 
 void _fres_ReleaseFrame( FResFrame_t Frame ) {
 	CFRes *pRes;
-	u32 nFrameMemAddress;
+	uintptr_t nFrameMemAddress;
 
 	FASSERT( FRes_bModuleInitialized );
 
@@ -812,12 +812,12 @@ void _fres_ReleaseFrame( FResFrame_t Frame ) {
 		return;
 	}
 
-	nFrameMemAddress = (u32)Frame;
+	nFrameMemAddress = (uintptr_t)Frame;
 
 	CFStringTable::ResFrameReleased( (void *)nFrameMemAddress );
 	
 	while( pRes = _pLinkListTail ) {
-		if( (u32)pRes >= nFrameMemAddress ) {
+		if( (uintptr_t)pRes >= nFrameMemAddress ) {
 			break;
 		}
 
@@ -1006,7 +1006,7 @@ void *fres_Debug_AlignedAllocAndZeroWithOffset( cchar *pszFileName, u32 nLineNum
 
 void fres_Debug_ReleaseFrame( cchar *pszFileName, u32 nLineNum, FResFrame_t Frame ) {
 	CFRes *pRes;
-	u32 nFrameMemAddress;
+	uintptr_t nFrameMemAddress;
 
 	FASSERT( FRes_bModuleInitialized );
 
@@ -1014,12 +1014,12 @@ void fres_Debug_ReleaseFrame( cchar *pszFileName, u32 nLineNum, FResFrame_t Fram
 		return;
 	}
 
-	nFrameMemAddress = (u32)Frame;
+	nFrameMemAddress = (uintptr_t)Frame;
 
 	CFStringTable::ResFrameReleased( (void *)nFrameMemAddress );
 
 	for( pRes=_pLinkListTail; pRes; pRes=pRes->pPrevResLink ) {
-		if( (u32)pRes >= nFrameMemAddress ) {
+		if( (uintptr_t)pRes >= nFrameMemAddress ) {
 			break;
 		}
 
@@ -1029,7 +1029,7 @@ void fres_Debug_ReleaseFrame( cchar *pszFileName, u32 nLineNum, FResFrame_t Fram
 	}
 
 	while( pRes = _pLinkListTail ) {
-		if( (u32)pRes >= nFrameMemAddress ) {
+		if( (uintptr_t)pRes >= nFrameMemAddress ) {
 			break;
 		}
 

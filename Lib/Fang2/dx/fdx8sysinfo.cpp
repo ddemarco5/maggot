@@ -40,7 +40,7 @@ BOOL fsysinfo_ModuleStartup( void )
 
 	////
 	//
-	u16 uLanguage = (u16)GetKeyboardLayout( NULL );
+	u16 uLanguage = (u16)(uintptr_t)GetKeyboardLayout( NULL );
 
 	if( 0x040c == uLanguage )
 	{

@@ -653,7 +653,7 @@ BOOL fvis_ResolveLoadedVolumeMeshes( FVisGeoHeader_t *pGeoHeader )
 		}
 		else
 		{
-			pVolume->pWorldGeo = &_paWorldMeshs[(u32)pVolume->pWorldGeo];
+			pVolume->pWorldGeo = &_paWorldMeshs[(uintptr_t)pVolume->pWorldGeo];
 			pVolume->pWorldGeo->m_pMesh->nFlags |= FMESH_FLAGS_VOLUME_MESH;
 		}
 	}	
@@ -3535,24 +3535,24 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	
 	fang_MemCopy( pCurrData, pPortalData, sizeof( FVisData_t ) );
 	if ( pPortalData->CellTree.nNodeCount )
-		((FVisData_t *)pCurrData)->CellTree.paNodes = (FVisCellTreeNode_t *)((u32)*pPackedData + ADDR_CellTreeNodeData);
+		((FVisData_t *)pCurrData)->CellTree.paNodes = (FVisCellTreeNode_t *)((uintptr_t)*pPackedData + ADDR_CellTreeNodeData);
 	else
 		((FVisData_t *)pCurrData)->CellTree.paNodes = NULL;
 	if ( pPortalData->nPortalCount )
-		((FVisData_t *)pCurrData)->paPortals = (FVisPortal_t *)((u32)*pPackedData + ADDR_PortalData);
+		((FVisData_t *)pCurrData)->paPortals = (FVisPortal_t *)((uintptr_t)*pPackedData + ADDR_PortalData);
 	else
 		((FVisData_t *)pCurrData)->paPortals = NULL;
 	if ( pPortalData->nVolumeCount )
-		((FVisData_t *)pCurrData)->paVolumes = (FVisVolume_t *)((u32)*pPackedData + ADDR_VolumeData);
+		((FVisData_t *)pCurrData)->paVolumes = (FVisVolume_t *)((uintptr_t)*pPackedData + ADDR_VolumeData);
 	else
 		((FVisData_t *)pCurrData)->paVolumes = NULL;
 	if ( pPortalData->nCellCount )
-		((FVisData_t *)pCurrData)->paCells = (FVisCell_t *)((u32)*pPackedData + ADDR_CellData);
+		((FVisData_t *)pCurrData)->paCells = (FVisCell_t *)((uintptr_t)*pPackedData + ADDR_CellData);
 	else
 		((FVisData_t *)pCurrData)->paCells = NULL;
 	((FVisData_t *)pCurrData)->nLightCount = nValidLightCount;
 	if ( nValidLightCount )
-		((FVisData_t *)pCurrData)->paLights = (FLightInit_t *)((u32)*pPackedData + ADDR_LightData);
+		((FVisData_t *)pCurrData)->paLights = (FLightInit_t *)((uintptr_t)*pPackedData + ADDR_LightData);
 	else
 		((FVisData_t *)pCurrData)->paLights = NULL;
 	pCurrData += sizeof( FVisData_t );
@@ -3562,8 +3562,8 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	////////////////////////////////////////////////////////////
 	
 	// Sanity check:
-	FASSERT( (u32)pCurrData - (u32)*pPackedData <= ADDR_CellTreeNodeData );
-	pCurrData = (u8 *)((u32)*pPackedData + ADDR_CellTreeNodeData);
+	FASSERT( (uintptr_t)pCurrData - (uintptr_t)*pPackedData <= ADDR_CellTreeNodeData );
+	pCurrData = (u8 *)((uintptr_t)*pPackedData + ADDR_CellTreeNodeData);
 	
 	FVisCellTreeNode_t *pDestTreeNode = (FVisCellTreeNode_t *)pCurrData;
 	fang_MemCopy( pCurrData, pPortalData->CellTree.paNodes, sizeof( FVisCellTreeNode_t ) * pPortalData->CellTree.nNodeCount );
@@ -3574,8 +3574,8 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	////////////////////////////////////////////////////////////
 	
 	// Sanity check:
-	FASSERT( (u32)pCurrData - (u32)*pPackedData <= ADDR_PortalData );
-	pCurrData = (u8 *)((u32)*pPackedData + ADDR_PortalData);
+	FASSERT( (uintptr_t)pCurrData - (uintptr_t)*pPackedData <= ADDR_PortalData );
+	pCurrData = (u8 *)((uintptr_t)*pPackedData + ADDR_PortalData);
 	
 	if ( pPortalData->nPortalCount )
 	{
@@ -3589,8 +3589,8 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	////////////////////////////////////////////////////////////
 	
 	// Sanity check:
-	FASSERT( (u32)pCurrData - (u32)*pPackedData <= ADDR_VolumeData );
-	pCurrData = (u8 *)((u32)*pPackedData + ADDR_VolumeData);
+	FASSERT( (uintptr_t)pCurrData - (uintptr_t)*pPackedData <= ADDR_VolumeData );
+	pCurrData = (u8 *)((uintptr_t)*pPackedData + ADDR_VolumeData);
 	
 	FVisVolume_t *pDestVolume = (FVisVolume_t *)pCurrData;
 	fang_MemCopy( pCurrData, pPortalData->paVolumes, sizeof( FVisVolume_t ) * pPortalData->nVolumeCount );
@@ -3630,8 +3630,8 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	////////////////////////////////////////////////////////////
 	
 	// Sanity check:
-	FASSERT( (u32)pCurrData - (u32)*pPackedData <= ADDR_CellData );
-	pCurrData = (u8 *)((u32)*pPackedData + ADDR_CellData);
+	FASSERT( (uintptr_t)pCurrData - (uintptr_t)*pPackedData <= ADDR_CellData );
+	pCurrData = (u8 *)((uintptr_t)*pPackedData + ADDR_CellData);
 	
 	FVisCell_t *pDestCell = (FVisCell_t *)pCurrData;
 	fang_MemCopy( pCurrData, pPortalData->paCells, sizeof( FVisCell_t ) * pPortalData->nCellCount );
@@ -3639,8 +3639,8 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	
 	// Planes need to be specially aligned since they contain CFVec3A's
 	// Sanity check:
-	FASSERT( (u32)pCurrData - (u32)*pPackedData <= ADDR_CellPlaneData );
-	pCurrData = (u8 *)((u32)*pPackedData + ADDR_CellPlaneData);
+	FASSERT( (uintptr_t)pCurrData - (uintptr_t)*pPackedData <= ADDR_CellPlaneData );
+	pCurrData = (u8 *)((uintptr_t)*pPackedData + ADDR_CellPlaneData);
 	
 	// Pack the bounding planes
 	for ( i = 0; i < pPortalData->nCellCount; i++ )
@@ -3656,8 +3656,8 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	////////////////////////////////////////////////////////////
 	
 	// Sanity check:
-	FASSERT( (u32)pCurrData - (u32)*pPackedData <= ADDR_LightData );
-	pCurrData = (u8 *)((u32)*pPackedData + ADDR_LightData);
+	FASSERT( (uintptr_t)pCurrData - (uintptr_t)*pPackedData <= ADDR_LightData );
+	pCurrData = (u8 *)((uintptr_t)*pPackedData + ADDR_LightData);
 
 	fang_MemCopy( pCurrData, pPortalData->paLights, sizeof( FLightInit_t ) * nValidLightCount );
 	pCurrData += sizeof( FLightInit_t ) * nValidLightCount;
@@ -3670,7 +3670,7 @@ u32 fvis_PackPortalData( FVisData_t *pPortalData, BOOL bChangeEndian, void **pPa
 	FVisData_t *pFinishedData = (FVisData_t *)*pPackedData;
 	
 	// Macro that unfixes up pointers IFF the pointer is non-NULL
-	#define __UNFIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((u32)pointer - (u32)pFinishedData);
+	#define __UNFIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((uintptr_t)pointer - (uintptr_t)pFinishedData);
 
 	// Handle the Cell Tree
 	if ( bChangeEndian )
@@ -3773,10 +3773,10 @@ BOOL fvis_ChangePortalDataEndian( FVisData_t *pRawPortalData )
 	FASSERT( pRawPortalData );
 	
 	// Macro that fixes up pointers IFF the pointer is non-NULL
-	#define __FIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((u32)pRawPortalData + (u32)pointer);
+	#define __FIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((uintptr_t)pRawPortalData + (uintptr_t)pointer);
 	
 	// Macro that unfixes up pointers IFF the pointer is non-NULL
-	#define __UNFIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((u32)pointer - (u32)pRawPortalData);
+	#define __UNFIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((uintptr_t)pointer - (uintptr_t)pRawPortalData);
 
 	u32 i, ii;
 	

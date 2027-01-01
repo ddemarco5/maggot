@@ -81,7 +81,7 @@ u8* StuffWanderParams(	CAIMemoryLarge* pParamPack,
 		pBuff = pParamPack->PokeU8U8(pBuff, bStayInRoom, uTakeBreakChance);	//2
 		pBuff = pParamPack->PokeU8U8(pBuff, uSpeedPctMin, uSpeedPctMax);	//2
 		pBuff = pParamPack->PokeU8U8(pBuff, uSociable, uCuriosity);			//2
-		pBuff = pParamPack->PokeU32(pBuff, (u32) pszPathName);				//4
+		pBuff = pParamPack->PokePtr(pBuff, pszPathName);				//4
 		FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
 	}
 	return pBuff;
@@ -107,7 +107,7 @@ void ExtractWanderParams(	CAIMemoryLarge* pParamPack,
 		*pbStayInRoom = tmp1;
 		pBuff = pParamPack->PeekU8U8(pBuff, puSpeedPctMin, puSpeedPctMax);
 		pBuff = pParamPack->PeekU8U8(pBuff, puSociable, puCuriosity);		  
-		pBuff = pParamPack->PeekU32(pBuff, (u32*) ppszPathName);			//4
+		pBuff = pParamPack->PeekPtr(pBuff, ppszPathName);			//4
 		FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
 	}
 }
@@ -123,8 +123,8 @@ void StuffPatrolParams(	CAIMemoryLarge* pParamPack,
 	if (pParamPack)
 	{
 		u8 *pBuff = (u8*) &(pParamPack->m_uSmallData);
-		pBuff = pParamPack->PokeU32(pBuff, (u32) pszPathName);			//4
-		pBuff = pParamPack->PokeU32(pBuff, (u32) paszIgonoreZones);		//4
+		pBuff = pParamPack->PokePtr(pBuff, pszPathName);			//4
+		pBuff = pParamPack->PokePtr(pBuff, paszIgonoreZones);		//4
 		pBuff = pParamPack->PokeU8U8(pBuff, uPatrolSpeed, uDirection);	//2
 		pBuff = pParamPack->PokeU8U8(pBuff, uNumIgnoreZones, 0);		//2
 		FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
@@ -142,8 +142,8 @@ void ExtractPatrolParams(	CAIMemoryLarge* pParamPack,
 	if (pParamPack)
 	{
 		u8 *pBuff = (u8*) &(pParamPack->m_uSmallData);
-		pBuff = pParamPack->PeekU32(pBuff, (u32*) ppszPathName);			//4
-		pBuff = pParamPack->PeekU32(pBuff, (u32*) ppaszIgonoreZones);		//4
+		pBuff = pParamPack->PeekPtr(pBuff, ppszPathName);			//4
+		pBuff = pParamPack->PeekPtr(pBuff, ppaszIgonoreZones);		//4
 		pBuff = pParamPack->PeekU8U8(pBuff, puPatrolSpeed, puDirection);	//2
 		pBuff = pParamPack->PeekU8U8(pBuff, puNumIgnoreZones, NULL);		//2
 		FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
@@ -313,9 +313,9 @@ void StuffTalkToParams(	CAIMemoryLarge* pParamPack,
 	FASSERT(pParamPack);
 	u8 *pBuff = (u8*) &(pParamPack->m_uSmallData);
 	pBuff = pParamPack->PokeU32(pBuff, uLookAtObjGUID);			 //4
-	pBuff = pParamPack->PokeU32(pBuff, (u32)pTalkModeFunc);		 //4
-	pBuff = pParamPack->PokeU32(pBuff, (u32)pvData1);			 //4
-	pBuff = pParamPack->PokeU32(pBuff, (u32)pvData2);			 //4
+	pBuff = pParamPack->PokePtr(pBuff, pTalkModeFunc);		 //4
+	pBuff = pParamPack->PokePtr(pBuff, pvData1);			 //4
+	pBuff = pParamPack->PokePtr(pBuff, pvData2);			 //4
 	pBuff = pParamPack->PokeU8U8(pBuff, uStopFirst, uTimeOut);	 //2
 	FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));
 }
@@ -333,9 +333,9 @@ void ExtractTalkToParams(	CAIMemoryLarge* pParamPack,
 	FASSERT(pParamPack && puLookAtObjGUID && puTimeOut && pbStopFirst && ppTalkModeFunc && ppvData1 && ppvData2);
 	u8 *pBuff = (u8*) &(pParamPack->m_uSmallData);
 	pBuff = pParamPack->PeekU32(pBuff, puLookAtObjGUID);			//4
-	pBuff = pParamPack->PeekU32(pBuff, (u32*)ppTalkModeFunc);		//4
-	pBuff = pParamPack->PeekU32(pBuff, (u32*)ppvData1);				//4
-	pBuff = pParamPack->PeekU32(pBuff, (u32*)ppvData2);				//4
+	pBuff = pParamPack->PeekPtr(pBuff, ppTalkModeFunc);		//4
+	pBuff = pParamPack->PeekPtr(pBuff, ppvData1);				//4
+	pBuff = pParamPack->PeekPtr(pBuff, ppvData2);				//4
 	pBuff = pParamPack->PeekU8U8(pBuff, &bStopFirst, puTimeOut);	//2
 	*pbStopFirst = bStopFirst;
 	FASSERT(pBuff < (u8*) pParamPack + sizeof(CAIMemoryLarge));

@@ -5682,9 +5682,9 @@ BOOL CVehicleRat::CheckpointSave( void )
 	// save parent class data
 	CVehicle::CheckpointSave();
 
-	CFCheckPoint::SaveData( (u32&) m_pDriverBot );
-	CFCheckPoint::SaveData( (u32&) m_pGunnerBot );
-	CFCheckPoint::SaveData( (u32&) m_pSplinePath );
+	CFCheckPoint::SavePointer( m_pDriverBot );
+	CFCheckPoint::SavePointer( m_pGunnerBot );
+	CFCheckPoint::SavePointer( m_pSplinePath );
 	CFCheckPoint::SaveData( m_uRatFlags );
 
 	return TRUE;
@@ -5705,9 +5705,9 @@ void CVehicleRat::CheckpointRestore( void )
 	// load parent class data
 	CVehicle::CheckpointRestore();
 
-	CFCheckPoint::LoadData( (u32&) m_pDriverBot );
-	CFCheckPoint::LoadData( (u32&) m_pGunnerBot );
-	CFCheckPoint::LoadData( (u32&) m_pSplinePath );
+	CFCheckPoint::LoadPointer( m_pDriverBot );
+	CFCheckPoint::LoadPointer( m_pGunnerBot );
+	CFCheckPoint::LoadPointer( m_pSplinePath );
 	CFCheckPoint::LoadData( m_uRatFlags );
 
 	_InitPhysicsObject();

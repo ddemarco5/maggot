@@ -629,17 +629,17 @@ FLinkRoot_t CTripwire::m_LinkRoot;
 
 
 void CTripwire::OnEnter( CEntity* pTripperEntity ) {
-	CFScriptSystem::TriggerEvent( m_nTripwireEventNumber, (u32)CEntity::TRIPWIRE_EVENTTYPE_ENTER, (u32)m_pOwnerEntity, (u32) pTripperEntity );
+	CFScriptSystem::TriggerEvent( m_nTripwireEventNumber, (u32)CEntity::TRIPWIRE_EVENTTYPE_ENTER, (uintptr_t)m_pOwnerEntity, (uintptr_t) pTripperEntity );
 }
 
 
 void CTripwire::OnExit( CEntity* pTripperEntity ) {
-	CFScriptSystem::TriggerEvent( m_nTripwireEventNumber, (u32)CEntity::TRIPWIRE_EVENTTYPE_EXIT, (u32)m_pOwnerEntity, (u32) pTripperEntity );
+	CFScriptSystem::TriggerEvent( m_nTripwireEventNumber, (u32)CEntity::TRIPWIRE_EVENTTYPE_EXIT, (uintptr_t)m_pOwnerEntity, (uintptr_t) pTripperEntity );
 }
 
 
 void CTripwire::OnInside( CEntity* pTripperEntity ) {
-	CFScriptSystem::TriggerEvent( m_nTripwireEventNumber, (u32)CEntity::TRIPWIRE_EVENTTYPE_INSIDE, (u32)m_pOwnerEntity, (u32) pTripperEntity );
+	CFScriptSystem::TriggerEvent( m_nTripwireEventNumber, (u32)CEntity::TRIPWIRE_EVENTTYPE_INSIDE, (uintptr_t)m_pOwnerEntity, (uintptr_t) pTripperEntity );
 
 	if (m_pOwnerEntity && m_pOwnerEntity->HasSpawnSysUse() && pTripperEntity)	{
 		CSpawnSys::TripwireInside(m_pOwnerEntity, pTripperEntity);

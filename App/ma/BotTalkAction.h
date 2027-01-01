@@ -30,8 +30,8 @@ public:
 	f32 m_fStartTime;
 	f32 m_fLength;
 	u32 m_uData1;	// see BotTalkCsv_ActionType_e
-	u32 m_uData2;	// animation index, sound (wave) handle
-	u32 m_uData3;	// special flags
+	uintptr_t m_uData2;	// animation index, sound (wave) handle
+	uintptr_t m_uData3;	// special flags
 	u32 m_uData4;	// User anim slot
 private:
 	FCLASS_STACKMEM_NOALIGN(CBotTalkAction);

@@ -672,8 +672,8 @@ static BOOL _GameInit( void *pParameter ) {
 	fang_MemZero( &oPadioInit, sizeof( oPadioInit ) );
 
 #if FANG_PLATFORM_WIN
-	oPadioInit.DX8ONLY_ohWnd = (u32)fdx8vid_GetWindowHandle();
-	oPadioInit.DX8ONLY_ohInstance = (u32)FVid_Win.hInstance;
+	oPadioInit.DX8ONLY_ohWnd = (uintptr_t)fdx8vid_GetWindowHandle();
+	oPadioInit.DX8ONLY_ohInstance = (uintptr_t)FVid_Win.hInstance;
 	oPadioInit.DX8ONLY_pauInputEmulationMap = pParm->pauInputEmulationMap;
 	switch( Gameloop_nPlatform ) {
 	default:

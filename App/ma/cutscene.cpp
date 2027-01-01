@@ -42,7 +42,7 @@ typedef struct {
 static BOOL _bInitialized = FALSE;
 static BOOL _bStarted;
 static BOOL _bAllowEarlyTermination;
-static BOOL _hCurrentCutscene;
+static cutscene_Handle_t _hCurrentCutscene;
 
 //controller Mappings
 static GamepadMap_e _nOldMappings;

@@ -788,7 +788,7 @@ void CEBoomer::Die( BOOL bSpawnDeathEffects, BOOL bSpawnGoodies ) {
 	}
 
 	if( m_nDestructEvent >= 0 ) {
-		CFScriptSystem::TriggerEvent( m_nDestructEvent, 0, (u32)(this), 0 );
+		CFScriptSystem::TriggerEvent( m_nDestructEvent, 0, (uintptr_t)(this), 0 );
 	}
 }
 

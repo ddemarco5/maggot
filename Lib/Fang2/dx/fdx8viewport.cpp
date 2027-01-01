@@ -349,8 +349,8 @@ void fdx8viewport_RestoreState( void ) {
 	FASSERT( _bWindowCreated );
 
 	pCurrentViewport = _pCurrentViewport;
-	_pCurrentViewport = (FViewport_t *)0xffffffff;
-	_pCurrentRendTargTexDef = (FTexDef_t *)0xffffffff;
+	_pCurrentViewport = (FViewport_t *)(uintptr_t)0xffffffff;
+	_pCurrentRendTargTexDef = (FTexDef_t *)(uintptr_t)0xffffffff;
 	fviewport_SetActive( pCurrentViewport );
 }
 

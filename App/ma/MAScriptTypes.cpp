@@ -3881,7 +3881,7 @@ void CMAST_Timer::Work()
 				//this timer just struck midnight, increment it's trigger count and trigger an event.
 				m_ETimers[ uCurETimerIdx ].uTriggerCount++;
 				m_ETimers[ uCurETimerIdx ].uTimerStats &= ~_ETIMER_FLAGS_ACTIVE; 
-				CFScriptSystem::TriggerEvent( m_nTimerEvent, ( u32 ) &m_ETimers[ uCurETimerIdx ], 
+				CFScriptSystem::TriggerEvent( m_nTimerEvent, ( uintptr_t ) &m_ETimers[ uCurETimerIdx ], 
 					( u32 ) m_ETimers[ uCurETimerIdx ].uTriggerCount, 0 );
 			}
 		}
@@ -4005,7 +4005,7 @@ void CMAST_Timer::CheckPointSave( void ) {
 
 	//save off the value of the global timer
 	CFCheckPoint::SaveData( m_fTimer );
-	CFCheckPoint::SaveData( (u32&) m_pIconTimer );
+	CFCheckPoint::SavePointer( m_pIconTimer );
 
 	//now, save off the ETimer Data.
 	for(uCurETimerIdx = 0; uCurETimerIdx < NUM_MA_ETIMERS; uCurETimerIdx++) {
@@ -4019,7 +4019,7 @@ void CMAST_Timer::CheckPointRestore( void ) {
 
 	//restore the value of the global timer
 	CFCheckPoint::LoadData( m_fTimer );
-	CFCheckPoint::LoadData( (u32&) m_pIconTimer );
+	CFCheckPoint::LoadPointer( m_pIconTimer );
 
 	//now, restore the ETimer Data.
 	for(uCurETimerIdx = 0; uCurETimerIdx < NUM_MA_ETIMERS; uCurETimerIdx++) {

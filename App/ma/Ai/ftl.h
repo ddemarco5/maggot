@@ -188,7 +188,7 @@ public:
 		: m_pNodePool(pNodePool)
 	{
 		CNiNode<DT>* pTemp = AllocateNode();
-		flinklist_InitRoot(&m_LinkList, (((u32) &(pTemp->m_Link)) - (u32) pTemp));
+		flinklist_InitRoot(&m_LinkList, (s32)(((uintptr_t) &(pTemp->m_Link)) - (uintptr_t) pTemp));
 		FreeNode(pTemp); pTemp = NULL;
 	}
 
@@ -440,7 +440,7 @@ public:
  
 	{
 		CNiNode<DT*>* pTemp = AllocateNode();
-		flinklist_InitRoot(&m_LinkList, (((u32) &(pTemp->m_Link)) - (u32) pTemp));
+		flinklist_InitRoot(&m_LinkList, (s32)(((uintptr_t) &(pTemp->m_Link)) - (uintptr_t) pTemp));
 		FreeNode(pTemp); pTemp = NULL;
 
 		//nothing in the available bank, nothing in the list
@@ -481,7 +481,7 @@ public:
 		}
 
 		CNiNode<DT*>* pTemp = AllocateNode();
-		flinklist_InitRoot(&m_LinkList, (((u32) &(pTemp->m_Link)) - (u32) pTemp));
+		flinklist_InitRoot(&m_LinkList, (s32)(((uintptr_t) &(pTemp->m_Link)) - (uintptr_t) pTemp));
 		FreeNode(pTemp); pTemp = NULL;
 	
 		//initialize the linklist.

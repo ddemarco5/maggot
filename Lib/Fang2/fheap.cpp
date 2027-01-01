@@ -468,7 +468,7 @@ void fheap_ShowMemoryTracking( void )
 				continue;
 			}
 			
-			if ( (u32)pTracker->Frame > (u32)Frame )
+			if ( (uintptr_t)pTracker->Frame > (uintptr_t)Frame )
 			{
 				continue;
 			}
@@ -590,10 +590,10 @@ BOOL CFHeap::Init( u32 nBytes, void *pMemBase ) {
 
 	m_nHeapBytes = nBytes;
 	if( pMemBase ) {
-		m_anHeapExtents[0] = (u32)pMemBase;
+		m_anHeapExtents[0] = (uintptr_t)pMemBase;
 		m_bWeAlloced = FALSE;
 	} else {
-		m_anHeapExtents[0] = (u32)fang_Malloc( nBytes, 0 );
+		m_anHeapExtents[0] = (uintptr_t)fang_Malloc( nBytes, 0 );
 		m_bWeAlloced = TRUE;
 	}
 
@@ -686,23 +686,23 @@ void *CFHeap::AllocAndZero( u32 nHeapNum, u32 nBytes, u32 nByteAlignment ) {
 }
 
 void CFHeap::ReleaseFrame( u32 nHeapNum, FHeapFrame_t Frame ) {
-	u32 nFrameByte;
+	uintptr_t nFrameByte;
 
 	FASSERT( m_nHeapBytes );
 
 	if( Frame ) {
 		FASSERT( nHeapNum < 2 );
 
-		nFrameByte = (u32)Frame;
+		nFrameByte = (uintptr_t)Frame;
 
 		FASSERT( nHeapNum==1 || (nFrameByte<=m_anHeap[0] && nFrameByte>=m_anHeapExtents[0]) );
 		FASSERT( nHeapNum==0 || (nFrameByte>=m_anHeap[1] && nFrameByte<=m_anHeapExtents[1]) );
 
 		#if FANG_DEBUG_BUILD || FANG_TEST_BUILD
 			if( nHeapNum == 1 ) {
-				fang_MemSet( (void *)m_anHeap[1], 0xCD, nFrameByte - m_anHeap[1] );
+				fang_MemSet( (void *)m_anHeap[1], 0xCD, (u32)(nFrameByte - m_anHeap[1]) );
 			} else {
-				fang_MemSet( (void *)nFrameByte, 0xCD, m_anHeap[0] - nFrameByte );
+				fang_MemSet( (void *)nFrameByte, 0xCD, (u32)(m_anHeap[0] - nFrameByte) );
 			}
 		#endif
 
@@ -711,17 +711,17 @@ void CFHeap::ReleaseFrame( u32 nHeapNum, FHeapFrame_t Frame ) {
 }
 
 void CFHeap::ReleaseFrameHeap0( FHeapFrame_t Frame ) {
-	u32 nFrameByte;
+	uintptr_t nFrameByte;
 
 	FASSERT( m_nHeapBytes );
 
 	if( Frame ) {
-		nFrameByte = (u32)Frame;
+		nFrameByte = (uintptr_t)Frame;
 
 		FASSERT( nFrameByte<=m_anHeap[0] && nFrameByte>=m_anHeapExtents[0] );
 
 		#if FANG_DEBUG_BUILD || FANG_TEST_BUILD
-			fang_MemSet( (void *)nFrameByte, 0xCD, m_anHeap[0] - nFrameByte );
+			fang_MemSet( (void *)nFrameByte, 0xCD, (u32)(m_anHeap[0] - nFrameByte) );
 		#endif
 
 		m_anHeap[0] = nFrameByte;
@@ -729,17 +729,17 @@ void CFHeap::ReleaseFrameHeap0( FHeapFrame_t Frame ) {
 }
 
 void CFHeap::ReleaseFrameHeap1( FHeapFrame_t Frame ) {
-	u32 nFrameByte;
+	uintptr_t nFrameByte;
 
 	FASSERT( m_nHeapBytes );
 
 	if( Frame ) {
-		nFrameByte = (u32)Frame;
+		nFrameByte = (uintptr_t)Frame;
 
 		FASSERT( nFrameByte>=m_anHeap[1] && nFrameByte<=m_anHeapExtents[1] );
 
 		#if FANG_DEBUG_BUILD || FANG_TEST_BUILD
-			fang_MemSet( (void *)m_anHeap[1], 0xCD, nFrameByte - m_anHeap[1] );
+			fang_MemSet( (void *)m_anHeap[1], 0xCD, (u32)(nFrameByte - m_anHeap[1]) );
 		#endif
 
 		m_anHeap[1] = nFrameByte;
@@ -747,13 +747,13 @@ void CFHeap::ReleaseFrameHeap1( FHeapFrame_t Frame ) {
 }
 
 void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment ) {
-	u32 nAlignedMem;
+	uintptr_t nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nAlignedMem = FMATH_BYTE_ALIGN_UP( m_anHeap[0], nByteAlignment );
@@ -770,13 +770,13 @@ void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment ) {
 }
 
 void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment ) {
-	u32 nOffsetBytes, nAlignedMem;
+	uintptr_t nOffsetBytes, nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nOffsetBytes = m_anHeap[1] - nBytes;
@@ -794,13 +794,13 @@ void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment ) {
 }
 
 void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment ) {
-	u32 nAlignedMem;
+	uintptr_t nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nAlignedMem = FMATH_BYTE_ALIGN_UP( m_anHeap[0], nByteAlignment );
@@ -818,13 +818,13 @@ void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment ) {
 }
 
 void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment ) {
-	u32 nOffsetBytes, nAlignedMem;
+	uintptr_t nOffsetBytes, nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nOffsetBytes = m_anHeap[1] - nBytes;
@@ -843,7 +843,8 @@ void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment ) {
 }
 
 void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
-	u32 nOffsetHeap, nOffsetBytes, nAlignedMem;
+	u32 nOffsetBytes;
+	uintptr_t nOffsetHeap, nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
@@ -851,7 +852,7 @@ void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 	FASSERT( nOffset <= nBytes );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nOffsetBytes = nBytes - nOffset;
@@ -870,7 +871,8 @@ void *CFHeap::AllocHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 }
 
 void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
-	u32 nOffsetHeap, nOffsetBytes, nAlignedMem;
+	u32 nOffsetBytes;
+	uintptr_t nOffsetHeap, nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
@@ -878,7 +880,7 @@ void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 	FASSERT( nOffset <= nBytes );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nOffsetBytes = nBytes - nOffset;
@@ -899,7 +901,7 @@ void *CFHeap::AllocAndZeroHeap0( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 }
 
 void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
-	u32 nOffsetBytes, nAlignedMem;
+	uintptr_t nOffsetBytes, nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
@@ -907,7 +909,7 @@ void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 	FASSERT( nOffset <= nBytes );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nOffsetBytes = m_anHeap[1] - (nBytes - nOffset);
@@ -925,7 +927,7 @@ void *CFHeap::AllocHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 }
 
 void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
-	u32 nOffsetBytes, nAlignedMem;
+	uintptr_t nOffsetBytes, nAlignedMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
@@ -933,7 +935,7 @@ void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 	FASSERT( nOffset <= nBytes );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nOffsetBytes = m_anHeap[1] - (nBytes - nOffset);
@@ -952,14 +954,15 @@ void *CFHeap::AllocAndZeroHeap1( u32 nBytes, u32 nByteAlignment, u32 nOffset ) {
 }
 
 void *CFHeap::AllocAllHeap0( u32 nByteAlignment, u32 *pnBytesAllocated ) {
-	u32 nAlignedMem, nBytesToAlloc;
+	uintptr_t nAlignedMem;
+	u32 nBytesToAlloc;
 	void *pMem;
 
 	FASSERT( m_nHeapBytes );
 	FASSERT( fmath_IsPowerOf2( nByteAlignment, TRUE ) );
 
 	if( nByteAlignment == 0 ) {
-		nByteAlignment = sizeof(u32);
+		nByteAlignment = sizeof(void *);
 	}
 
 	nAlignedMem = FMATH_BYTE_ALIGN_UP( m_anHeap[0], nByteAlignment );
@@ -967,7 +970,7 @@ void *CFHeap::AllocAllHeap0( u32 nByteAlignment, u32 *pnBytesAllocated ) {
 		return NULL;
 	}
 
-	nBytesToAlloc = m_anHeap[1] - nAlignedMem;
+	nBytesToAlloc = (u32)(m_anHeap[1] - nAlignedMem);
 
 	pMem = Alloc( 0, nBytesToAlloc, nByteAlignment );
 	FASSERT( pMem != NULL );
@@ -980,7 +983,7 @@ void *CFHeap::AllocAllHeap0( u32 nByteAlignment, u32 *pnBytesAllocated ) {
 }
 
 BOOL CFHeap::ResizeHeap0( void *pMemBlock, u32 nNewSizeInBytes ) {
-	u32 nMemBlock;
+	uintptr_t nMemBlock;
 
 	FASSERT( m_nHeapBytes );
 
@@ -988,7 +991,7 @@ BOOL CFHeap::ResizeHeap0( void *pMemBlock, u32 nNewSizeInBytes ) {
 		return TRUE;
 	}
 
-	nMemBlock = (u32)pMemBlock;
+	nMemBlock = (uintptr_t)pMemBlock;
 
 	FASSERT( nMemBlock >= m_anHeapExtents[0] );
 	FASSERT( nMemBlock < m_anHeapExtents[1] );
@@ -1007,7 +1010,7 @@ BOOL CFHeap::ResizeHeap1ToNewBase( void *pOldBase, void *pNewBase ) {
 	#pragma unused( pOldBase )
 #endif
 
-	u32 nMemBlock;
+	uintptr_t nMemBlock;
 
 	FASSERT( m_nHeapBytes );
 
@@ -1015,11 +1018,11 @@ BOOL CFHeap::ResizeHeap1ToNewBase( void *pOldBase, void *pNewBase ) {
 		return TRUE;
 	}
 
-	nMemBlock = (u32)pNewBase;
+	nMemBlock = (uintptr_t)pNewBase;
 
 	FASSERT( nMemBlock >= m_anHeapExtents[0] );
 	FASSERT( nMemBlock < m_anHeapExtents[1] );
-	FASSERT( (u32)pOldBase == m_anHeap[1] );
+	FASSERT( (uintptr_t)pOldBase == m_anHeap[1] );
 
 	if( nMemBlock >= m_anHeap[0] ) {
 		m_anHeap[1] = nMemBlock;

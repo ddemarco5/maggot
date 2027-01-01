@@ -335,7 +335,7 @@ void CColiseumMiniGame::CrowdCallback(void *pUserData)
 	if (m_pColiseumMiniGame->m_nNumFakeCrowd < 1) { return; }
 	if (m_pColiseumMiniGame->m_nNumFrontCrowd < 1) { return; }
 
-	u32 nTemplateIdx = (u32)pUserData;
+	u32 nTemplateIdx = (u32)(uintptr_t)pUserData;
 	nTemplateIdx = ( nTemplateIdx % m_pColiseumMiniGame->m_nNumFrontCrowd );
 	
 	//Make sure we have a viewport for the crowd.
@@ -636,7 +636,7 @@ CColiseumMiniGame::CColiseumMiniGame()
 			#endif
 			if (m_pCrowdTex[i])
 			{
-				ftex_AddRenderTarget(m_pCrowdTex[i], CrowdCallback, TRUE, 30, FALSE, FALSE, (void *)i, TRUE, TRUE);
+				ftex_AddRenderTarget(m_pCrowdTex[i], CrowdCallback, TRUE, 30, FALSE, FALSE, (void *)(uintptr_t)i, TRUE, TRUE);
 				#if !FANG_PLATFORM_GC
 					ftex_StaggerRenderTarget(uStagger);
 				#endif
@@ -1664,7 +1664,7 @@ void CColiseumMiniGame::InitGame()
 	}
 
 	//Find all enemies & friendlies
-	fang_MemSet(m_pEnemies, 0, MAX_ENEMIES*4);
+	fang_MemSet(m_pEnemies, 0, sizeof(m_pEnemies));	// PC port: was MAX_ENEMIES*4
 	u32 i, j;
 	u32 nNumEntity = CEntity::GetInWorldCount();
 	m_nNumEnemies = 0;
@@ -2814,7 +2814,7 @@ BOOL CColiseumMiniGame::PeerDone( AIBehaviorReason_e eReason )
 	return bRetVal;
 }
 
-void CColiseumMiniGame::CheckTripWireEvents(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3)
+void CColiseumMiniGame::CheckTripWireEvents(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
 {
 	if (m_pColiseumMiniGame)
 	{

@@ -157,7 +157,7 @@ void CFDataPool::ReturnToPool( void *pHead, u32 nCount ) {
 		return;
 	}
 	// compute the index
-	nElementIndex = (u32)pHead - (u32)m_pPool;
+	nElementIndex = (u32)((uintptr_t)pHead - (uintptr_t)m_pPool);
 	nElementIndex /= m_nBytesPerElement;
 	FASSERT( nElementIndex < m_nTotalSize );
 	// compute the starting block index

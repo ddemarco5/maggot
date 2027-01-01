@@ -660,7 +660,7 @@ BOOL CFMeshInst::AllocInstArrays( BOOL bNoMemAlloc )
 				if ( m_nCreatedPartsMask & (1 << m_pMesh->pBoneArray[i].nPartID) )
 				{
 					// We only assign a matrix to the bones that will be used
-					m_apBoneMtxPalette[i] = ((CFMtx43A *)( (u32)m_apBoneMtxPalette + nByteCount )) + nMatrixIdx;
+					m_apBoneMtxPalette[i] = ((CFMtx43A *)( (uintptr_t)m_apBoneMtxPalette + nByteCount )) + nMatrixIdx;
 					m_apBoneMtxPalette[i]->Identity();
 					nMatrixIdx++;
 				}

@@ -24,6 +24,8 @@
 #include <stdio.h>
 #include <extras.h> //for _wcsicmp
 #include <wchar.h>
+#else
+#include <stddef.h>	// PC port: uintptr_t and offsetof. <stdint.h> clashes with amx.h
 #endif
 // Define these to control which definitions should not be defined:
 //

@@ -189,7 +189,7 @@ BOOL CBotTalkInst::Start( CBot *pBotToRun, BotTalkInstDoneCallback_t* pfcnTalkDo
 	
 	// Check to see if we should trigger an event.
 	if( IsTriggerEventStart() ) {
-		CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, 0, (u32)(m_pBotTarget), 0);
+		CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, 0, (uintptr_t)(m_pBotTarget), 0);
 	}
 
 	//automatically duck the audio and music if this sound
@@ -280,7 +280,7 @@ void CBotTalkInst::Work() {
 			{
 				// It's an animation.
 				u32 uAnimSlot = pCurBTA->m_uData4;
-				u32 uAnimInstIdx = pCurBTA->m_uData2;
+				u32 uAnimInstIdx = (u32)pCurBTA->m_uData2;
 				m_pBotTarget->UserAnim_Attach(uAnimSlot, &m_paAnimInst[uAnimInstIdx]);
 
 				u32 nBonesDriven = m_pTalkData->DrivesBones();
@@ -399,7 +399,7 @@ void CBotTalkInst::Work() {
 				if ( level_GetStreamingSpeechAudioStream() )
 				{
 					SetWaitingForStreamLoad(TRUE);
-					pCurBTA->m_uData3 = (u32)level_GetStreamingSpeechAudioStream();
+					pCurBTA->m_uData3 = (uintptr_t)level_GetStreamingSpeechAudioStream();
 				}
 #endif
 
@@ -494,7 +494,7 @@ BOOL CBotTalkInst::End( BOOL bCanStickAtEnd ) {
 
 		// Check to see if we should trigger an event.
 		if( IsTriggerEventEnd() ) {
-			CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, (u32)(m_pBotTarget), 0, 1);
+			CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, (uintptr_t)(m_pBotTarget), 0, 1);
 		}
 		
 		// Check to see if we should give the player a chip.
@@ -855,7 +855,7 @@ void CTalkInst::Work() {
 			{
 				// It's an animation.
 				u32 uAnimSlot = pCurBTA->m_uData4;
-				u32 uAnimInstIdx = pCurBTA->m_uData2;
+				u32 uAnimInstIdx = (u32)pCurBTA->m_uData2;
 				m_pAnimCombiner->AttachToTap( m_panTapIds[uAnimSlot], &m_paAnimInst[uAnimInstIdx]);
 
 /*  Bone masking
@@ -958,7 +958,7 @@ void CTalkInst::Work() {
 				if ( level_GetStreamingSpeechAudioStream() )
 				{
 					SetWaitingForStreamLoad(TRUE);
-					pCurBTA->m_uData3 = (u32)level_GetStreamingSpeechAudioStream();
+					pCurBTA->m_uData3 = (uintptr_t)level_GetStreamingSpeechAudioStream();
 				}
 #endif
 				break;

@@ -78,8 +78,9 @@
 #define FMATH_CLEARBIT( nVar, nBit )		FMATH_CLEARBITMASK( nVar, 1 << (nBit) )
 #define FMATH_WRITEBIT( bSet, nVar, nMask )	{ if( bSet ) { FMATH_SETBITMASK( nVar, nMask ); } else { FMATH_CLEARBITMASK( nVar, nMask ); } }
 
-// nAlign must be a power of two.
-#define FMATH_BYTE_ALIGN_DOWN( nAddress, nAlign )	( (nAddress) & ~( (nAlign) - 1 ) )
+// nAlign must be a power of two. The ?: only makes it as wide as nAddress. Without that, a 32-bit
+// nAlign would clear the upper half of a 64-bit address.
+#define FMATH_BYTE_ALIGN_DOWN( nAddress, nAlign )	( (nAddress) & ~( ( 1 ? (nAlign) : (nAddress) ) - 1 ) )
 #define FMATH_BYTE_ALIGN_UP( nAddress, nAlign )		FMATH_BYTE_ALIGN_DOWN( (nAddress) + (nAlign) - 1, nAlign )
 
 

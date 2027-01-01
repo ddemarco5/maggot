@@ -51,8 +51,8 @@ typedef enum
 
 typedef struct
 {
-	u32 DX8ONLY_ohWnd;						// [DX8] Handle of window                 [else] ignore.
-	u32 DX8ONLY_ohInstance;					// [DX8] HInstance of app                 [else] ignore.
+	uintptr_t DX8ONLY_ohWnd;						// [DX8] Handle of window                 [else] ignore.
+	uintptr_t DX8ONLY_ohInstance;					// [DX8] HInstance of app                 [else] ignore.
 	FPadio_InputEmulationPlatform_e DX8ONLY_uInputEmulationPlatform;
 											// [DX8] 0: Off, 1: Xbox, 2: GC           [else] ignore.
 	u32 *DX8ONLY_pauInputEmulationMap;		// [DX8] NULL: Off, else: ptr to map      [else] ignore.

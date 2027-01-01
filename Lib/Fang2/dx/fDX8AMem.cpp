@@ -150,12 +150,12 @@ u32 famem_GetFreeAMEMBytes( FAmem_Type_e nType )
 	if ( nType == FAMEM_TYPE_FAST )
 	{
 		// Calculate the free fast AMEM
-		nFree = _nAMEMFastAllocated - ((u32)_pAMEMFastCurrentHWM - (u32)_pAMEMFastMemory);
+		nFree = _nAMEMFastAllocated - (u32)((uintptr_t)_pAMEMFastCurrentHWM - (uintptr_t)_pAMEMFastMemory);
 	}
 	else if ( nType == FAMEM_TYPE_SLOW )
 	{
 		// Until we actually have slow amem, all queries will use the fast amem
-		nFree = _nAMEMFastAllocated - ((u32)_pAMEMFastCurrentHWM - (u32)_pAMEMFastMemory);
+		nFree = _nAMEMFastAllocated - (u32)((uintptr_t)_pAMEMFastCurrentHWM - (uintptr_t)_pAMEMFastMemory);
 	}
 	else
 	{
@@ -177,7 +177,7 @@ static void _FreeHeapAllocation( _MemAlloc_t *pAlloc )
 
 	if ( pAlloc->nType == FAMEM_TYPE_FAST )
 	{
-		u32 nIndex = ((u32)pAlloc - (u32)_paFastHeapAllocations) / sizeof(_MemAlloc_t);
+		u32 nIndex = (u32)((uintptr_t)pAlloc - (uintptr_t)_paFastHeapAllocations) / sizeof(_MemAlloc_t);
 		pAlloc->bFreed = TRUE;
 
 		// If this memory was on the top of the heap, we can collapse the high water mark
@@ -275,7 +275,7 @@ BOOL CFAMemAccessor::Init( u32 nAMemSize, FAmem_Type_e nType )
 		_nAllocationKey++;
 
 		// Modify current high-water mark
-		_pAMEMFastCurrentHWM = (void *)FMATH_BYTE_ALIGN_UP( ((u32)_pAMEMFastCurrentHWM + nAMemSize ), 32 );
+		_pAMEMFastCurrentHWM = (void *)FMATH_BYTE_ALIGN_UP( ((uintptr_t)_pAMEMFastCurrentHWM + nAMemSize ), 32 );
 	}
 	else if ( nType == FAMEM_TYPE_SLOW )
 	{
@@ -300,7 +300,7 @@ BOOL CFAMemAccessor::Init( u32 nAMemSize, FAmem_Type_e nType )
 		_nAllocationKey++;
 
 		// Modify current high-water mark
-		_pAMEMFastCurrentHWM = (void *)FMATH_BYTE_ALIGN_UP( ((u32)_pAMEMFastCurrentHWM + nAMemSize ), 32 );
+		_pAMEMFastCurrentHWM = (void *)FMATH_BYTE_ALIGN_UP( ((uintptr_t)_pAMEMFastCurrentHWM + nAMemSize ), 32 );
 	}
 	else
 	{
@@ -321,7 +321,7 @@ FAmem_Error_e CFAMemAccessor::Write( u32 nLocation, const void *pSourceData, u32
 	FASSERT( m_nType >= 0 && m_nType < FAMEM_TYPE_COUNT );
 
 	// FMem operations must be multiples of 32 bytes
-	if ( (nSize & 31) || ((u32)pSourceData & 31) || (nLocation & 31) )
+	if ( (nSize & 31) || ((uintptr_t)pSourceData & 31) || (nLocation & 31) )
 	{
 		FASSERT_NOW;
 		return FAMEM_ERROR_INVALID_ALIGNMENT;
@@ -371,7 +371,7 @@ FAmem_Error_e CFAMemAccessor::Read( u32 nLocation, void *pDest, u32 nSize, FAmem
 	FASSERT( m_nType >= 0 && m_nType < FAMEM_TYPE_COUNT );
 
 	// FMem operations must be multiples of 32 bytes
-	if ( (nSize & 31) || ((u32)pDest & 31) || (nLocation & 31) )
+	if ( (nSize & 31) || ((uintptr_t)pDest & 31) || (nLocation & 31) )
 	{
 		FASSERT_NOW;
 		return FAMEM_ERROR_INVALID_ALIGNMENT;

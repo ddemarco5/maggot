@@ -3965,7 +3965,7 @@ BOOL CVehicleSentinel::CheckpointSave( void )
 	// save parent class data
 	CVehicle::CheckpointSave();
 
-	CFCheckPoint::SaveData( (u32&) m_pDriverBot );
+	CFCheckPoint::SavePointer( m_pDriverBot );
 	CFCheckPoint::SaveData( m_fTurretAngleWS );
 	CFCheckPoint::SaveData( m_fTurretUnitRot );
 	CFCheckPoint::SaveData( m_fCannonElevation );
@@ -3984,7 +3984,7 @@ void CVehicleSentinel::CheckpointRestore( void )
 	// load parent class data
 	CVehicle::CheckpointRestore();
 
-	CFCheckPoint::LoadData( (u32&) m_pDriverBot );
+	CFCheckPoint::LoadPointer( m_pDriverBot );
 	CFCheckPoint::LoadData( m_fTurretAngleWS );
 	CFCheckPoint::LoadData( m_fTurretUnitRot );
 	CFCheckPoint::LoadData( m_fCannonElevation );

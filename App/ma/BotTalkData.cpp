@@ -173,7 +173,7 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 		
 		case BOT_TALK_CSV_ACTION_TYPE_SOUND:
 			// It's a sound.
-			pCurBTA->m_uData2 = (u32)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 3, eVarType));
+			pCurBTA->m_uData2 = (uintptr_t)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 3, eVarType));
 			pCurBTA->m_uData3 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 4, eVarType)));
 			pCurBTA->m_uData4 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 5, eVarType)));
 
@@ -184,13 +184,13 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 			{
 				DEVPRINTF("CBotTalkData::LoadFromFile() : Error in file '%s', invalid wave name '%s'.\n", pszFileName, pszWaveName);
 			}
-			pCurBTA->m_uData2 = (u32)hWave;
+			pCurBTA->m_uData2 = (uintptr_t)hWave;
 
 			break;
 
 		case BOT_TALK_CSV_ACTION_TYPE_STREAM:
 			// It's a streamed audio clip.
-			pCurBTA->m_uData2 = (u32)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 3, eVarType));
+			pCurBTA->m_uData2 = (uintptr_t)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 3, eVarType));
 			pCurBTA->m_uData3 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 4, eVarType)));
 			pCurBTA->m_uData4 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 5, eVarType)));
 
@@ -203,7 +203,7 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 			if ((fp = ffile_Open( pszStreamName, FFILE_OPEN_RONLY, TRUE)!= FFILE_INVALID_HANDLE))
 			{	//file exists!
 				ffile_Close(fp);
-				pCurBTA->m_uData2 = (u32)(gstring_Main.AddString(pszStreamName));
+				pCurBTA->m_uData2 = (uintptr_t)(gstring_Main.AddString(pszStreamName));
 			}
 			else
 			{
@@ -241,13 +241,13 @@ BOOL CBotTalkData::LoadFromFile( cchar *pszFileName ) {
 				DEVPRINTF("CBotTalkData::LoadFromFile() '%s' file specifies null stream!", pszFileName);
 				FASSERT(0);
 			}
-			pCurBTA->m_uData2 = (u32)gstring_Main.AddString( pszStreamName );
+			pCurBTA->m_uData2 = (uintptr_t)gstring_Main.AddString( pszStreamName );
 #endif				
 			break;
 	
 		case BOT_TALK_CSV_ACTION_TYPE_SFX:
 			// It's a sound FX handle.
-			pCurBTA->m_uData2 = (u32)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 3, eVarType));
+			pCurBTA->m_uData2 = (uintptr_t)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 3, eVarType));
 			pCurBTA->m_uData3 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 4, eVarType)));
 			pCurBTA->m_uData4 = (u32)(*(f32 *)(fgamedata_GetPtrToFieldData(hTableActionList, nIndex + 5, eVarType)));
 

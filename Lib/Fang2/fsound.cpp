@@ -319,7 +319,7 @@ BOOL CFSoundGroup::_BuildGroup( CFSoundGroup **ppGroup, cchar *pszSoundFile, FGa
 
 	fmem_ReleaseFrame( MemFrame );
 
-	*ppGroup = (CFSoundGroup *)( (u32)(pGroup + 1) + nEntryCount*sizeof(CFSoundInfo) );
+	*ppGroup = (CFSoundGroup *)( (uintptr_t)(pGroup + 1) + nEntryCount*sizeof(CFSoundInfo) );
 
 	return TRUE;
 
@@ -380,7 +380,7 @@ CFSoundGroup *CFSoundGroup::_FindGroup( cchar *pszGroupName ) {
 
 		// Step to the next group...
 
-		pGroup = (CFSoundGroup *)( (u32)pGroup + sizeof(CFSoundGroup) + pGroup->m_nSoundInfoCount*sizeof(CFSoundInfo) );
+		pGroup = (CFSoundGroup *)( (uintptr_t)pGroup + sizeof(CFSoundGroup) + pGroup->m_nSoundInfoCount*sizeof(CFSoundInfo) );
 	}
 
 	return NULL;
@@ -398,7 +398,7 @@ CFSoundInfo *CFSoundGroup::GetSoundInfo( CFSoundGroup *pGroup, u32 nSoundInfoInd
 		return NULL;
 	}
 
-	return ((CFSoundInfo *)( (u32)( pGroup + 1 ) ));
+	return ((CFSoundInfo *)( (uintptr_t)( pGroup + 1 ) ));
 }
 
 
@@ -424,7 +424,7 @@ CFSoundInfo *CFSoundGroup::GetRandomSoundInfo( CFSoundGroup *pGroup, CFSoundInfo
 		return NULL;
 	}
 
-	CFSoundInfo *pSoundInfo = ((CFSoundInfo *)( (u32)( pGroup + 1 ) ));
+	CFSoundInfo *pSoundInfo = ((CFSoundInfo *)( (uintptr_t)( pGroup + 1 ) ));
 
 	if( pGroup->m_nSoundInfoCount > 1 ) {
 		// More than one sound info to choose from...

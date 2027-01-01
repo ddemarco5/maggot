@@ -53,7 +53,7 @@ FINLINE void *flinklist_GetNext( const FLinkRoot_t *pLinkRoot, const void *pStru
 
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
-		pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 		return flinklist_GetStructurePointer( pLinkRoot, pLink->pNextLink );
 	} else {
 		return flinklist_GetHead( pLinkRoot );
@@ -67,7 +67,7 @@ FINLINE void *flinklist_GetPrev( const FLinkRoot_t *pLinkRoot, const void *pStru
 
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
-		pLink = (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		pLink = (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 		return flinklist_GetStructurePointer( pLinkRoot, pLink->pPrevLink );
 	} else {
 		return flinklist_GetTail( pLinkRoot );
@@ -76,9 +76,9 @@ FINLINE void *flinklist_GetPrev( const FLinkRoot_t *pLinkRoot, const void *pStru
 
 // Returns a pointer to the structure at the head of the list.
 FINLINE void *flinklist_GetHead( const FLinkRoot_t *pLinkRoot ) {
-	s32 nHeadAddress;
+	uintptr_t nHeadAddress;
 
-	nHeadAddress = (s32)pLinkRoot->pHeadLink;
+	nHeadAddress = (uintptr_t)pLinkRoot->pHeadLink;
 	if( nHeadAddress ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		return (void *)( nHeadAddress - pLinkRoot->nStructOffset );
@@ -89,9 +89,9 @@ FINLINE void *flinklist_GetHead( const FLinkRoot_t *pLinkRoot ) {
 
 // Returns a pointer to the structure at the tail of the list.
 FINLINE void *flinklist_GetTail( const FLinkRoot_t *pLinkRoot ) {
-	s32 nTailAddress;
+	uintptr_t nTailAddress;
 
-	nTailAddress = (s32)pLinkRoot->pTailLink;
+	nTailAddress = (uintptr_t)pLinkRoot->pTailLink;
 	if( nTailAddress ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
 		return (void *)( nTailAddress - pLinkRoot->nStructOffset );
@@ -104,7 +104,7 @@ FINLINE void *flinklist_GetTail( const FLinkRoot_t *pLinkRoot ) {
 FINLINE FLink_t *flinklist_GetLinkPointer( const FLinkRoot_t *pLinkRoot, const void *pStructure ) {
 	if( pStructure ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
-		return (FLink_t *)( (s32)pStructure + pLinkRoot->nStructOffset );
+		return (FLink_t *)( (uintptr_t)pStructure + pLinkRoot->nStructOffset );
 	} else {
 		return NULL;
 	}
@@ -114,7 +114,7 @@ FINLINE FLink_t *flinklist_GetLinkPointer( const FLinkRoot_t *pLinkRoot, const v
 FINLINE void *flinklist_GetStructurePointer( const FLinkRoot_t *pLinkRoot, const FLink_t *pLink ) {
 	if( pLink ) {
 		LINKLIST_VALIDATE_INTEGRITY( pLinkRoot );
-		return (void *)( (s32)pLink - pLinkRoot->nStructOffset );
+		return (void *)( (uintptr_t)pLink - pLinkRoot->nStructOffset );
 	} else {
 		return NULL;
 	}

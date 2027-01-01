@@ -2589,7 +2589,7 @@ void CBotJumper::_GunWork( void ) {
 				}
 
 				CFXStreamerEmitter::EmitPoint( m_aGunStreamerPool[i] );
-				tracer_AddExtraParamsToLastTracer( _TracerMovedCB, (void*)i );
+				tracer_AddExtraParamsToLastTracer( _TracerMovedCB, (void*)(uintptr_t)i );
 
 				m_aGunStreamerMtxPool[i].m_vFront = m_TracerDef.UnitDir_WS;
 				m_aGunStreamerMtxPool[i].m_vRight.CrossYWithVec( m_aGunStreamerMtxPool[i].m_vFront );
@@ -2656,7 +2656,7 @@ void CBotJumper::_TracerKilledCallback( TracerDef_t *pTracerDef, TracerKillReaso
 
 
 void CBotJumper::_TracerMovedCB( void* pUserData, const CFVec3A& NewPos_WS, BOOL bDied ) {
-	u32 uStreamerID = (u32)pUserData;
+	u32 uStreamerID = (u32)(uintptr_t)pUserData;
 	f32 fVal;
 
 	FASSERT( uStreamerID < m_BotInfo_Jumper.uMaxTracers );

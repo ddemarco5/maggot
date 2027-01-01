@@ -2536,7 +2536,7 @@ static void _StuffRuleSet_Rat0Data(	CAIMemoryLarge* pMem,
 {
 	FASSERT(pMem);
 	u8 *pBuff = (u8*) &(pMem->m_uSmallData);
-	pBuff = pMem->PokeU32(pBuff, (u32) pVehicleSpline);				//2
+	pBuff = pMem->PokePtr(pBuff, pVehicleSpline);				//2
 	pBuff = pMem->PokeU16(pBuff, uVehicleSplinePoint);			//2
 	pBuff = pMem->PokeU16(pBuff, eRat0RuleSetState);			//2
 	pBuff = pMem->PokeS16(pBuff, nRequestPathRetryCount);		//2
@@ -2552,7 +2552,7 @@ static void _ExtractRuleSet_Rat0Data(	CAIMemoryLarge* pMem,
 {
 	FASSERT(pMem && puVehicleSplinePoint && peRat0RuleSetState && pnRequestPathRetryCount && ppVehicleSpline);
 	u8 *pBuff = (u8*) &(pMem->m_uSmallData);
-	pBuff = pMem->PeekU32(pBuff, (u32*) ppVehicleSpline);				//2
+	pBuff = pMem->PeekPtr(pBuff, ppVehicleSpline);				//2
 	pBuff = pMem->PeekU16(pBuff, puVehicleSplinePoint);			//2
 	pBuff = pMem->PeekU16(pBuff, peRat0RuleSetState);			//2
 	pBuff = pMem->PeekS16(pBuff, pnRequestPathRetryCount);		//2

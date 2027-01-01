@@ -23,7 +23,7 @@
 
 #define CUTSCENE_INVALID_HANDLE -1
 
-typedef u32 cutscene_Handle_t;
+typedef uintptr_t cutscene_Handle_t;
 
 
 extern BOOL cutscene_InitSystem( void );

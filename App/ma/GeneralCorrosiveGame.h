@@ -166,12 +166,12 @@ private:
 	///////////////
 	// Callbacks //
 	///////////////
-	static void _TripwireEventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
-	static void _PossessEventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
-	static void _SwitchEventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
-	static void _DestructEventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
-	BOOL _GlitchHintLocEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, u32 uEventData1 );
-	BOOL _CorrosiveAttackBridgeEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, u32 uEventData1 );
+	static void _TripwireEventCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
+	static void _PossessEventCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
+	static void _SwitchEventCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
+	static void _DestructEventCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
+	BOOL _GlitchHintLocEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, uintptr_t uEventData1 );
+	BOOL _CorrosiveAttackBridgeEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, uintptr_t uEventData1 );
 	BOOL _CommandPeerIfGlitchInTrenches( void ); 
 
 	static void _CollectableCallback( CollectableType_e eType, CBot *pPickupBot );

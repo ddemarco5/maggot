@@ -2538,7 +2538,7 @@ FTextError_e ftext_Load( FDataFntFile_Handle_t ohFont, cchar *pszName )
 	}
 
 	ohTempDiffFrame2 = fres_GetFrame();
-	uTotalBytesAllocatedTexture += ( (u32)ohTempDiffFrame1 - (u32)ohTempDiffFrame2 );
+	uTotalBytesAllocatedTexture += (u32)( (uintptr_t)ohTempDiffFrame1 - (uintptr_t)ohTempDiffFrame2 );
 	//
 	////
 

@@ -104,7 +104,7 @@ BOOL CFHashTable::InitTable( u32 nSizeOfOb, u32 nTotalDataBytes,
 		m_pAvailDataOb = m_pHeadOb;
 	}
 	// our optimization vars
-	m_n32BitHeadAddress = (u32)m_pHeadOb;
+	m_n32BitHeadAddress = (uintptr_t)m_pHeadOb;
 	m_pEndOfMemRange = &m_pHeadOb[m_nTotalDataBytes];
 	m_bUse32BitCompare = (m_nSizeOfOb & 0x3) ? FALSE : TRUE;
 	m_nCompareIterations = (m_bUse32BitCompare) ? m_nSizeOfOb >> 2 : m_nSizeOfOb;
@@ -281,13 +281,13 @@ s32 CFHashTable::ComputeByteOffsetFromHead( u8 *pOb ) {
 	if( !m_bInitialized || !pOb ) {
 		return -1;
 	}
-	u32 n32BitObAddress = (u32)pOb;
+	uintptr_t n32BitObAddress = (uintptr_t)pOb;
 	if( (n32BitObAddress < m_n32BitHeadAddress) ||
-		(n32BitObAddress >= (u32)m_pEndOfMemRange) ) {
+		(n32BitObAddress >= (uintptr_t)m_pEndOfMemRange) ) {
 		// pointer is outside of our range
 		return -1;
 	}
-	s32 nOffset = n32BitObAddress - m_n32BitHeadAddress;
+	s32 nOffset = (s32)(n32BitObAddress - m_n32BitHeadAddress);
 
 	return nOffset; 
 }

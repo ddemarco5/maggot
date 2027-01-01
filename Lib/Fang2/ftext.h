@@ -38,7 +38,7 @@
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-typedef u32 FTextAreaHandle_t;
+typedef uintptr_t FTextAreaHandle_t;
 
 typedef enum
 {

@@ -253,7 +253,7 @@ public:
 	
 	cchar *GetName( void );
 	
-	u32 m_uData; // DO NOT MODIFY UNLESS YOU KNOW WHAT YOU'RE DOING.
+	uintptr_t m_uData; // DO NOT MODIFY UNLESS YOU KNOW WHAT YOU'RE DOING.
 
 protected:
 
@@ -278,8 +278,8 @@ typedef struct {
 	u32 uPriorityLimits;	// Can be 0.
 	FAudio_PriorityLimit_t *paoPriorityLimits; // Pointer to an array of uPriorityLimits elements. Can be NULL.
 
-	u32 DX8ONLY_ohWnd;		// [DX8] Handle of window. [else] ignored.
-	u32 DX8ONLY_ohInstance;	// [DX8] HInstance of app. [else] ignored.
+	uintptr_t DX8ONLY_ohWnd;		// [DX8] Handle of window. [else] ignored.
+	uintptr_t DX8ONLY_ohInstance;	// [DX8] HInstance of app. [else] ignored.
 } FAudio_Init_t;
 
 typedef struct {

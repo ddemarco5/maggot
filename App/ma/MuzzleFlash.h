@@ -35,7 +35,7 @@ class CMuzzleFlash;
 class CFWorldLightItem;
 
 
-typedef s32 MuzzleFlash_GroupHandle_t;
+typedef uintptr_t MuzzleFlash_GroupHandle_t;
 
 #define MUZZLEFLASH_NULLGROUPHANDLE		((MuzzleFlash_GroupHandle_t)NULL)
 

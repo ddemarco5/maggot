@@ -133,7 +133,7 @@ static void _SavePlayerPossession( s32 nCheckpoint )
 	for( nIndex = 0; nIndex < CPlayer::m_nPlayerCount; nIndex++ )
 	{
 		FASSERT( Player_aPlayer[ nIndex ].m_pEntityCurrent );
-		CFCheckPoint::SaveData( (u32&) Player_aPlayer[ nIndex ].m_pEntityCurrent );
+		CFCheckPoint::SavePointer( Player_aPlayer[ nIndex ].m_pEntityCurrent );
 		CFCheckPoint::SaveData( Player_aPlayer[ nIndex ].m_pEntityCurrent->GetArmorModifier() );
 	}
 }
@@ -150,7 +150,7 @@ static void _RestorePlayerPossession( s32 nCheckpoint )
 
 	for( nIndex = 0; nIndex < CPlayer::m_nPlayerCount; nIndex++ )
 	{
-		CFCheckPoint::LoadData( (u32&) pPlayerEntityCurrent[ nIndex ] );
+		CFCheckPoint::LoadPointer( pPlayerEntityCurrent[ nIndex ] );
 		CFCheckPoint::LoadData( fPossessedArmorModifier[ nIndex ] );
 	}
 

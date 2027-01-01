@@ -49,7 +49,7 @@ private:
 	CSpaceDock() {};
 	~CSpaceDock() {};
 
-	static void _EventCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+	static void _EventCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 
 	static void _InitCraneCam();
 	static void _CalcCraneCam();
@@ -77,7 +77,7 @@ private:
 
 	//////////////////////////////////////////////////////////////////////
 	//
-	static u32 s_hEventListener;
+	static uintptr_t s_hEventListener;
 	//
 	//////////////////////////////////////////////////////////////////////
 
@@ -143,7 +143,7 @@ private:
 	
 	//////////////////////////////////////////////////////////////////////
 	// Glitch turn around test
-//	static void _TurnAroundCallback(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+//	static void _TurnAroundCallback(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 //	static CEntity *s_pETrigger;
 
 } FCLASS_NOALIGN_SUFFIX;

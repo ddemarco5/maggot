@@ -488,17 +488,17 @@ static void _DestroyAllEmittersFromABank( FAudio_BankHandle_t hBank );
 // bank: [ 2 * index ] the wave as it is, [ 2 * index + 1 ] a mono wave copied to
 // both channels. The table sits after the bank's PCM (see _BankLoadCallback).
 static ALuint *_ALWaveBufferTable( const FDataWvbFile_Bank_t *poBank ) {
-	return (ALuint *)( ( (u32)poBank->pData + poBank->uDataLength + 3 ) & ~3 );
+	return (ALuint *)( ( (uintptr_t)poBank->pData + poBank->uDataLength + 3 ) & ~3 );
 }
 
 static const FDX8Data_WaveFormatEx_t *_WaveFormat( const FDataWvbFile_Wave_t *poWave ) {
 	const FDataWvbFile_Bank_t *poBank = (const FDataWvbFile_Bank_t *)poWave->oBankHandle;
-	return (const FDX8Data_WaveFormatEx_t *)( (u32)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
+	return (const FDX8Data_WaveFormatEx_t *)( (uintptr_t)poBank->pData + ( poWave->uIndex * sizeof( FDX8Data_WaveFormatEx_t ) ) );
 }
 
 static const void *_WavePcm( const FDataWvbFile_Wave_t *poWave ) {
 	const FDataWvbFile_Bank_t *poBank = (const FDataWvbFile_Bank_t *)poWave->oBankHandle;
-	return (const void *)( (u32)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset );
+	return (const void *)( (uintptr_t)poBank->pData + ( poBank->uWaves * sizeof( FDX8Data_WaveFormatEx_t ) ) + poWave->uOffset );
 }
 
 static ALuint _ALWaveBuffer( const FDataWvbFile_Wave_t *poWave, BOOL bStereoCopy ) {
@@ -1448,9 +1448,7 @@ void faudio_Uninstall( void )
 
 } // faudio_Uninstall
 
-// PC port: these have no pointers, so they are the same in the file (fdisc_sound.h) and in memory.
-static_assert( sizeof( FDataWvbFile_Wave_t ) == sizeof( FDiscWave ), "fdisc_sound.h is wrong" );
-static_assert( offsetof( FDataWvbFile_Wave_t, fFreqHz ) == offsetof( FDiscWave, fHertz ), "fdisc_sound.h is wrong" );
+// PC port: this has no pointers, so it is the same in the file (fdisc_sound.h) and in memory.
 static_assert( sizeof( FDX8Data_WaveFormatEx_t ) == sizeof( FDiscWaveFormat ), "fdisc_sound.h is wrong" );
 
 static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName )
@@ -1548,8 +1546,21 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	fang_MemZero( poBankDestination, sizeof( FDataWvbFile_Bank_t ) );
 	fang_MemCopy( poBankDestination->szName, oDisc.pHeader->szName, sizeof( poBankDestination->szName ) );
-	fang_MemCopy( poWaveDestination, oDisc.pWaves, uWaves * sizeof( FDataWvbFile_Wave_t ) );
 	poBankDestination->uWaves = uWaves;
+
+	// PC port: a wave has 32 bits for its bank handle in the file, and the size of a pointer in memory.
+	for( uIndex = 0; uIndex < uWaves; ++uIndex )
+	{
+		fang_MemCopy( poWaveDestination[ uIndex ].szName, oDisc.pWaves[ uIndex ].szName, sizeof( poWaveDestination[ uIndex ].szName ) );
+		poWaveDestination[ uIndex ].uLength          = oDisc.pWaves[ uIndex ].nBytes;
+		poWaveDestination[ uIndex ].uOffset          = oDisc.pWaves[ uIndex ].nOffset;
+		poWaveDestination[ uIndex ].oBankHandle      = FAUDIO_INVALID_HANDLE;
+		poWaveDestination[ uIndex ].uIndex           = oDisc.pWaves[ uIndex ].nIndex;
+		poWaveDestination[ uIndex ].fLengthInSeconds = oDisc.pWaves[ uIndex ].fSeconds;
+		poWaveDestination[ uIndex ].nNumChannels     = oDisc.pWaves[ uIndex ].nChannels;
+		poWaveDestination[ uIndex ].nFlags           = oDisc.pWaves[ uIndex ].nFlags;
+		poWaveDestination[ uIndex ].fFreqHz          = oDisc.pWaves[ uIndex ].fHertz;
+	}
 	//
 	////
 
@@ -2597,7 +2608,7 @@ BOOL faudio_IsValidBankHandle( FAudio_BankHandle_t oBankHandle )
 		return FALSE;
 	}
 
-	if( ( FAUDIO_INVALID_HANDLE == oBankHandle ) || ( (u32)fres_GetFrame() > (u32)oBankHandle ) )
+	if( ( FAUDIO_INVALID_HANDLE == oBankHandle ) || ( (uintptr_t)fres_GetFrame() > (uintptr_t)oBankHandle ) )
 	{
 		return FALSE;
 	}
@@ -2626,7 +2637,7 @@ BOOL faudio_IsValidWaveHandle( FAudio_WaveHandle_t oWaveHandle )
 		return FALSE;
 	}
 
-	if( ( FAUDIO_INVALID_HANDLE == oWaveHandle ) || ( (u32)fres_GetFrame() > (u32)oWaveHandle ) )
+	if( ( FAUDIO_INVALID_HANDLE == oWaveHandle ) || ( (uintptr_t)fres_GetFrame() > (uintptr_t)oWaveHandle ) )
 	{
 		return FALSE;
 	}
@@ -2637,7 +2648,7 @@ BOOL faudio_IsValidWaveHandle( FAudio_WaveHandle_t oWaveHandle )
 
 	while( poBank )
 	{
-		poWave = (FDataWvbFile_Wave_t *)( (u32)poBank + sizeof( FDataWvbFile_Bank_t ) );
+		poWave = (FDataWvbFile_Wave_t *)( (uintptr_t)poBank + sizeof( FDataWvbFile_Bank_t ) );
 		for( uIndex = 0; uIndex < poBank->uWaves; ++uIndex, ++poWave )
 		{
 			if( poWave == (FDataWvbFile_Wave_t *)oWaveHandle )
@@ -4821,7 +4832,7 @@ static BOOL _StreamsInstall( u32 uMaxStreams ) {
 	for( u32 uIndex = 0; uIndex < uMaxStreams; ++uIndex ) {
 		_paoPcStreams[ uIndex ].poAudioStream = &_paoPcAudioStreams[ uIndex ];
 		_paoPcStreams[ uIndex ].hFile = INVALID_HANDLE_VALUE;
-		_paoPcAudioStreams[ uIndex ].m_uData = (u32)&_paoPcStreams[ uIndex ];
+		_paoPcAudioStreams[ uIndex ].m_uData = (uintptr_t)&_paoPcStreams[ uIndex ];
 	}
 
 	InitializeCriticalSection( &_oStreamLock );

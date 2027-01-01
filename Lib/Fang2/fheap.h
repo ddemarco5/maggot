@@ -142,8 +142,8 @@ public:
 protected:
 	BOOL m_bWeAlloced;		// TRUE if we allocated the memory, or FALSE if it was provided to us
 	u32 m_nHeapBytes;		// Total heap size in bytes (0=heap not initialized)
-	u32 m_anHeapExtents[2];	// [0]=start of heap, [1]=one byte past end of heap
-	u32 m_anHeap[2];		// [0]=lower, [1]=upper
+	uintptr_t m_anHeapExtents[2];	// [0]=start of heap, [1]=one byte past end of heap
+	uintptr_t m_anHeap[2];		// [0]=lower, [1]=upper
 };
 
 
@@ -158,7 +158,7 @@ FINLINE BOOL CFHeap::IsInit( void ) {
 FINLINE u32 CFHeap::GetFreeBytes( void ) {
 	FASSERT( m_nHeapBytes );
 
-	return (m_anHeap[1] - m_anHeap[0]);
+	return (u32)(m_anHeap[1] - m_anHeap[0]);
 }
 
 FINLINE FHeapFrame_t CFHeap::GetFrame( u32 nHeapNum ) {

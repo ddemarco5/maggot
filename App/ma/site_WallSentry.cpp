@@ -1170,7 +1170,7 @@ BOOL CWallSentry::CheckpointSave( void )
 {
 	f32 fAnimTime = m_pOwnerBot->m_Anim.BaseAnim_GetTime(ANIMTAP_POWER_DOWN);
 	f32 fControlValue = m_DeadAnim.BaseAnim_GetControlValue(ANIMCONTROL_POWER_DOWN);
-	CFCheckPoint::SaveData( (u32&) m_pActiveMesh );
+	CFCheckPoint::SavePointer( m_pActiveMesh );
 	CFCheckPoint::SaveData( (u32&) fAnimTime );
 	CFCheckPoint::SaveData( (u32&) fControlValue );
 	return TRUE;
@@ -1182,7 +1182,7 @@ void CWallSentry::CheckpointRestore( const CBotSiteWeapon::SiteWeaponData_t& rSi
 	CFWorldMesh *pWorldMesh;
 	f32 fAnimTime;
 	f32 fControlValue;
-	CFCheckPoint::LoadData( (u32&) pWorldMesh );
+	CFCheckPoint::LoadPointer( pWorldMesh );
 	CFCheckPoint::LoadData( (u32&) fAnimTime );
 	CFCheckPoint::LoadData( (u32&) fControlValue );
 	_SetNewWorldMesh(pWorldMesh);

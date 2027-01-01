@@ -2451,8 +2451,8 @@ BOOL game_InitLocalizedResources( void ) {
 	oAudioInit.uPriorityLimits    = 0;
 	oAudioInit.paoPriorityLimits  = NULL;
 	#if FANG_PLATFORM_WIN
-	oAudioInit.DX8ONLY_ohWnd      = (u32)fdx8vid_GetWindowHandle();
-	oAudioInit.DX8ONLY_ohInstance = (u32)FVid_Win.hInstance;
+	oAudioInit.DX8ONLY_ohWnd      = (uintptr_t)fdx8vid_GetWindowHandle();
+	oAudioInit.DX8ONLY_ohInstance = (uintptr_t)FVid_Win.hInstance;
 	#endif
 
 	if( Gameloop_bInstallAudio ) {

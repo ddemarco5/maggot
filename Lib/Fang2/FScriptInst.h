@@ -39,7 +39,7 @@ public:
 	BOOL Init( CFScript *pScript, void *pObject );
 	BOOL InitClone( CFScriptInst *pScriptInst, void *pObject );
 	BOOL OnInit();
-	BOOL OnEvent(u32 uWhichEvent, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+	BOOL OnEvent(u32 uWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 	BOOL Work();
 	BOOL OnEnd();
 	// Execute is not yet implemented.  It is a more general execution method than the above three.

@@ -581,7 +581,7 @@ public:
 	FINLINE void SetWalkable( BOOL bEnable )	{ (bEnable ? (m_nEntityFlags &= ~ENTITY_FLAG_NOT_WALKABLE) : (m_nEntityFlags |= ENTITY_FLAG_NOT_WALKABLE)); }
 
 	// Tripwire:
-	FINLINE BOOL IsTripwire( void ) const { return (BOOL)m_pTripwire; }
+	FINLINE BOOL IsTripwire( void ) const { return m_pTripwire != NULL; }
 	FINLINE BOOL IsTripwireArmed( void ) const { return m_pTripwire ? m_nEntityFlags & ENTITY_FLAG_TRIPWIRE_ARMED : FALSE; }
 	void ArmTripwire( BOOL bArm );
 

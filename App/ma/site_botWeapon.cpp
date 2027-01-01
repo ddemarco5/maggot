@@ -1676,7 +1676,7 @@ BOOL CBotSiteWeapon::CheckpointSave( void )
 	// save parent class data
 	CBot::CheckpointSave();
 
-	CFCheckPoint::SaveData( (u32&) m_pBotDef );
+	CFCheckPoint::SavePointer( m_pBotDef );
 	CFCheckPoint::SaveData(m_pData, sizeof(SiteWeaponData_t));
 	CFCheckPoint::SaveData( (u32&) m_fPowerOffOnTime );
 	m_pGun->CheckpointSave();
@@ -1698,7 +1698,7 @@ void CBotSiteWeapon::CheckpointRestore(void)
 
 	SiteWeaponData_t SiteData;
 
-	CFCheckPoint::LoadData( (u32&) m_pBotDef );
+	CFCheckPoint::LoadPointer( m_pBotDef );
 	CFCheckPoint::LoadData(&SiteData,sizeof(SiteWeaponData_t));
 	CFCheckPoint::LoadData( (u32&) m_fPowerOffOnTime );
 	m_pGun->CheckpointRestore(SiteData);

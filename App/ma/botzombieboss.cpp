@@ -2756,7 +2756,7 @@ void CBotZombieBoss::InflictDamage( CDamageData *pDamageData )
 						_PlaySnd(ZBOSS_SND_ROAR,CBotZombieBoss::START);
 						m_pBotInfo_MountAim->fMountYawBaseRevsPerSec = m_paFightLevels[m_uFightLevelIndex].fTurnSpeed;
 					}
-					CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("boss"), BOSS_CRITICAL_HIT, (u32) this,  (u32) m_uFightLevelIndex);
+					CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("boss"), BOSS_CRITICAL_HIT, (uintptr_t) this,  (u32) m_uFightLevelIndex);
 				}
 			}
 		}

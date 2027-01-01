@@ -1286,7 +1286,7 @@ void CPlayer::CreditKill( s32 nDeadPlayer, const CEntity* pWhat )
 
 	if (pWhat && m_nPlayerKillEntityEvent >=0)
 	{
-		CFScriptSystem::TriggerEvent(m_nPlayerKillEntityEvent, -1, (u32) m_pEntityCurrent, (u32) pWhat);
+		CFScriptSystem::TriggerEvent(m_nPlayerKillEntityEvent, -1, (uintptr_t) m_pEntityCurrent, (uintptr_t) pWhat);
 	}
 }
 

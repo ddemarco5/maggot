@@ -318,7 +318,7 @@ private:
 	static void MagnetFXCallback(void *pUserData, void *pSpd, CFVec3& vPos);
 	static void TvScreenCallback(void *pUserData);
 	static void CrowdCallback(void *pUserData);
-	static void CheckTripWireEvents(s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3);
+	static void CheckTripWireEvents(s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
 	static void HutDestroyedCallback(u32 nUserData);
 	static BOOL PeerDone( AIBehaviorReason_e eReason );
 	static void CorrosiveDamageCallback(void);

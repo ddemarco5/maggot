@@ -212,8 +212,8 @@ FCLASS_NOALIGN_PREFIX class CFStreamMgr : public CFBlockMgr
 				return FALSE;
 			}
 			
-			FASSERT( (u32)pDataPointer >= (u32)m_paAllocationHandles 
-						&& (u32)pDataPointer <(u32)m_paAllocationHandles + (sizeof( CFAllocHandle ) * m_nMaxHandles) );
+			FASSERT( (uintptr_t)pDataPointer >= (uintptr_t)m_paAllocationHandles 
+						&& (uintptr_t)pDataPointer <(uintptr_t)m_paAllocationHandles + (sizeof( CFAllocHandle ) * m_nMaxHandles) );
 						
 			return !!(((CFAllocHandle *)pDataPointer)->nFlags & CFAllocHandle::FLAG_IN_CACHE);
 		}
@@ -224,8 +224,8 @@ FCLASS_NOALIGN_PREFIX class CFStreamMgr : public CFBlockMgr
 				return NULL;
 			}
 			
-			FASSERT( (u32)pDataPointer >= (u32)m_paAllocationHandles 
-						&& (u32)pDataPointer <(u32)m_paAllocationHandles + (sizeof( CFAllocHandle ) * m_nMaxHandles) );
+			FASSERT( (uintptr_t)pDataPointer >= (uintptr_t)m_paAllocationHandles 
+						&& (uintptr_t)pDataPointer <(uintptr_t)m_paAllocationHandles + (sizeof( CFAllocHandle ) * m_nMaxHandles) );
 
 			CFAllocHandle *pHandle = (CFAllocHandle *)pDataPointer;
 			pHandle->nLastAccessFrame = FVid_nFrameCounter;

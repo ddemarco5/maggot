@@ -198,7 +198,7 @@ public:
 										f32 fQueryHeight,
 										CSearchResults* pResults,
 										u16 uSearchParams,
-										u32 uClientGuid)
+										uintptr_t uClientGuid)
 													{	m_StartLoc_WS = StartLoc_WS;
 														m_GoalLoc_WS = GoalLoc_WS;
 														m_fQueryWidth = fQueryWidth;
@@ -259,7 +259,7 @@ protected:
 	f32 m_fAvoidCost;
 	f32 m_fMaxDestinationFudge;
 	f32 m_fMaxJumpDist;
-	u32 m_uClientGuid;					//a Guid that the client can specify.  GraphSearcher can use this to block repetitive searches by stuck clients
+	uintptr_t m_uClientGuid;					//a Guid that the client can specify.  GraphSearcher can use this to block repetitive searches by stuck clients
 	CSearchResults* m_pResults;			//where the results of this search will be stored
 	u16 m_uStatus;	  					// Check this while graph searcher is working for various things defined by SEARCHSTATUS_* above
 	u16 m_uParams;						// Control the path finder

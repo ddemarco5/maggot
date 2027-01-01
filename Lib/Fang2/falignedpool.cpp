@@ -135,7 +135,7 @@ void *CFAlignedPool::GetElement() {
 			}
 			// ok, the nBitIndex'th Bit is not set, this is the first unused element
 			m_nNextSearchIndex = ComputeElementIndex( nBitMaskIndex, nBitIndex );
-			pElement = (void *)( (u32)m_paElements + ComputeByteOffset( m_nNextSearchIndex ) );
+			pElement = (void *)( (uintptr_t)m_paElements + ComputeByteOffset( m_nNextSearchIndex ) );
 			// mark the bitmask that this element is in use
 			FASSERT( !(*pnBitMask & (1<<nBitIndex)) );
 			FMATH_SETBIT( *pnBitMask, nBitIndex );
@@ -171,7 +171,7 @@ void CFAlignedPool::ReturnElement( void *pElement ) {
 	FASSERT( m_paElements );
 
 	// compute the index of pElement
-	u32 nIndex = (u32)pElement - (u32)m_paElements;
+	u32 nIndex = (u32)((uintptr_t)pElement - (uintptr_t)m_paElements);
 	nIndex >>= m_nShiftAmount;
 
 	FASSERT( nIndex < m_nNumElements );

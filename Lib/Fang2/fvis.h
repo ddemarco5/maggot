@@ -28,7 +28,7 @@
 #define FVIS_INVALID_VOLUME_ID	0xffff
 #define FVIS_INVALID_CELL_ID	0xffff
 #define FVIS_INVALID_NODE_ID	0xffff
-#define FVIS_INVALID_GEO_ID		(CFMeshInst *)0xffffffff
+#define FVIS_INVALID_GEO_ID		(CFMeshInst *)(uintptr_t)0xffffffff
 
 #define FVIS_MAX_PORTAL_VERTS					4
 #define FVIS_MAX_VOLUME_COUNT					1024

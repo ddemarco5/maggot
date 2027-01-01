@@ -132,6 +132,10 @@ public:
 	static BOOL LoadData( CFQuatA &rData );
 	static BOOL LoadData( CFMtx43A &rData );
 
+	// PC port: pointers were saved with SaveData( (u32 &)m_pThing ), which only keeps half of a 64-bit pointer.
+	template< class T > static BOOL SavePointer( T * const &rpPointer ) { return SaveData( (void *)&rpPointer, sizeof( T * ) ); }
+	template< class T > static BOOL LoadPointer( T *&rpPointer ) { return LoadData( (void *)&rpPointer, sizeof( T * ) ); }
+
 //----------------------------------------------------------------------------------------------------------------------------------
 // Private Functions:
 //----------------------------------------------------------------------------------------------------------------------------------

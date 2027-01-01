@@ -130,7 +130,7 @@ void CFMotionObj::End()
 	Pause();
 	if(m_bEndEventEnabled) 
 	{
-		CFScriptSystem::TriggerEvent(m_bEndEventEnabled, (u32)(this), 0, 0);
+		CFScriptSystem::TriggerEvent(m_bEndEventEnabled, (uintptr_t)(this), 0, 0);
 	} 
 	m_uFlags |= FLAG_DONE;
 }

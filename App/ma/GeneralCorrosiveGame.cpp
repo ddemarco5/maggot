@@ -1027,7 +1027,7 @@ void CGeneralCorrosiveGame::_CollectableCallback( CollectableType_e eType, CBot 
 }
 
 
-void CGeneralCorrosiveGame::_TripwireEventCallback( s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3 ) {
+void CGeneralCorrosiveGame::_TripwireEventCallback( s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3 ) {
 
 	// Decode the EventData parameters into more useful classes:
 
@@ -1053,7 +1053,7 @@ void CGeneralCorrosiveGame::_TripwireEventCallback( s32 nWhichEvent, u32 uUserDa
 
 
 // This function is used to detect when corrosive is unpossessed.  When he is, just power him down for good.
-void CGeneralCorrosiveGame::_PossessEventCallback( s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3 ) {
+void CGeneralCorrosiveGame::_PossessEventCallback( s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3 ) {
 	FASSERT( m_pGeneralCorrosiveGame );
 
 	// Decode the EventData parameters into more useful variables:
@@ -1087,7 +1087,7 @@ void CGeneralCorrosiveGame::_PossessEventCallback( s32 nWhichEvent, u32 uUserDat
 
 // This function is used to determine when the console switch is depressed.
 // When it gets a valid switch event, then kick off the corrosive button press animation 
-void CGeneralCorrosiveGame::_SwitchEventCallback( s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3 ) {
+void CGeneralCorrosiveGame::_SwitchEventCallback( s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3 ) {
 	FASSERT( m_pGeneralCorrosiveGame );
 
 	// Get the switch entity
@@ -1109,7 +1109,7 @@ void CGeneralCorrosiveGame::_SwitchEventCallback( s32 nWhichEvent, u32 uUserData
 // This function is invoked when we get a destruct event.
 // We want to look for when one of the crates containing our chips is destroyed.  When it is,
 // increase corrosives aggression and make him roar...
-void CGeneralCorrosiveGame::_DestructEventCallback( s32 nWhichEvent, u32 uUserData, u32 uEventData1, u32 uEventData2, u32 uEventData3 ) {
+void CGeneralCorrosiveGame::_DestructEventCallback( s32 nWhichEvent, uintptr_t uUserData, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3 ) {
 	FASSERT( m_pGeneralCorrosiveGame );
 
 	u32 i;
@@ -1161,7 +1161,7 @@ void CGeneralCorrosiveGame::_CorrosiveDamageCallback( void ) {
 
 // This function will evaluate the tripwire event and see if its interested in this event.  If it IS interested in this event
 // it will return true and further processing on this tripwire event will ceases...
-BOOL CGeneralCorrosiveGame::_GlitchHintLocEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, u32 uEventData1 ) {
+BOOL CGeneralCorrosiveGame::_GlitchHintLocEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, uintptr_t uEventData1 ) {
 
 	// First, we are only interested in tripwires that bots enter and exits...
 	if ( !( pTripperEntity->TypeBits() & ENTITY_BIT_BOT ) ) {
@@ -1214,7 +1214,7 @@ BOOL CGeneralCorrosiveGame::_GlitchHintLocEvaluateTripwireCallback( CEntity* pTr
 
 // This function will evaluate the tripwire event and see if its interested in this event.  If it IS interested in this event
 // it will return true and further processing on this tripwire event will ceases...
-BOOL CGeneralCorrosiveGame::_CorrosiveAttackBridgeEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, u32 uEventData1 ) {
+BOOL CGeneralCorrosiveGame::_CorrosiveAttackBridgeEvaluateTripwireCallback( CEntity* pTripwireEntity, CEntity* pTripperEntity, uintptr_t uEventData1 ) {
 
 	// First, we are only interested in tripwires that corrosive enters
 	if ( !( pTripperEntity->TypeBits() & ENTITY_BIT_BOTCORROSIVE ) ) {
@@ -1340,7 +1340,7 @@ void CGeneralCorrosiveGame::Save( s32 nCheckpointID ) {
 		m_pGeneralCorrosiveGame->m_hSaveData[ nCheckpointID ] = CFCheckPoint::CreateObjectDataHandle();
 
 		CFCheckPoint::SaveData( m_pGeneralCorrosiveGame->m_nChipsCollected );
-		CFCheckPoint::SaveData( (u32 &)m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
+		CFCheckPoint::SavePointer( m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
 		CFCheckPoint::SaveData( m_pGeneralCorrosiveGame->m_bGlitchInPossessionOfCorrosive );
 		CFCheckPoint::SaveData( m_pGeneralCorrosiveGame->m_nNumTimesCorrosiveHasBeenHit );
 		CFCheckPoint::SaveData( CCorrosiveCombat::GetAggressiveness() );
@@ -1354,7 +1354,7 @@ void CGeneralCorrosiveGame::Restore( s32 nCheckpointID ) {
 		CFCheckPoint::SetObjectDataHandle( m_pGeneralCorrosiveGame->m_hSaveData[ nCheckpointID ] );
 
 		CFCheckPoint::LoadData( m_pGeneralCorrosiveGame->m_nChipsCollected );
-		CFCheckPoint::LoadData( (u32 &)m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
+		CFCheckPoint::LoadPointer( m_pGeneralCorrosiveGame->m_pTrenchTripwireInfoGlitchIsInside );
 		CFCheckPoint::LoadData( m_pGeneralCorrosiveGame->m_bGlitchInPossessionOfCorrosive );
 		CFCheckPoint::LoadData( m_pGeneralCorrosiveGame->m_nNumTimesCorrosiveHasBeenHit );
 		CFCheckPoint::LoadData( fTempAggression );

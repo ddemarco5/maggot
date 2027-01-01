@@ -1128,7 +1128,7 @@ void CGenericWander::Work(void)
 														pMover->GetMinHeight(), //h
 														 &(m_SearchResults[m_uWanderFlags & WANDER_SEARCHRESULTTOGGLE]),
 														 uSearchParams,
-														 (u32) m_pBrain);
+														 (uintptr_t) m_pBrain);
 					m_SearchQuery.SetMaxJumpDist(GetBrain()->GetMaxJumpDist());
 					aimain_pGraphSearcher->SubmitQuery(&m_SearchQuery);
 					m_uStage = WANDERSTAGE_WAITINFOR_PATH;
@@ -1468,7 +1468,7 @@ void CGenericPatrol::Work(void)
 															 pMover->GetMinHeight(), //h
 															 &m_SearchResults,
 															 uSearchParams,
-															 (u32) m_pBrain);
+															 (uintptr_t) m_pBrain);
 						m_SearchQuery.SetFudgeDestDist(2.0f);
 						aimain_pGraphSearcher->SubmitQuery(&m_SearchQuery);
 						m_uPatrolStage = PATROLSTAGE_OFF_PATH_WAITINFOR_PATH;
@@ -1943,7 +1943,7 @@ void CGenericGoto::Work(void)
 															pMover->GetMinHeight(), //h
 															&m_SearchResults,
 															uSearchParams,
-															(u32) m_pBrain);
+															(uintptr_t) m_pBrain);
 
 					if (m_uFudgeDest)
 					{
@@ -2004,7 +2004,7 @@ void CGenericGoto::Work(void)
 					m_uThoughtFlags |= THOUGHTFLAG_GOAL_FAILED;	//This thought goal can be considered complete!!!!
 					if (m_uGotoFlags & GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END)
 					{
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (u32)(this->m_pBrain->GetAIMover()->GetEntity()), FALSE);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), FALSE);
 					}
 					pMover->MoveToward(pMover->GetLoc());	//while waiting, stay where you are.
 				}
@@ -2041,7 +2041,7 @@ void CGenericGoto::Work(void)
 					
 					if (m_uGotoFlags & GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END)
 					{
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (u32)(this->m_pBrain->GetAIMover()->GetEntity()), TRUE);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), TRUE);
 					}
 				}
 			}
@@ -2060,7 +2060,7 @@ void CGenericGoto::Work(void)
 					m_uThoughtFlags |= THOUGHTFLAG_GOAL_FAILED;	//This thought goal can be considered complete!!!!
 					if (m_uGotoFlags & GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END)
 					{
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (u32)(this->m_pBrain->GetAIMover()->GetEntity()), FALSE);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), FALSE);
 					}
 				}
 			}
@@ -2923,7 +2923,7 @@ void CGenericFollow::Work(void)
 													pMover->GetMinHeight(),	//f32 fQueryHeight,
 													pFreeResults,//CSearchResults* pResults,
 													uSearchParams,	//u16 uSearchParams,
-													(u32) m_pBrain);//u32 uClientGuid
+													(uintptr_t) m_pBrain);//u32 uClientGuid
 					f32 fFudgeDist = 5.0f;
 
 					if (1)//aiutils_CanEntityFly(pMover->GetEntity()))

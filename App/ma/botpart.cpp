@@ -2844,7 +2844,7 @@ void CBotPartMgr::SetState_Removed( u32 nLimbType, BOOL bSilentlyVanish, BOOL bD
 
 // Returns TRUE if the debris object should be killed.
 BOOL CBotPartMgr::_KillDebrisCallback( const CFDebris *pDebris ) {
-	if( (u32)pDebris->GetDebrisDef()->m_pUser != (u32)m_pCallbackPartMgr ) {
+	if( (uintptr_t)pDebris->GetDebrisDef()->m_pUser != (uintptr_t)m_pCallbackPartMgr ) {
 		// Not this bot's debris...
 		return FALSE;
 	}

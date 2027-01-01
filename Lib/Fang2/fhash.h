@@ -71,7 +71,7 @@ protected:
 	u32 m_nMaxDataObs;			// how many obs can fit into our data ob space
 	u8 *m_pAvailDataOb;			// the first available data ob
 	// optimizations
-	u32 m_n32BitHeadAddress;	// our pre-casted 32 bit head address
+	uintptr_t m_n32BitHeadAddress;	// our pre-casted head address
 	u8 *m_pEndOfMemRange;		// the 1st byte outside of our managed memory area
 	BOOL m_bUse32BitCompare;	// if nSizeOfOb is a multiple of 4 bytes, then we can compare 32 bits at a time
 	u32 m_nCompareIterations;	// how many u32s or u8s do we need to compare - relies on m_bUse32BitCompare

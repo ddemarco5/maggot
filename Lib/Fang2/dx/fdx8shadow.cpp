@@ -402,7 +402,7 @@ void fshadow_ShadowCallback(void *pUserData)
 	if (_nShadowBufUsed < 1) return;
 
 	CFVec3 vLookAt, vPos, vDir, vUp(0,1,0);
-	u32 nShadowIdx = (u32)pUserData;
+	u32 nShadowIdx = (u32)(uintptr_t)pUserData;
 	f32 fZFar=500.0f;
 
 	if (aShadowData[nShadowIdx].bActive)
@@ -585,7 +585,7 @@ void fshadow_ResetShadowBuffers()
 	
 	for (i=0; i<(int)_nShadowBuffersCreated; i++)	// PC port: only the maps that exist
 	{
-		ftex_AddRenderTarget(_pShadowBuffers[i], fshadow_ShadowCallback, TRUE, 0, FALSE, TRUE, (void*)i, FALSE, TRUE);
+		ftex_AddRenderTarget(_pShadowBuffers[i], fshadow_ShadowCallback, TRUE, 0, FALSE, TRUE, (void*)(uintptr_t)i, FALSE, TRUE);
 	}
 
 	fshadow_ClearLightList();

@@ -45,7 +45,7 @@ public:
 	static void UninitSystem( void );
 	static FINLINE BOOL IsSystemInitialized( void ) { return m_bSystemInitialized; }
 
-	static FINLINE BOOL IsCreated( void ) { FASSERT(m_bSystemInitialized); return (BOOL)FLightPool_pPool; }
+	static FINLINE BOOL IsCreated( void ) { FASSERT(m_bSystemInitialized); return FLightPool_pPool != NULL; }
 
 	static CFWorldLightItem *GetFromFreePool( void );
 	static void ReturnToFreePool( CFWorldLightItem *pWorldLightItem );

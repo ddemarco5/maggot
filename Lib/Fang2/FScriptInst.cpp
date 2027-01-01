@@ -197,14 +197,15 @@ BOOL CFScriptInst::Work()
 
 // =============================================================================================================
 
-BOOL CFScriptInst::OnEvent(u32 uWhichEvent, u32 uEventData1, u32 uEventData2, u32 uEventData3)
+BOOL CFScriptInst::OnEvent(u32 uWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
 {
 	FASSERT( m_bIsInitialized );
 
 	cell oRetVal;
 
 	m_pScript->SetDataArea(m_pDataArea);
-	if(amx_Exec(&m_oAMX, &oRetVal, m_nOnEventIdx, 5, (cell)(m_pObject), uWhichEvent, uEventData1, uEventData2, uEventData3) != AMX_ERR_NONE)
+	// PC port: cuts pointers to 32 bits, like every pointer that scripts see. See "Pointers in script cells" in docs/PORT_PLAN.md
+	if(amx_Exec(&m_oAMX, &oRetVal, m_nOnEventIdx, 5, (cell)(m_pObject), uWhichEvent, (cell)uEventData1, (cell)uEventData2, (cell)uEventData3) != AMX_ERR_NONE)
 		return(FALSE);
 	m_pScript->GetDataArea(m_pDataArea);
 	return(TRUE);

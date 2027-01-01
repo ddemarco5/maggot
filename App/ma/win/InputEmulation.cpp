@@ -90,8 +90,8 @@ int CInputEmulation::OnCreate( LPCREATESTRUCT lpCreateStruct )
 
 	FPadio_Init_t oPadioInit;
 	fang_MemZero( &oPadioInit, sizeof( oPadioInit ) );
-	oPadioInit.DX8ONLY_ohWnd = (u32)GetSafeHwnd();
-	oPadioInit.DX8ONLY_ohInstance = (u32)AfxGetInstanceHandle();
+	oPadioInit.DX8ONLY_ohWnd = (uintptr_t)GetSafeHwnd();
+	oPadioInit.DX8ONLY_ohInstance = (uintptr_t)AfxGetInstanceHandle();
 	oPadioInit.DX8ONLY_pauInputEmulationMap = NULL;
 	oPadioInit.DX8ONLY_uInputEmulationPlatform = FPADIO_INPUT_EMULATION_PLATFORM_NONE;
 

@@ -377,7 +377,7 @@ BOOL CFScriptSystem::AttachObjectToScript(const char *pszScriptFileName, void *p
 
 // =============================================================================================================
 
-BOOL CFScriptSystem::RegisterEventListener(EventListenerCallback_t *pfcnNotify, u32 *phListenerHandle/* = NULL*/, u64 *puEventFlags/* = NULL*/, u32 uUserData/* = 0*/)
+BOOL CFScriptSystem::RegisterEventListener(EventListenerCallback_t *pfcnNotify, uintptr_t *phListenerHandle/* = NULL*/, u64 *puEventFlags/* = NULL*/, uintptr_t uUserData/* = 0*/)
 {
 	if(m_uNumEventListeners == FSCRIPTSYSTEM_MAXEVENTLISTENERS)
 	{
@@ -390,7 +390,7 @@ BOOL CFScriptSystem::RegisterEventListener(EventListenerCallback_t *pfcnNotify, 
 	if(phListenerHandle != NULL)
 	{
 		// Return them a handle (really a pointer) to the listener in case they want to change parameters on it later.
-		*phListenerHandle = (u32)(&(m_paEventListenerList[m_uNumEventListeners]));
+		*phListenerHandle = (uintptr_t)(&(m_paEventListenerList[m_uNumEventListeners]));
 	}
 
 	++m_uNumEventListeners;
@@ -400,7 +400,7 @@ BOOL CFScriptSystem::RegisterEventListener(EventListenerCallback_t *pfcnNotify, 
 
 // =============================================================================================================
 
-void CFScriptSystem::SetNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
+void CFScriptSystem::SetNotifyForListener(uintptr_t hListenerHandle, s32 nWhichEvent)
 {
 	CFEventListener *pEL = (CFEventListener *)(hListenerHandle);
 	FASSERT(pEL >= &(m_paEventListenerList[0]));
@@ -411,7 +411,7 @@ void CFScriptSystem::SetNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
 
 // =============================================================================================================
 
-void CFScriptSystem::StopNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
+void CFScriptSystem::StopNotifyForListener(uintptr_t hListenerHandle, s32 nWhichEvent)
 {
 	CFEventListener *pEL = (CFEventListener *)(hListenerHandle);
 	FASSERT(pEL >= &(m_paEventListenerList[0]));
@@ -422,7 +422,7 @@ void CFScriptSystem::StopNotifyForListener(u32 hListenerHandle, s32 nWhichEvent)
 
 // =============================================================================================================
 
-void CFScriptSystem::SetDisableForListener(u32 hListenerHandle, BOOL bDisable)
+void CFScriptSystem::SetDisableForListener(uintptr_t hListenerHandle, BOOL bDisable)
 {
 	CFEventListener *pEL = (CFEventListener *)(hListenerHandle);
 	FASSERT(pEL >= &(m_paEventListenerList[0]));
@@ -581,7 +581,7 @@ BOOL CFScriptSystem::Work()
 
 // =============================================================================================================
 
-void CFScriptSystem::TriggerEvent(s32 nWhichEvent, u32 uEventData1, u32 uEventData2, u32 uEventData3)
+void CFScriptSystem::TriggerEvent(s32 nWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
 {
 	FASSERT(m_bIsInitialized);
 	FASSERT(m_bLevelInitted);
@@ -726,7 +726,7 @@ void CFScriptSystem::PrintScriptMessage( cchar *pszFormat, ... )
 
 cell AMX_NATIVE_CALL CFScriptSystem::event_Trigger(AMX *pAMX, cell *aParams)
 {
-	TriggerEvent(aParams[1], aParams[2], aParams[3], aParams[4]);
+	TriggerEvent(aParams[1], (ucell)aParams[2], (ucell)aParams[3], (ucell)aParams[4]);
 	return(0);
 }
 

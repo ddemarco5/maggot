@@ -490,7 +490,7 @@ typedef struct FDataGamFile_Field_t {
 	void ChangeEndian( u32 nOffsetToPtr ) {
 		if( nDataType == FDATA_GAMEFILE_DATA_TYPE_WIDESTRING ) {
 			//convert the widestring that this pointer points to...
-			u16* pwszString = (u16*) ( (u32)pszValue + nOffsetToPtr );
+			u16* pwszString = (u16*) ( (uintptr_t)pszValue + nOffsetToPtr );
 			for(u32 i=0;i<nStringLen;i++){
 				pwszString[ i ] = fang_ConvertEndian( pwszString[ i ] );
 			}
@@ -756,8 +756,8 @@ struct _FntFile_Font_t {
 
 #define FDATA_AUDIO_FILENAME_LEN		( 11 + 1 )
 
-typedef u32 FAudio_BankHandle_t;	// ( FDataWvbFile_Bank_t *).
-typedef u32 FAudio_WaveHandle_t;	// ( FDataWvbFile_Wave_t *).
+typedef uintptr_t FAudio_BankHandle_t;	// ( FDataWvbFile_Bank_t *).
+typedef uintptr_t FAudio_WaveHandle_t;	// ( FDataWvbFile_Wave_t *).
 
 typedef struct FDataWvbFile_Bank_t {
 	char szName[FDATA_AUDIO_FILENAME_LEN];
@@ -829,7 +829,7 @@ typedef struct FDataWvbFile_Wave_t {
 //
 //---------------------------------------------------------------------------------------------------------------------------
 
-typedef u32 FSndFx_BankHandle_t;
+typedef uintptr_t FSndFx_BankHandle_t;
 typedef u32 FSndFx_FxHandle_t;
 
 typedef enum {
