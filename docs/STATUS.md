@@ -17,7 +17,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and [5d, the Vulkan device](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), [the device and the frame](#step-5d-2), [memory and uploads](#step-5d-3), and [the switch](#step-5d-4). Of [5e](PORT_PLAN.md#step-5e): [shapes without textures](#step-5e-1) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and [5d, the Vulkan device](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), [the device and the frame](#step-5d-2), [memory and uploads](#step-5d-3), and [the switch](#step-5d-4). Of [5e](PORT_PLAN.md#step-5e): [shapes without textures](#step-5e-1) and [textures](#step-5e-2) |
 
 <a id="step-1-cmake"></a>
 
@@ -1060,7 +1060,7 @@ renderer to use, it starts that and ends.
 
 | Program | Renderer | Name until now |
 |---|---|---|
-| `ma_win.exe` | Vulkan, which [only draws plain shapes yet](#step-5e-1) | `ma_win_vk.exe` |
+| `ma_win.exe` | Vulkan, which [only draws shapes with and without textures yet](#step-5e-2) | `ma_win_vk.exe` |
 | `ma_win_dx9.exe` | Direct3D 9 | `ma_win.exe` |
 
 - **The setting** is `RENDERER` under `[VIDEO]` in `ma_win.ini`. It can be `dx9` or `vulkan`.
@@ -1134,6 +1134,53 @@ What was checked:
 - **Not checked:** drawing triangles as lines or points, which only a debug setting does, and a card without the
   extension for lines.
 
+<a id="step-5e-2"></a>
+
+### Step 5e, part 2: textures (2027-01-01)
+
+**Vulkan draws textures, so the shapes of the HUD are there.** In mines 1, those are the radar, the battery, the crosshair
+and the weapons. Text and meshes are still missing.
+
+- **`ftex_vk.cpp`** gives every texture an image on the graphics card, with all its mipmap levels. The game's own textures
+  have their pixels in the order that the Xbox liked, and are sorted when they are loaded.
+- **`fvk_texture.cpp`** is one table with all textures, and a draw only says which one it wants. It has room for 4095.
+  Mines 1 needs 276, and the log says how many there were.
+- **The 10 other colour functions** are in `fdraw.frag`. If no texture is set, the shape keeps its own colour, as in
+  Direct3D.
+- **Generated texture coordinates** are calculated by the processor, in `fdraw_vk.cpp`. It copies these vertices anyway,
+  and the constants of a draw have no room for another matrix.
+- **No format has to be converted.** The game's compressed formats need a graphics card that can read them, and the table
+  needs one too. If the card can't, the game says so when it starts.
+- **Textures that the game changes** get a new image each time, so what was already drawn stays as it was. Only the bump
+  maps of liquids are changed by the game, and those come in [5n](PORT_PLAN.md#step-5n).
+
+`rendertest` has five new scenes: `texshapes`, `filters`, `texcoords`, `colorsheet` and `texchanges`. It also has
+`anisotropy=N` now.
+
+| Scene | Against Direct3D 9 |
+|---|---|
+| `colorfuncs`, `depth`, `filters`, `texchanges`, `texshapes`, `textures` | The same |
+| `colorsheet` | One pixel differs, by 1 of 255 |
+| `texcoords` | 0.04% of the pixels differ, by 1 of 255 |
+| The scenes of [part 1](#step-5e-1) | As before |
+| `lights`, `meshes`, `meshes_blended`, `pointsprites`, `rendertarget`, `text` | Need text, meshes, point sprites or render targets |
+
+**With anisotropic filtering, Direct3D 9 looks a little sharper.** It keeps using the larger mipmap
+levels for longer than Vulkan. Passing the level's bias in another way changed nothing, so this seems to be a choice of NVIDIA's
+Direct3D 9 driver. It is off by default, and the original game didn't have it.
+
+What was checked:
+
+- **The old texture code**, `fdx8tex.cpp`, was compared with the original source. No mistake was found in it, and nothing
+  in the Direct3D 9 renderer changed.
+- **The scenes:** the Vulkan pictures are the same in 32-bit, 64-bit and 64-bit Debug.
+- **Mines 1 with Vulkan:** the pictures are the same in all three too. Where the HUD covers the level completely, they
+  are the same as with Direct3D 9.
+- **Direct3D 9:** the older scenes and mines 1 are the same as before, in 32-bit and 64-bit.
+- **Validation:** no message in the scenes, with and without anisotropic filtering, in mines 1 and in the main menu.
+- **Not checked:** the loading screen, which on PC is a movie with text over it, graphics cards of other makers, and the
+  two effects that use generated coordinates in the game, which are shockwaves and a shell around a bot.
+
 <a id="screenshots"></a>
 
 ### Screenshots without Intel JPEG (2026-12-31)
@@ -1180,7 +1227,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
 | Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
 | Window and display modes | `window/fwindow*`, `window/fvidmode*` | The window, focus, cursor and mode list in `dx/fdx8vid.cpp`, which keeps the device | Built and [compared](#step-5c) with the old one in the game (2026-12-31) |
-| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Only draws plain shapes yet](#step-5e-1), in `ma_win.exe` (2027-01-01) |
+| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Only draws shapes yet, with and without textures](#step-5e-2), in `ma_win.exe` (2027-01-01) |
 | Movies | `movie/fmovie*` | `fmovie2.h`, `dx/fdx8movie2.cpp` and Bink | Built and [tested](#step-4c) alone and in the game (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 

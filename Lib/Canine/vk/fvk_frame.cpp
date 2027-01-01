@@ -14,6 +14,7 @@
 #include "fvk_memory.h"
 #include "fvk_pipeline.h"
 #include "fvk_swapchain.h"
+#include "fvk_texture.h"
 #include "fvk_upload.h"
 #include "fwindow.h"
 
@@ -345,7 +346,8 @@ void _CopyToWindow( VkCommandBuffer hCommands, const FVkWindowImage_t &Image ) {
 
 
 bool fvk_frame_Create( bool bVsync ) {
-	bool bOK = fvk_swapchain_Create( bVsync ) && fvk_upload_Create() && fvk_pipeline_Create() && _MakePicture() && _MakeReadBuffer();
+	bool bOK = fvk_swapchain_Create( bVsync ) && fvk_upload_Create() && fvk_texture_Create() && fvk_pipeline_Create() &&
+			   _MakePicture() && _MakeReadBuffer();
 	for( Frame_t &Frame : _aFrames ) {
 		bOK = bOK && _MakeFrame( &Frame );
 	}
@@ -382,6 +384,7 @@ void fvk_frame_Destroy( void ) {
 	fvk_memory_Destroy();
 	fvk_upload_Destroy();
 	fvk_pipeline_Destroy();
+	fvk_texture_Destroy();
 	fvk_swapchain_Destroy();
 
 	_nFrame = 0;
@@ -400,6 +403,7 @@ bool fvk_frame_Prepare( void ) {
 	}
 	_bPrepared = true;
 	fvk_memory_BeginFrame( _nFrame );
+	fvk_texture_BeginFrame( _nFrame );
 	fvk_upload_BeginFrame( _nFrame );
 	return true;
 }

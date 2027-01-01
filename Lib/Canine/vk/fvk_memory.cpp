@@ -110,6 +110,7 @@ bool fvk_memory_CreateImage( const FVkImageDesc_t &Desc, FVkImage_t *pImage ) {
 	View.image = pImage->hImage;
 	View.viewType = VK_IMAGE_VIEW_TYPE_2D;
 	View.format = Desc.nFormat;
+	View.components = Desc.Swizzle;
 	View.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, Desc.nLevels, 0, 1 };
 	if( bDepth ) {
 		View.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;

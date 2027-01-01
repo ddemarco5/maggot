@@ -4,11 +4,12 @@
 // The scenes (scenes.cpp) only use the engine's own drawing functions, so the same ones can
 // be drawn by any renderer. port/picdiff compares the pictures.
 //
-// Usage: rendertest <folder> [data=PATH] [scene=NAME]
+// Usage: rendertest <folder> [data=PATH] [scene=NAME] [anisotropy=N]
 //
 //   data=PATH   The retail data. Without it, mettlearms_xb.mst in ../../assets from the
 //               program, like the game. If it isn't there, the scenes that need it are skipped.
 //   scene=NAME  Draw only this one.
+//   anisotropy=N  Anisotropic filtering, from 1 (none) to 16.
 //
 // The result is 0 if all scenes are drawn and saved, or skipped, and 1 if not.
 //////////////////////////////////////////////////////////////////////////////////////
@@ -28,6 +29,7 @@
 
 #include <direct.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define _WIDTH				1280
@@ -63,7 +65,7 @@ static BOOL _FileExists( cchar *pszPath ) {
 
 
 // pszMasterFile can be empty.
-static BOOL _StartEngine( char *pszMasterFile ) {
+static BOOL _StartEngine( char *pszMasterFile, u32 nAnisotropy ) {
 	if( cchar *pszProblem = frenderback_GetProblem() ) {
 		return _Fail( pszProblem );
 	}
@@ -72,6 +74,7 @@ static BOOL _StartEngine( char *pszMasterFile ) {
 	Fang_ConfigDefs.pszFile_MasterFilePathName = pszMasterFile[0] ? pszMasterFile : NULL;
 	Fang_ConfigDefs.pFang_FcnPrintf = _Log;
 	Fang_ConfigDefs.bPadio_IgnoreDevices = TRUE;
+	Fang_ConfigDefs.nTex_MaxAnisotropy = nAnisotropy;
 	if( !fang_Startup() ) {
 		return _Fail( "The engine doesn't start." );
 	}
@@ -152,6 +155,7 @@ static BOOL _DrawScene( const Scene_t *pScene, cchar *pszFolder ) {
 int main( int nArgs, char **apszArgs ) {
 	cchar *pszFolder = NULL;
 	cchar *pszOnlyScene = NULL;
+	u32 nAnisotropy = 1;
 	static char szMasterFile[MAX_PATH];
 	char szPath[256];
 	BOOL bDataGiven = FALSE;
@@ -163,6 +167,8 @@ int main( int nArgs, char **apszArgs ) {
 			bDataGiven = TRUE;
 		} else if( strncmp( apszArgs[i], "scene=", 6 ) == 0 ) {
 			pszOnlyScene = apszArgs[i] + 6;
+		} else if( strncmp( apszArgs[i], "anisotropy=", 11 ) == 0 ) {
+			nAnisotropy = (u32)atoi( apszArgs[i] + 11 );
 		} else if( !pszFolder && strlen( apszArgs[i] ) < 200 ) {
 			pszFolder = apszArgs[i];
 		} else {
@@ -170,7 +176,7 @@ int main( int nArgs, char **apszArgs ) {
 		}
 	}
 	if( !pszFolder || !bArgsOK ) {
-		fprintf( stderr, "Usage: rendertest <folder> [data=PATH] [scene=NAME]\n" );
+		fprintf( stderr, "Usage: rendertest <folder> [data=PATH] [scene=NAME] [anisotropy=1..16]\n" );
 		return 1;
 	}
 
@@ -195,7 +201,7 @@ int main( int nArgs, char **apszArgs ) {
 		return 1;
 	}
 
-	if( !_StartEngine( szMasterFile ) ) {
+	if( !_StartEngine( szMasterFile, nAnisotropy ) ) {
 		return 1;
 	}
 	if( !screengrab_Init( pszFolder ) || !scenes_Init() ) {

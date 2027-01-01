@@ -3,7 +3,7 @@
 //
 // The states are only remembered when they are set, and given to the card with each shape.
 //
-// TODO: Textures and text (step 5e in docs/PORT_PLAN.md). Until then, shapes with a texture aren't drawn.
+// TODO: Text, fog, and the glow around lights (step 5e in docs/PORT_PLAN.md).
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "fdraw.h"
@@ -17,6 +17,7 @@
 #include "fvk_frame.h"
 #include "fvk_memory.h"
 #include "fvk_pipeline.h"
+#include "fvk_texture.h"
 #include "fxfm.h"
 
 
@@ -35,11 +36,24 @@ struct Constants_t {
 	f32 aafToPicture[4][4];
 	f32 fDepthBias;
 	u32 nAlphaReference;
+	FVkTexture_t Texture;
 };
 static_assert( sizeof( Constants_t ) <= FVK_MAX_CONSTANT_BYTES );
 
+// What is turned into the place in the texture
+enum class Coords_e {
+	ST,							// Of the vertex
+	CAMSPACE_NORMAL,
+	CAMSPACE_POS,
+	CAMSPACE_REFLECTION
+};
+
 struct State_t {
 	VkCullModeFlags nCull;
+	CFTexInst Texture;
+	Coords_e nCoords;
+	bool bCoordMtx;				// Whether CoordMtx is used
+	CFMtx43A CoordMtx;
 	FDrawColorFunc_e nColorFunc;
 	VkColorComponentFlags nColorMask;
 	FDrawAlphaTest_e nAlphaTest;
@@ -52,6 +66,9 @@ struct State_t {
 	VkStencilOpState Stencil;
 };
 State_t _State;
+
+// Used from the next frenderback_Draw_SetTexture on. That is how it always was, and the game may need it.
+Coords_e _nNextCoords;
 
 
 struct Blend_t {
@@ -151,18 +168,48 @@ u32 _GetColorByte( f32 fUnit ) {
 	return fmath_FloatToU32( FMATH_MAX( 0.0f, FMATH_MIN( 1.0f, fUnit ) ) * 255.0f );
 }
 
-FVkDrawVtx_t _Convert( const FDrawVtx_t &Vtx ) {
+// These shapes have no normals. Direct3D takes 0, and with that, the reflection is the way from the camera to
+// the vertex.
+CFVec2 _GetST( const FDrawVtx_t &Vtx, const CFMtx43A &ModelToView ) {
+	CFVec3A From;
+	f32 fMove = 1.0f;
+	if( _State.nCoords == Coords_e::ST ) {
+		// Direct3D adds the third row of the matrix to these, and not the position.
+		From.Set( Vtx.ST.x, Vtx.ST.y, 1.0f );
+		fMove = 0.0f;
+	} else if( _State.nCoords == Coords_e::CAMSPACE_NORMAL ) {
+		From.Zero();
+	} else {
+		From.Set( Vtx.Pos_MS );
+		ModelToView.MulPoint( From );
+		if( _State.nCoords == Coords_e::CAMSPACE_REFLECTION ) {
+			From.Unitize();
+		}
+	}
+
+	if( !_State.bCoordMtx ) {
+		return CFVec2( From.x, From.y );
+	}
+	const CFMtx43A &Mtx = _State.CoordMtx;
+	return CFVec2( From.x * Mtx.m_vX.x + From.y * Mtx.m_vY.x + From.z * Mtx.m_vZ.x + fMove * Mtx.m_vP.x,
+				   From.x * Mtx.m_vX.y + From.y * Mtx.m_vY.y + From.z * Mtx.m_vZ.y + fMove * Mtx.m_vP.y );
+}
+
+FVkDrawVtx_t _Convert( const FDrawVtx_t &Vtx, const CFMtx43A &ModelToView ) {
 	const CFColorRGBA &Color = Vtx.ColorRGBA;
+	const CFVec2 ST = _GetST( Vtx, ModelToView );
 	return { Vtx.Pos_MS.x, Vtx.Pos_MS.y, Vtx.Pos_MS.z,
-			 _GetColorByte( Color.fAlpha ) << 24 | _GetColorByte( Color.fRed ) << 16 | _GetColorByte( Color.fGreen ) << 8 | _GetColorByte( Color.fBlue ) };
+			 _GetColorByte( Color.fAlpha ) << 24 | _GetColorByte( Color.fRed ) << 16 | _GetColorByte( Color.fGreen ) << 8 | _GetColorByte( Color.fBlue ),
+			 ST.x, ST.y };
 }
 
 
 // Returns how many vertices there are now: Vulkan has no quads, so each becomes two triangles.
 // paIndices can be NULL.
-u32 _CopyVertices( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount, FVkFrameData_t *pData ) {
+u32 _CopyVertices( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount,
+				   const CFMtx43A &ModelToView, FVkFrameData_t *pData ) {
 	static constexpr u32 _QUAD_CORNERS[6] = { 0, 1, 3, 1, 2, 3 };
-	const auto Get = [=]( u32 i ) { return _Convert( paVertices[paIndices ? paIndices[i] : i] ); };
+	const auto Get = [&]( u32 i ) { return _Convert( paVertices[paIndices ? paIndices[i] : i], ModelToView ); };
 
 	const bool bQuads = ( nPrimType == FDRAW_PRIMTYPE_QUADLIST );
 	const u32 nCopies = bQuads ? nCount / 4 * 6 : nCount;
@@ -178,8 +225,9 @@ u32 _CopyVertices( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, cons
 
 
 void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount ) {
-	// The state after fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECAL_AI ) is the only one without a texture.
-	if( _State.nColorFunc != FDRAW_COLORFUNC_DECAL_AI ) {
+	// This is the only function without a texture. The one that is set can be old then.
+	Constants_t Constants = {};
+	if( _State.nColorFunc != FDRAW_COLORFUNC_DECAL_AI && !ftex_vk_Get( _State.Texture, &Constants.Texture ) ) {
 		FVK_NOT_DRAWN_YET();
 		return;
 	}
@@ -193,10 +241,10 @@ void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *
 	Key.nBlendSrc = Blend.nSrc;
 	Key.nBlendDst = Blend.nDst;
 	Key.nColorMask = _State.nColorMask;
-	Key.nVariant = _State.nAlphaTest;
+	Key.anVariant[0] = _State.nAlphaTest;
+	Key.anVariant[1] = _State.nColorFunc;
 	const VkPipeline hPipeline = fvk_pipeline_Get( Key );
 
-	Constants_t Constants;
 	CFMtx43A ModelToView;
 	fxfm_vk_GetModelToView( &ModelToView );
 	fviewport_vk_GetToPicture( ModelToView, Constants.aafToPicture );
@@ -204,13 +252,14 @@ void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *
 	Constants.nAlphaReference = _State.nAlphaReference;
 
 	FVkFrameData_t Vertices;
-	const u32 nVertices = hPipeline ? _CopyVertices( nPrimType, paVertices, paIndices, nCount, &Vertices ) : 0;
+	const u32 nVertices = hPipeline ? _CopyVertices( nPrimType, paVertices, paIndices, nCount, ModelToView, &Vertices ) : 0;
 	const VkCommandBuffer hCommands = nVertices ? fvk_frame_BeginDrawing() : VK_NULL_HANDLE;
 	if( !hCommands || !fviewport_vk_Apply( hCommands ) ) {
 		return;
 	}
 
 	vkCmdBindPipeline( hCommands, VK_PIPELINE_BIND_POINT_GRAPHICS, hPipeline );
+	fvk_texture_Bind( hCommands, fvk_pipeline_GetLayout() );
 	vkCmdPushConstants( hCommands, fvk_pipeline_GetLayout(), _CONSTANT_STAGES, 0, sizeof( Constants ), &Constants );
 	vkCmdBindVertexBuffers( hCommands, 0, 1, &Vertices.hBuffer, &Vertices.nOffset );
 	vkCmdSetPrimitiveTopology( hCommands, nTopology );
@@ -265,12 +314,27 @@ void frenderback_Draw_EnableClipping( BOOL bEnable ) {
 }
 
 void frenderback_Draw_SetTexture( CFTexInst *pTexInst ) {
+	_State.Texture = *pTexInst;
+	_State.nCoords = _nNextCoords;
 }
 
 void frenderback_Draw_SetTexCoordXfmMode( FDrawTexCoordXfmMode_e nMode ) {
+	_State.bCoordMtx = nMode != FDRAW_TEXCOORDXFMMODE_NONE;
+	switch( nMode ) {
+	case FDRAW_TEXCOORDXFMMODE_CAMSPACE_NORMAL:		_nNextCoords = Coords_e::CAMSPACE_NORMAL; break;
+	case FDRAW_TEXCOORDXFMMODE_CAMSPACE_POS:		_nNextCoords = Coords_e::CAMSPACE_POS; break;
+	case FDRAW_TEXCOORDXFMMODE_CAMSPACE_REFLECTION:	_nNextCoords = Coords_e::CAMSPACE_REFLECTION; break;
+	default:										_nNextCoords = Coords_e::ST; break;
+	}
 }
 
+
 void frenderback_Draw_SetTexCoordXfmMtx( const CFMtx43A *pMtx ) {
+	if( pMtx ) {
+		_State.CoordMtx = *pMtx;
+	} else {
+		_State.CoordMtx.Identity();
+	}
 }
 
 

@@ -139,6 +139,17 @@ bool _HasExtension( VkPhysicalDevice hCard, cchar *pszName ) {
 }
 
 
+// Compressed textures, and one table for all textures (fvk_texture.cpp)
+bool _CanReadTextures( VkPhysicalDevice hCard ) {
+	VkPhysicalDeviceVulkan12Features Newer = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+	VkPhysicalDeviceFeatures2 Features = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &Newer };
+	vkGetPhysicalDeviceFeatures2( hCard, &Features );
+	return Features.features.textureCompressionBC && Features.features.shaderSampledImageArrayDynamicIndexing &&
+		   Newer.descriptorBindingSampledImageUpdateAfterBind && Newer.descriptorBindingUpdateUnusedWhilePending &&
+		   Newer.descriptorBindingPartiallyBound;
+}
+
+
 bool _FindQueueFamily( VkPhysicalDevice hCard, u32 *pnFamily ) {
 	u32 nCount = 0;
 	vkGetPhysicalDeviceQueueFamilyProperties( hCard, &nCount, nullptr );
@@ -185,6 +196,8 @@ std::string _PickCard( void ) {
 			sWrong += sName + " has Vulkan " + _GetVersionText( Properties.apiVersion ) + ". ";
 		} else if( !_HasExtension( hCard, VK_KHR_SWAPCHAIN_EXTENSION_NAME ) || !_FindQueueFamily( hCard, &nFamily ) ) {
 			sWrong += sName + " can't show pictures in a window. ";
+		} else if( !_CanReadTextures( hCard ) ) {
+			sWrong += sName + " can't use the game's textures. ";
 		} else if( _GetRank( Properties.deviceType ) > nBestRank ) {
 			nBestRank = _GetRank( Properties.deviceType );
 			_hCard = hCard;
@@ -233,6 +246,7 @@ void _FindAbilities( void ) {
 	vkGetPhysicalDeviceFeatures2( _hCard, &Features );
 	FVk_Device.bPixelLines = bLineExtension && Lines.bresenhamLines;
 	FVk_Device.bFillModes = Features.features.fillModeNonSolid != VK_FALSE;
+	FVk_Device.bAnisotropy = Features.features.samplerAnisotropy != VK_FALSE;
 }
 
 
@@ -251,13 +265,21 @@ bool _MakeDevice( void ) {
 	Features.shaderDemoteToHelperInvocation = VK_TRUE;		// "discard" in shaders
 	VkPhysicalDeviceFeatures OldFeatures = {};
 	OldFeatures.fillModeNonSolid = FVk_Device.bFillModes;
+	OldFeatures.samplerAnisotropy = FVk_Device.bAnisotropy;
+	OldFeatures.textureCompressionBC = VK_TRUE;
+	OldFeatures.shaderSampledImageArrayDynamicIndexing = VK_TRUE;
+	VkPhysicalDeviceVulkan12Features Table = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+	Table.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+	Table.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
+	Table.descriptorBindingPartiallyBound = VK_TRUE;
+	Features.pNext = &Table;
 
 	std::vector<cchar *> Extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 	VkPhysicalDeviceLineRasterizationFeaturesEXT Lines = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT };
 	if( FVk_Device.bPixelLines ) {
 		Extensions.push_back( VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME );
 		Lines.bresenhamLines = VK_TRUE;
-		Features.pNext = &Lines;
+		Table.pNext = &Lines;
 	}
 	VkDeviceCreateInfo Info = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
 	Info.pNext = &Features;

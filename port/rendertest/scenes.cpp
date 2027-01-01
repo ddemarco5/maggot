@@ -107,15 +107,17 @@ static void _DrawStripes( const Cell_t &rCell, f32 fZ ) {
 }
 
 
-static BOOL _MakeTexture( CFTexInst *pTexInst, cchar *pszName, FTexFmt_e nFormat, u32 nLevels, const void *pTexels ) {
+static BOOL _MakeTexture( CFTexInst *pTexInst, cchar *pszName, FTexFmt_e nFormat, u32 nLevels, const void *pTexels,
+						  u32 nFlags = FTEX_FLAG_NONE, u32 nWidth = _TEX_SIZE, u32 nHeight = _TEX_SIZE ) {
 	FTexInfo_t Info;
 	fang_MemZero( &Info, sizeof( Info ) );
 	strcpy( Info.szName, pszName );
 	Info.nTexFmt = nFormat;
 	Info.nPalFmt = FTEX_PALFMT_NONE;
-	Info.nFlags = FTEX_FLAG_NONE;
+	Info.nFlags = (u8)nFlags;
 	Info.nLodCount = (u8)nLevels;
-	Info.nTexelsAcross = Info.nTexelsDown = _TEX_SIZE;
+	Info.nTexelsAcross = (u16)nWidth;
+	Info.nTexelsDown = (u16)nHeight;
 	pTexInst->SetToDefaults();
 	pTexInst->SetTexDef( ftex_CreateTexture( &Info, pTexels, NULL ) );
 	return pTexInst->GetTexDef() != NULL;
@@ -129,6 +131,28 @@ static u32 _Argb( u32 nA, u32 nR, u32 nG, u32 nB ) {
 
 static u32 _GradientTexel( u32 x, u32 y ) {
 	return _Argb( ( x + y ) * 2, x * 4, y * 4, 128 );
+}
+
+
+// Writes a texel of a format that isn't compressed, and returns its size.
+static u32 _PackTexel( FTexFmt_e nFormat, u32 nArgb, void *pDest ) {
+	const u32 nA = nArgb >> 24, nR = ( nArgb >> 16 ) & 255, nG = ( nArgb >> 8 ) & 255, nB = nArgb & 255;
+	switch( nFormat ) {
+	case FTEX_FMT_A8R8G8B8:
+	case FTEX_FMT_X8R8G8B8:
+		*(u32 *)pDest = nArgb;
+		return 4;
+	case FTEX_FMT_A4R4G4B4:
+		*(u16 *)pDest = (u16)( nA >> 4 << 12 | nR >> 4 << 8 | nG >> 4 << 4 | nB >> 4 );
+		return 2;
+	case FTEX_FMT_A1R5G5B5:
+	case FTEX_FMT_X1R5G5B5:
+		*(u16 *)pDest = (u16)( nA >> 7 << 15 | nR >> 3 << 10 | nG >> 3 << 5 | nB >> 3 );
+		return 2;
+	default:
+		*(u16 *)pDest = (u16)( nR >> 3 << 11 | nG >> 2 << 5 | nB >> 3 );
+		return 2;
+	}
 }
 
 
@@ -416,9 +440,9 @@ static BOOL _LoadTextures( void ) {
 	};
 
 	for( u32 nFormat = 0; nFormat < 6; nFormat++ ) {
-		u16 *pnShort = (u16 *)anTexels;
 		if( aFormats[nFormat] == FTEX_FMT_DXT1 ) {
 			// Blocks of 4x4, each with two colours and two between them
+			u16 *pnShort = (u16 *)anTexels;
 			for( u32 i = 0; i < ( _TEX_SIZE / 4 ) * ( _TEX_SIZE / 4 ); i++ ) {
 				const u32 x = i % ( _TEX_SIZE / 4 ), y = i / ( _TEX_SIZE / 4 );
 				pnShort[i * 4 + 0] = (u16)( ( 16 + x ) << 11 | ( 63 - y * 2 ) << 5 | 4 );
@@ -427,16 +451,9 @@ static BOOL _LoadTextures( void ) {
 				pnShort[i * 4 + 3] = 0x1b1b;
 			}
 		} else {
+			u8 *pDest = (u8 *)anTexels;
 			for( u32 i = 0; i < _TEX_SIZE * _TEX_SIZE; i++ ) {
-				const u32 n = _GradientTexel( i % _TEX_SIZE, i / _TEX_SIZE );
-				const u32 nA = n >> 24, nR = ( n >> 16 ) & 255, nG = ( n >> 8 ) & 255, nB = n & 255;
-				switch( aFormats[nFormat] ) {
-				case FTEX_FMT_X8R8G8B8: anTexels[i] = n; break;
-				case FTEX_FMT_A4R4G4B4: pnShort[i] = (u16)( nA >> 4 << 12 | nR >> 4 << 8 | nG >> 4 << 4 | nB >> 4 ); break;
-				case FTEX_FMT_A1R5G5B5:
-				case FTEX_FMT_X1R5G5B5: pnShort[i] = (u16)( nA >> 7 << 15 | nR >> 3 << 10 | nG >> 3 << 5 | nB >> 3 ); break;
-				default: pnShort[i] = (u16)( nR >> 3 << 11 | nG >> 2 << 5 | nB >> 3 ); break;
-				}
+				pDest += _PackTexel( aFormats[nFormat], _GradientTexel( i % _TEX_SIZE, i / _TEX_SIZE ), pDest );
 			}
 		}
 		char szName[16];
@@ -504,6 +521,250 @@ static void _DrawTextures( void ) {
 		_SetCorner( &aVtx[2], fX * 20.0f - 4.6f, -1.0f, 52.0f, White, 0.0f, 40.0f );
 		_SetCorner( &aVtx[3], fX * 20.0f + 4.6f, -1.0f, 52.0f, White, 20.0f, 40.0f );
 		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 4 );
+	}
+	frenderer_Pop();
+}
+
+
+#define _SHAPES				8
+
+static CFTexInst _aShapeTex[_SHAPES];
+
+// The place of a texel in memory on the Xbox: a bit of x, a bit of y and so on, while both have any.
+static u32 _GetSwizzled( u32 x, u32 y, u32 nWidth, u32 nHeight ) {
+	u32 nPlace = 0, nBit = 1;
+	for( u32 nSide = 1; nSide < nWidth || nSide < nHeight; nSide *= 2 ) {
+		if( nSide < nWidth ) {
+			nPlace += ( x & nSide ) ? nBit : 0;
+			nBit *= 2;
+		}
+		if( nSide < nHeight ) {
+			nPlace += ( y & nSide ) ? nBit : 0;
+			nBit *= 2;
+		}
+	}
+	return nPlace;
+}
+
+
+// Blocks of 4x4 texels. Returns their size. In DXT1, every third block has transparent texels.
+static u32 _WriteBlocks( FTexFmt_e nFormat, u32 nBlocks, u32 nLevel, u8 *pDest ) {
+	const u8 *pStart = pDest;
+	for( u32 i = 0; i < nBlocks; i++ ) {
+		if( nFormat == FTEX_FMT_DXT3 ) {
+			for( u32 k = 0; k < 8; k++ ) {
+				*pDest++ = (u8)( 0x10 + k * 0x1c + i );
+			}
+		} else if( nFormat == FTEX_FMT_DXT5 ) {
+			// Six alphas between two others, or four and then 0 and 1
+			static const u8 anSteps[6] = { 0x88, 0xc6, 0xfa, 0x77, 0x39, 0x05 };
+			*pDest++ = ( i & 1 ) ? 250 : 20;
+			*pDest++ = ( i & 1 ) ? 20 : 250;
+			for( u32 k = 0; k < 6; k++ ) {
+				*pDest++ = anSteps[k];
+			}
+		}
+		const u16 nRed = (u16)( 31 << 11 | ( i % 16 ) << 7 ), nBlue = (u16)( nLevel * 10 << 5 | 31 );
+		const BOOL bClear = nFormat == FTEX_FMT_DXT1 && i % 3 == 2;
+		*(u16 *)pDest = bClear ? nBlue : nRed;
+		*(u16 *)( pDest + 2 ) = bClear ? nRed : nBlue;
+		*(u32 *)( pDest + 4 ) = 0x1be4b1c6;
+		pDest += 8;
+	}
+	return (u32)( pDest - pStart );
+}
+
+
+// A texture that has every level. The smaller the level, the less blue it is.
+static BOOL _MakeShape( CFTexInst *pTexInst, cchar *pszName, FTexFmt_e nFormat, u32 nFlags, u32 nWidth, u32 nHeight ) {
+	__declspec( align( 16 ) ) static u8 anImage[_TEX_SIZE * _TEX_SIZE * 8];
+	const BOOL bBlocks = nFormat == FTEX_FMT_DXT1 || nFormat == FTEX_FMT_DXT3 || nFormat == FTEX_FMT_DXT5;
+	const u32 nMinSide = bBlocks ? 4 : 1;
+	u32 nW = nWidth, nH = nHeight, nLevel = 0;
+	u8 *pDest = anImage;
+
+	while( TRUE ) {
+		if( bBlocks ) {
+			pDest += _WriteBlocks( nFormat, nW * nH / 16, nLevel, pDest );
+		} else {
+			u32 nBytes = 0;
+			for( u32 i = 0; i < nW * nH; i++ ) {
+				const u32 x = i % nW, y = i / nW;
+				const u32 nArgb = _Argb( 255 - y * 200 / nH, 60 + x * 190 / nW, ( x * 8 / nW + y * 8 / nH ) % 2 * 200, 255 - nLevel * 40 );
+				const u32 nPlace = ( nFlags & FTEX_FLAG_LOAD_IN_PLACE ) ? _GetSwizzled( x, y, nW, nH ) : i;
+				nBytes = _PackTexel( nFormat, nArgb, pDest + nPlace * ( nFormat <= FTEX_FMT_X8R8G8B8 ? 4 : 2 ) );
+			}
+			pDest += nW * nH * nBytes;
+		}
+		nLevel++;
+		if( nW == nMinSide && nH == nMinSide ) {
+			return _MakeTexture( pTexInst, pszName, nFormat, nLevel, anImage, nFlags, nWidth, nHeight );
+		}
+		nW = FMATH_MAX( nW / 2, nMinSide );
+		nH = FMATH_MAX( nH / 2, nMinSide );
+	}
+}
+
+
+static BOOL _LoadShapes( void ) {
+	static const struct { FTexFmt_e nFormat; u32 nFlags, nWidth, nHeight; } aShapes[_SHAPES] = {
+		{ FTEX_FMT_DXT3, FTEX_FLAG_NONE, 64, 64 },
+		{ FTEX_FMT_DXT5, FTEX_FLAG_NONE, 32, 64 },
+		{ FTEX_FMT_DXT1, FTEX_FLAG_LOAD_IN_PLACE, 64, 8 },
+		{ FTEX_FMT_A1R5G5B5, FTEX_FLAG_NONE, 32, 8 },
+		{ FTEX_FMT_A8R8G8B8, FTEX_FLAG_LOAD_IN_PLACE, 64, 64 },
+		{ FTEX_FMT_A4R4G4B4, FTEX_FLAG_LOAD_IN_PLACE, 64, 16 },
+		{ FTEX_FMT_R5G6B5, FTEX_FLAG_LOAD_IN_PLACE, 8, 64 },
+		{ FTEX_FMT_X8R8G8B8, FTEX_FLAG_LOAD_IN_PLACE, 32, 1 },
+	};
+	for( u32 i = 0; i < _SHAPES; i++ ) {
+		char szName[16];
+		sprintf( szName, "rt_shape%u", i );
+		if( !_MakeShape( &_aShapeTex[i], szName, aShapes[i].nFormat, aShapes[i].nFlags, aShapes[i].nWidth, aShapes[i].nHeight ) ) {
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+
+// More formats, and textures that aren't square, or have their texels in the order of the Xbox like the game's
+// own. At the top as they are, and at the bottom repeated so often that the smaller levels show.
+static void _DrawShapes( void ) {
+	const CFColorRGBA White( 1.0f, 1.0f, 1.0f, 1.0f );
+	_BeginFlat();
+	for( u32 i = 0; i < _SHAPES * 2; i++ ) {
+		const Cell_t Cell = _GetCell( i, 4, 4 );
+		_DrawStripes( Cell, 2.0f );
+		fdraw_SetTexture( &_aShapeTex[i % _SHAPES] );
+		fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECALTEX_AT );
+		fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE );
+		_DrawRect( Cell.fX, Cell.fY, Cell.fW * 0.9f, Cell.fH * 0.9f, 1.0f, White, White, i < _SHAPES ? 1.0f : 18.0f );
+		fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_SRC );
+		fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECAL_AI );
+		fdraw_SetTexture( NULL );
+	}
+	frenderer_Pop();
+}
+
+
+// Every kind of filter from left to right, and every row with another bias for the level. In each cell, the
+// texture gets smaller from top to bottom.
+static void _DrawFilters( void ) {
+	static const f32 afBias[4] = { 0.0f, -1.0f, 0.7f, 2.5f };
+	const CFColorRGBA White( 1.0f, 1.0f, 1.0f, 1.0f );
+	_BeginFlat();
+	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECALTEX_AI );
+	for( u32 i = 0; i < 32; i++ ) {
+		const Cell_t Cell = _GetCell( i, 8, 4 );
+		CFTexInst Tex = _MipTex;
+		Tex.SetFlags( CFTexInst::FLAG_WRAP_S | CFTexInst::FLAG_WRAP_T |
+					  ( ( i & 1 ) ? CFTexInst::FLAG_MAGFILTER_NO_BILINEAR : 0 ) |
+					  ( ( i & 2 ) ? CFTexInst::FLAG_MINFILTER_NO_BILINEAR : 0 ) |
+					  ( ( i & 4 ) ? CFTexInst::FLAG_MINFILTER_NO_TRILINEAR : 0 ) );
+		Tex.SetMipmapBias( afBias[i / 8] );
+		fdraw_SetTexture( &Tex );
+
+		const f32 fLeft = Cell.fX - Cell.fW * 0.5f, fRight = Cell.fX + Cell.fW * 0.5f, fTop = Cell.fY + Cell.fH * 0.5f;
+		FDrawVtx_t aVtx[12];
+		for( u32 k = 0; k < 12; k++ ) {
+			const f32 fRow = (f32)( k / 2 ) / 5.0f;
+			_SetCorner( &aVtx[k], ( k & 1 ) ? fRight : fLeft, fTop - fRow * Cell.fH, 1.0f, White, ( k & 1 ) ? 0.5f + 12.0f * fRow * fRow : 0.0f, 0.5f * fRow + 5.0f * fRow * fRow );
+		}
+		fdraw_PrimList( FDRAW_PRIMTYPE_TRISTRIP, aVtx, 12 );
+	}
+	frenderer_Pop();
+}
+
+
+// Each way to get the place in the texture, without and with a matrix that moves. Camera space is used
+// without normals here, as shapes have none. In the last two cells, the way changes after the texture is set.
+static void _DrawTexCoords( void ) {
+	static const FDrawTexCoordXfmMode_e aModes[5] = {
+		FDRAW_TEXCOORDXFMMODE_NONE, FDRAW_TEXCOORDXFMMODE_MTXONLY, FDRAW_TEXCOORDXFMMODE_CAMSPACE_POS,
+		FDRAW_TEXCOORDXFMMODE_CAMSPACE_NORMAL, FDRAW_TEXCOORDXFMMODE_CAMSPACE_REFLECTION,
+	};
+	const CFColorRGBA White( 1.0f, 1.0f, 1.0f, 1.0f );
+	CFXfm Xfm;
+	CFMtx43A Mtx;
+
+	_BeginDeep( FRENDERER_DRAW );
+	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECALTEX_AI );
+	for( u32 i = 0; i < 12; i++ ) {
+		Mtx.Identity();
+		if( i >= 5 ) {
+			Mtx.m_vX.Set( 0.9f, 0.3f, 0.2f );
+			Mtx.m_vY.Set( -0.4f, 0.7f, 0.5f );
+			Mtx.m_vZ.Set( 0.15f, 0.35f, 0.6f );
+			Mtx.m_vP.Set( 0.23f, 0.41f, 0.7f );
+		}
+		if( i == 10 ) {
+			fdraw_SetTexCoordXfmMode( FDRAW_TEXCOORDXFMMODE_CAMSPACE_POS );
+		} else if( i < 10 ) {
+			fdraw_SetTexCoordXfmMode( aModes[i % 5] );
+		}
+		fdraw_SetTexCoordXfmMtx( &Mtx );
+		fdraw_SetTexture( NULL );
+		fdraw_SetTexture( &_GradientTex );
+		if( i >= 10 ) {
+			fdraw_SetTexCoordXfmMode( i == 10 ? FDRAW_TEXCOORDXFMMODE_NONE : FDRAW_TEXCOORDXFMMODE_CAMSPACE_POS );
+		}
+
+		Xfm.BuildRotationY( 0.1f * (f32)i - 0.5f, ( (f32)( i % 4 ) - 1.5f ) * 3.2f, ( 1.0f - (f32)( i / 4 ) ) * 2.4f, 10.0f );
+		Xfm.PushModel();
+		_DrawRect( 0.0f, 0.0f, 2.8f, 2.0f, 0.0f, White, White, 1.5f );
+		CFXfm::PopModel();
+	}
+	fdraw_SetTexCoordXfmMode( FDRAW_TEXCOORDXFMMODE_NONE );
+	frenderer_Pop();
+}
+
+
+// Each way to combine the texture with the colour, with each way to blend. In the last column there is no texture.
+static void _DrawColorSheet( void ) {
+	_BeginFlat();
+	for( u32 i = 0; i < 13 * FDRAW_COLORFUNC_COUNT; i++ ) {
+		const Cell_t Cell = _GetCell( i, 13, FDRAW_COLORFUNC_COUNT );
+		const BOOL bNoTexture = i % 13 == 12;
+		_DrawStripes( Cell, 2.0f );
+		fdraw_SetTexture( bNoTexture ? NULL : &_GradientTex );
+		fdraw_Color_SetFunc( (FDrawColorFunc_e)( i / 13 ) );
+		fdraw_Alpha_SetBlendOp( bNoTexture ? FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE : (FDrawBlendOp_e)( i % 13 ) );
+		_DrawRect( Cell.fX, Cell.fY, Cell.fW * 0.8f, Cell.fH * 0.8f, 1.0f, CFColorRGBA( 1.0f, 0.5f, 0.2f, 0.8f ), CFColorRGBA( 0.2f, 0.5f, 1.0f, 0.3f ) );
+		fdraw_Alpha_SetBlendOp( FDRAW_BLENDOP_SRC );
+		fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECAL_AI );
+		fdraw_SetTexture( NULL );
+	}
+	frenderer_Pop();
+}
+
+
+// A texture that is drawn and then changed, a few times in one frame. Each cell shows it as it was then.
+static CFTexInst _ChangingTex;
+
+static void _FillChanging( u32 *pnTexels, u32 nStep ) {
+	for( u32 i = 0; i < _TEX_SIZE * _TEX_SIZE; i++ ) {
+		pnTexels[i] = _GradientTexel( i % _TEX_SIZE, i / _TEX_SIZE ) ^ ( nStep * 0x00301c50 );
+	}
+}
+
+static BOOL _LoadChanging( void ) {
+	__declspec( align( 16 ) ) static u32 anTexels[_TEX_SIZE * _TEX_SIZE];
+	_FillChanging( anTexels, 0 );
+	return _MakeTexture( &_ChangingTex, "rt_changing", FTEX_FMT_A8R8G8B8, 1, anTexels, FTEX_FLAG_DYNAMIC );
+}
+
+static void _DrawChanging( void ) {
+	__declspec( align( 16 ) ) static u32 anTexels[_TEX_SIZE * _TEX_SIZE];
+	const CFColorRGBA White( 1.0f, 1.0f, 1.0f, 1.0f );
+	_BeginFlat();
+	fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECALTEX_AI );
+	fdraw_SetTexture( &_ChangingTex );
+	for( u32 i = 0; i < 6; i++ ) {
+		const Cell_t Cell = _GetCell( i, 3, 2 );
+		_DrawRect( Cell.fX, Cell.fY, Cell.fW, Cell.fH, 1.0f, White, White );
+		_FillChanging( anTexels, ( i + 1 ) % 6 );
+		ftex_ModifyTexture( _ChangingTex.GetTexDef(), anTexels, NULL );
 	}
 	frenderer_Pop();
 }
@@ -842,6 +1103,11 @@ const Scene_t Scenes_aScenes[] = {
 	{ "depthplain",		FALSE,	NULL,				_DrawDepthPlain },
 	{ "stencil",		FALSE,	NULL,				_DrawStencil },
 	{ "textures",		FALSE,	_LoadTextures,		_DrawTextures },
+	{ "texshapes",		FALSE,	_LoadShapes,		_DrawShapes },
+	{ "filters",		FALSE,	_LoadTextures,		_DrawFilters },
+	{ "texcoords",		FALSE,	NULL,				_DrawTexCoords },
+	{ "colorsheet",		FALSE,	NULL,				_DrawColorSheet },
+	{ "texchanges",		FALSE,	_LoadChanging,		_DrawChanging },
 	{ "depth",			FALSE,	NULL,				_DrawDepth },
 	{ "clears",			FALSE,	_LoadClears,		_DrawClears },
 	{ "rendertarget",	FALSE,	_LoadRenderTarget,	_DrawRenderTarget },

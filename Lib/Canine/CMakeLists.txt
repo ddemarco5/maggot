@@ -104,6 +104,7 @@ add_library(render_vk STATIC
     vk/fvk_memory.cpp
     vk/fvk_pipeline.cpp
     vk/fvk_swapchain.cpp
+    vk/fvk_texture.cpp
     vk/fvk_upload.cpp
 )
 # The shaders are compiled to SPIR-V, as lists of numbers that fvk_pipeline.cpp includes.

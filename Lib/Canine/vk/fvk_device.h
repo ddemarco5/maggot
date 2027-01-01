@@ -32,6 +32,7 @@ struct FVkDevice_t {
 	// What not every card can do
 	bool bPixelLines;			// Lines that cover the same pixels as Direct3D's
 	bool bFillModes;			// Triangles as lines or points
+	bool bAnisotropy;			// Anisotropic filtering of textures
 };
 
 // Set from fvk_device_Create to fvk_device_Destroy.

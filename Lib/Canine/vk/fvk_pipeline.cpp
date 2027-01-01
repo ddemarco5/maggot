@@ -13,6 +13,7 @@
 
 #include "fmath.h"
 #include "fvk_frame.h"
+#include "fvk_texture.h"
 
 
 namespace {
@@ -39,6 +40,7 @@ constexpr VkVertexInputBindingDescription _DRAW_BINDING = { 0, sizeof( FVkDrawVt
 constexpr VkVertexInputAttributeDescription _DRAW_ATTRIBUTES[] = {
 	{ 0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof( FVkDrawVtx_t, fX ) },
 	{ 1, 0, VK_FORMAT_B8G8R8A8_UNORM, offsetof( FVkDrawVtx_t, nColor ) },
+	{ 2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof( FVkDrawVtx_t, fS ) },
 };
 
 constexpr VkDynamicState _DYNAMIC_STATES[] = {
@@ -87,8 +89,11 @@ VkPipeline _Make( const FVkPipelineKey_t &Key ) {
 		return VK_NULL_HANDLE;
 	}
 
-	const VkSpecializationMapEntry Entry = { 0, 0, sizeof( Key.nVariant ) };
-	const VkSpecializationInfo Variant = { 1, &Entry, sizeof( Key.nVariant ), &Key.nVariant };
+	VkSpecializationMapEntry aEntries[FVK_VARIANT_CONSTANTS];
+	for( u32 i = 0; i < FVK_VARIANT_CONSTANTS; ++i ) {
+		aEntries[i] = { i, i * (u32)sizeof( u32 ), sizeof( u32 ) };
+	}
+	const VkSpecializationInfo Variant = { FVK_VARIANT_CONSTANTS, aEntries, sizeof( Key.anVariant ), Key.anVariant };
 	VkPipelineShaderStageCreateInfo aStages[2] = { { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO },
 												   { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO } };
 	aStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -171,7 +176,10 @@ VkPipeline _Make( const FVkPipelineKey_t &Key ) {
 
 bool fvk_pipeline_Create( void ) {
 	const VkPushConstantRange Constants = { VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, FVK_MAX_CONSTANT_BYTES };
+	const VkDescriptorSetLayout hTextures = fvk_texture_GetSetLayout();
 	VkPipelineLayoutCreateInfo Layout = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+	Layout.setLayoutCount = 1;
+	Layout.pSetLayouts = &hTextures;
 	Layout.pushConstantRangeCount = 1;
 	Layout.pPushConstantRanges = &Constants;
 	const VkPipelineCacheCreateInfo Cache = { VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };

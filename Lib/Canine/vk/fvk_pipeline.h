@@ -20,13 +20,16 @@ enum FVkShaders_e : u8 {
 	FVK_SHADERS_COUNT
 };
 
+// How many numbers pick a variant of a shader. Only for things with a few possible values
+constexpr u32 FVK_VARIANT_CONSTANTS = 2;
+
 struct FVkPipelineKey_t {
 	FVkShaders_e nShaders;
 	VkPrimitiveTopology nTopology;		// Only points, lines or triangles. Strips of them can use the same pipeline
 	VkPolygonMode nFill;
 	VkBlendFactor nBlendSrc, nBlendDst;	// For alpha too
 	VkColorComponentFlags nColorMask;
-	u32 nVariant;						// The constant 0 of the pixel shader
+	u32 anVariant[FVK_VARIANT_CONSTANTS];	// The constants 0 and so on of the pixel shader
 
 	auto operator<=>( const FVkPipelineKey_t & ) const = default;
 };
@@ -35,6 +38,7 @@ struct FVkPipelineKey_t {
 struct FVkDrawVtx_t {
 	f32 fX, fY, fZ;
 	u32 nColor;					// Alpha, red, green and blue, from the highest byte to the lowest
+	f32 fS, fT;					// Where in the texture
 };
 
 // How many bytes of constants a draw can have. Every card has room for these.
@@ -44,7 +48,7 @@ constexpr u32 FVK_MAX_CONSTANT_BYTES = 128;
 extern bool fvk_pipeline_Create( void );
 extern void fvk_pipeline_Destroy( void );
 
-// All pipelines have this one. Both shaders can read the constants.
+// All pipelines have this one: the table of textures (fvk_texture.h), and constants that both shaders can read.
 extern VkPipelineLayout fvk_pipeline_GetLayout( void );
 
 // Made when it is first asked for. NULL if that didn't work, which is logged once.

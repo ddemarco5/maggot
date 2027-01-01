@@ -20,6 +20,7 @@ struct FVkImageDesc_t {
 	VkExtent2D Size;
 	u32 nLevels;
 	VkImageUsageFlags nUsage;
+	VkComponentMapping Swizzle;		// Which channel a shader gets for which. Empty: as they are
 };
 
 struct FVkImage_t {
