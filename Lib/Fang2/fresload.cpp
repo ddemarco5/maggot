@@ -29,6 +29,7 @@
 #include "fvis.h"
 #include "fheap.h"
 #include "ftimer.h"
+#include "fworldload.h"
 
 
 #if FANG_PLATFORM_PS2 || FANG_PLATFORM_GC
@@ -934,8 +935,10 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 
 	// Read the mesh init header...
 	u32 nMeshInitBytes = sizeof( u32 ) * pWorldFileHeader->nNumMeshes;
-	void *pMeshInit = fres_Alloc( nMeshInitBytes );
-	if ( !pMeshInit )
+	// PC port: these are offsets in the file, so the mesh pointers have their own array
+	u32 *pMeshInit = (u32 *)fres_Alloc( nMeshInitBytes );
+	FMesh_t **papMeshArray = (FMesh_t **)fres_AlignedAlloc( sizeof( FMesh_t * ) * pWorldFileHeader->nNumMeshes, sizeof( FMesh_t * ) );
+	if ( !pMeshInit || !papMeshArray )
 	{
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_OUT_OF_MEMORY );
 		goto _LoadMeshPortionError;
@@ -944,7 +947,6 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 	if( _ReadFromFilePosition( hFile, pMeshInit, nMeshInitBytes, pWorldFileHeader->nOffsetToMeshInits ) < 0 )
 	{
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_READ_ERROR );
-		fang_Free( pMeshInit );
 		goto _LoadMeshPortionError;
 	}
 
@@ -959,20 +961,18 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 	if( _ReadFromFilePosition( hFile, pMeshSizes, nMeshInitBytes, pWorldFileHeader->nOffsetToMeshSizes ) < 0 )
 	{
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_READ_ERROR );
-		fang_Free( pMeshSizes );
 		goto _LoadMeshPortionError;
 	}
 
 	// Setup the geo header	
 	VisGeoHeader.nMeshCount = pWorldFileHeader->nNumMeshes;
-	VisGeoHeader.papMeshArray = (FMesh_t **)pMeshInit;
+	VisGeoHeader.papMeshArray = papMeshArray;
 	
 	FResload_bLoadingWorld = TRUE;
 
 	if ( pMeshRegistration->nMemType == FRESLOAD_MEMTYPE_TEMP )
 	{
 		// Create the mesh resources...
-		nInitialOffset = (u32)VisGeoHeader.papMeshArray[0];
 		for ( i = 0; i < VisGeoHeader.nMeshCount; i++ )
 		{
 			// Determine Mesh Size
@@ -990,7 +990,7 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 			}
 
 			// Read in the mesh portion...
-			if( _ReadFromFilePosition( hFile, pMeshBase, nSize, (u32)VisGeoHeader.papMeshArray[i] ) < 0 ) 
+			if( _ReadFromFilePosition( hFile, pMeshBase, nSize, pMeshInit[i] ) < 0 ) 
 			{
 				_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_READ_ERROR );
 				fmem_ReleaseFrame( MemFrame );
@@ -1047,21 +1047,21 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 		}
 
 		// Read in the mesh portion...
-		if( _ReadFromFilePosition( hFile, pMeshBase, pWorldFileHeader->nMeshBytes, (u32)VisGeoHeader.papMeshArray[0] ) < 0 ) 
+		if( _ReadFromFilePosition( hFile, pMeshBase, pWorldFileHeader->nMeshBytes, pMeshInit[0] ) < 0 ) 
 		{
 			_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_READ_ERROR );
 			goto _LoadMeshPortionError;
 		}
 
 		// Create the mesh resources...
-		nInitialOffset = (u32)VisGeoHeader.papMeshArray[0];
+		nInitialOffset = pMeshInit[0];
 		for ( i = 0; i < VisGeoHeader.nMeshCount; i++ )
 		{
 			// Determine Mesh Size
 			u32 nSize = pMeshSizes[i];
 			
 			// Fixup the array of mesh pointers
-			VisGeoHeader.papMeshArray[i] = (FMesh_t *)((u32)VisGeoHeader.papMeshArray[i] + (u32)pMeshBase - nInitialOffset );
+			VisGeoHeader.papMeshArray[i] = (FMesh_t *)((u8 *)pMeshBase + ( pMeshInit[i] - nInitialOffset ) );
 
 			// Setup a unique name that reflects the world name and the volume idx
 			szMeshName[nNameLength] = (char)(i/100) + '0';
@@ -1103,9 +1103,9 @@ static FVisGeoHeader_t* _LoadMeshPortionOfWorld( FFileHandle hFile, FData_WorldF
 
 _LoadMeshPortionError:
 	// Failure
+	// PC port: this also freed some of the memory with fang_Free, which it didn't come from
 	FResload_bLoadingWorld = FALSE;
 	fres_ReleaseFrame( ResFrame );
-	fang_Free( pMeshBase );
 	return NULL;
 }
 
@@ -1116,10 +1116,13 @@ _LoadMeshPortionError:
 static FVisData_t* _LoadWorldPortionOfWorld( FFileHandle hFile, FData_WorldFileHeader_t *pWorldFileHeader, cchar *pszPathName, cchar *pszResName, cchar *psResType ) 
 {
 	FResFrame_t ResFrame;
+	FMemFrame_t MemFrame;
 	FResHandle_t hRes;
+	void *pFileData;
 	FVisData_t* pWorld;
 
 	ResFrame = fres_GetFrame();
+	MemFrame = fmem_GetFrame();
 
 	// Create the world resource...
 	hRes = fres_Create( FWORLD_RESTYPE, pszResName );
@@ -1129,23 +1132,24 @@ static FVisData_t* _LoadWorldPortionOfWorld( FFileHandle hFile, FData_WorldFileH
 		goto _LoadWorldPortionError;
 	}
 
-	// Allocate perm memory to hold the world data
-	pWorld = (FVisData_t *)fres_AlignedAlloc( pWorldFileHeader->nWorldBytes, FCLASS_BYTE_ALIGN );
-	if( pWorld == NULL ) 
+	// PC port: the data in the file has 32-bit offsets, so it's loaded to temp memory and
+	// Canine builds the world from it in perm memory
+	pFileData = fmem_Alloc( pWorldFileHeader->nWorldBytes, FCLASS_BYTE_ALIGN );
+	if( pFileData == NULL ) 
 	{
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_OUT_OF_MEMORY );
 		goto _LoadWorldPortionError;
 	}
 
 	// Read in the world portion...
-	if( _ReadFromFilePosition( hFile, pWorld, pWorldFileHeader->nWorldBytes, pWorldFileHeader->nWorldOffset ) < 0 ) 
+	if( _ReadFromFilePosition( hFile, pFileData, pWorldFileHeader->nWorldBytes, pWorldFileHeader->nWorldOffset ) < 0 ) 
 	{
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_READ_ERROR );
 		goto _LoadWorldPortionError;
 	}
 
-	// Fixup the data...
-	if ( !fvis_CreateVisData( hRes, pWorld ) )
+	pWorld = fworldload_BuildVis( FDiscView( pFileData, pWorldFileHeader->nWorldBytes ), pWorldFileHeader->nNumMeshes, pszResName );
+	if ( !pWorld || !fvis_CreateVisData( hRes, pWorld ) )
 	{
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_DATA_ERROR );
 		goto _LoadWorldPortionError;
@@ -1153,9 +1157,11 @@ static FVisData_t* _LoadWorldPortionOfWorld( FFileHandle hFile, FData_WorldFileH
 	
 	// Success...
 
+	fmem_ReleaseFrame( MemFrame );
 	return pWorld;
 
 _LoadWorldPortionError:
+	fmem_ReleaseFrame( MemFrame );
 	fres_ReleaseFrame( ResFrame );
 	return NULL;
 }
@@ -1207,6 +1213,7 @@ static BOOL _InitWorldObjects( FFileHandle hFile, FData_WorldFileHeader_t *pWorl
 {
 	FData_WorldInitHeader_t *pWorldInitHeader;
 	CFWorldShapeInit *pShapeInitArray;
+	u32 nShapeInitCount;
 
 	// Make sure that there actually are shape inits in this world...
 	if( pWorldFileHeader->nInitBytes == 0 ) {
@@ -1229,9 +1236,9 @@ static BOOL _InitWorldObjects( FFileHandle hFile, FData_WorldFileHeader_t *pWorl
 	}
 
 	// Init the world game objects...
-	pShapeInitArray = (CFWorldShapeInit *)(pWorldInitHeader + 1);
-
-	if( !fworld_CreateGameObjects( pszResName, pShapeInitArray, pShapeInitArray, pWorldInitHeader->nNumInitStructs ) ) {
+	// PC port: Canine builds the array. It uses the file's memory, and both are freed below
+	if( !fworldload_BuildShapes( pWorldInitHeader, pWorldFileHeader->nInitBytes, pszResName, &pShapeInitArray, &nShapeInitCount ) ||
+		!fworld_CreateGameObjects( pszResName, pShapeInitArray, pShapeInitArray, nShapeInitCount ) ) {
 		_CallLogCallback( NULL, psResType, pszResName, pszPathName, FRESLOAD_LOGINFO_DATA_ERROR );
 		goto _ExitWithError;
 	}
@@ -1427,11 +1434,12 @@ _LoadWorldExitWithError:
 }
 
 static s32 _ReadFromFilePosition( FFileHandle hFile, void *pDestBuf, u32 nBytesToRead, u32 nOffset ) {
-	if( ffile_Seek( hFile, (s32)nOffset, FFILE_SEEK_SET) < 0 ) {
-		return FALSE;
+	// PC port: a failed seek, or a file that's too short, used to look like a success
+	if( ffile_Seek( hFile, (s32)nOffset, FFILE_SEEK_SET) < 0 || ffile_Read( hFile, nBytesToRead, pDestBuf ) != (s32)nBytesToRead ) {
+		return -1;
 	}
 
-	return ffile_Read( hFile, nBytesToRead, pDestBuf );
+	return (s32)nBytesToRead;
 }
 
 static void _CallLogCallback( void *pBase, cchar *psResType, cchar *pszResName, cchar *pszResPathName, FResLoadLogInfo_e nInfo ) {

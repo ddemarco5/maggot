@@ -13,7 +13,7 @@ else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1) and [2](#step-2b-2) are done, [3a](#step-2b-3a) is done and awaiting review |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a) and [6](#step-2b-6) are done, [5](#step-2b-5) is done and awaiting review. 3b comes after the others |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
@@ -154,7 +154,7 @@ this. Both then crashed loading the first mesh, which is [piece 3a](#step-2b-3a)
 
 <a id="step-2b-3a"></a>
 
-### Step 2b, piece 3a: meshes and collision (2026-12-31, awaiting review)
+### Step 2b, piece 3a: meshes and collision (2026-12-31)
 
 The 64-bit exe, Release and Debug, now loads its first nine meshes. **It still
 doesn't reach a menu.** Both crash in `_ResLoadCreate` (`fsndfx.cpp:540`), loading
@@ -203,6 +203,75 @@ Three bugs in the old code came up and are **not fixed**:
 - **`_IntersectDynamickDOPAndTriangle`** (`fcoll_kDOP.cpp`) has room for 16 contact
   points, but a very flat hull can have up to 24.
 
+<a id="step-2b-6"></a>
+
+### Step 2b, piece 6: sounds and particles (2026-12-31)
+
+The 64-bit exe, Release and Debug, now loads everything it needs before the level,
+and starts on the level itself. **It still doesn't reach gameplay.** Both crash in
+`fvis_FixupPortalData` (`fvis.cpp:3363`), where the world's visibility data is still
+used as if it were the 64-bit structs. That is part of piece 5, so that one is next.
+
+| What | Change |
+|---|---|
+| Sound effect banks (`.sfb`) | Canine's `sound/fsndfxload.cpp` checks the file and builds the bank. `fsndfx.cpp` still loads the wave bank for it and looks up the waves |
+| Particles (`.fpr`) | Canine's `particle/fparticleload.cpp` checks the file and builds the definition. `fparticle.cpp` still loads the texture and looks up the sound. In x64 every particle file was refused before, because of its size |
+| Wave banks (`.wvb`) | `fdx8audio.cpp` already built a separate bank, with the sound decoded. It now reads the file through Canine's `disc/fdisc_sound.h`, which checks it first |
+| Memory | The first two files are now released after loading, like meshes, because the structs are no longer in them |
+| Fang2 headers | `FParticleKeyFrame_t`, `FParticleDef_t` and `FVisAABB_t` got a name, for C++23 |
+
+- **Every retail file:** all 95 effect banks, 235 particles and 95 wave banks were
+  loaded with the old and the new code in a 32-bit test program. The results are the
+  same, including every decoded sound sample. The new code gives identical results as x64.
+- **Damaged input:** 278,672 files cut short or with random changes were rejected or
+  loaded without going outside the file. Every one that was cut short was rejected.
+  After 425 forced failures of an allocation, nothing was left behind.
+- **32-bit game:** Release and Debug each ran mines 1 for 20 seconds or more with no crash
+  log, and the picture looks right.
+- **64-bit log:** up to the crash it is the same as in 32-bit, apart from memory sizes and
+  the two libraries that build doesn't have (OpenAL Soft and the movie player).
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **Not checked:** how anything sounds, and sounds or particles playing in the 64-bit game.
+
+Left for piece 8: bank and wave handles are pointers cut to 32 bits, and the heap in
+`fheap.cpp` aligns to only 4 bytes by default, also in x64. x86 processors allow that,
+and the new loaders ask for 8.
+
+<a id="step-2b-5"></a>
+
+### Step 2b, piece 5: levels (2026-12-31, awaiting review)
+
+The 64-bit exe, Release and Debug, now loads mines 1 itself: the visibility data, the
+meshes and the list of objects. Then it starts to create the objects. **It still doesn't
+reach gameplay.** Both stop at the first enemy's animations. Debug fails an assertion in
+`_ResLoadCreate` (`fanim.cpp:184`), which uses the file as if it were the 64-bit structs.
+Release crashes just after that. This is piece 4, so that one is next.
+
+| What | Change |
+|---|---|
+| Visibility data | Canine's `world/fworldload.cpp` checks it and builds the `FVisData_t` in memory of its own. `fvis.cpp` still sets up the lights, the lists and the portals' flags |
+| Objects | The same file checks the list and builds the array of `CFWorldShapeInit`. Names, points, colours and game data stay in the file's memory, which is released after the objects are made, as before |
+| Level meshes | `fresload.cpp` kept the meshes' offsets and their pointers in one array. Now there are two |
+| Damaged levels | A failed seek or a file that's too short used to count as read. Now the level fails to load. The error path for meshes also no longer frees memory with the wrong function |
+
+- **Every retail level:** the visibility data and objects of all 58 `.wld` files were loaded
+  with the old and the new code in a 32-bit test program, with the same result. The new
+  code gives identical results as x64. All 11,555 pieces of game data in them are found
+  and accepted.
+- **Damaged input:** 484,300 blocks cut short or with random changes were rejected or loaded
+  without going outside them. Most files end in padding, and only cuts in there were
+  accepted. After 678 forced failures of an allocation, the load failed as it should.
+- **Damaged levels in the game:** the 32-bit Release game was started on mines 1 with four
+  kinds of damage. Each time the level failed to load and the game quit without a crash.
+  One of them, a block size larger than the file, leaves no message in the log.
+- **32-bit game:** Release and Debug each ran mines 1 for 20 seconds or more with no crash
+  log, and the picture looks right.
+- **64-bit log:** the same as in 32-bit up to the animations, apart from memory sizes, paths
+  and the two missing libraries.
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **Not checked:** visibility, portals and collisions while playing the 64-bit game. Of the
+  levels, only mines 1 was run in the game.
+
 ### Canine: modules replaced so far
 
 **Canine**, our own engine, lives in `Lib/Canine/`. Small candidates for the next
@@ -213,7 +282,9 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Mines 1 runs with it in 32-bit |
 | CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Mesh loading | `mesh/fmeshload*` | Part of `dx/fdx8load.cpp`, which stays in the build for [the rest](#step-2b-3a) | Built and compared on all retail meshes (2026-12-31). Mines 1 runs with it in 32-bit |
-| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data and meshes so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a) (2026-12-31) |
+| Sound effect and particle loading | `sound/fsndfxload*`, `particle/fparticleload*` | The file reading in `fsndfx.cpp` and `fparticle.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-6) (2026-12-31). Mines 1 runs with it in 32-bit |
+| Level loading | `world/fworldload*` | The reading of visibility data and objects in `fvis.cpp` and `Fworld.cpp`, which stay in the build | Built and compared on [all retail levels](#step-2b-5) (2026-12-31). Mines 1 runs with it in 32-bit |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles and levels so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5) (2026-12-31) |
 
 <a id="canine-maths"></a>
 

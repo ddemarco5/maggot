@@ -13,6 +13,7 @@ set(CANINE_SOURCES
     disc/fdisc_particle.cpp
     disc/fdisc_sound.cpp
     disc/fdisc_tex.cpp
+    disc/fdisc_world.cpp
 
     # Maths
     math/fmath.cpp
@@ -27,6 +28,9 @@ set(CANINE_SOURCES
     # The same for particle effects and sound effects
     particle/fparticleload.cpp
     sound/fsndfxload.cpp
+
+    # And for levels
+    world/fworldload.cpp
 )
 
 add_library(canine STATIC ${CANINE_SOURCES})
@@ -37,7 +41,8 @@ target_include_directories(canine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/mesh
     ${CMAKE_CURRENT_SOURCE_DIR}/particle
     ${CMAKE_CURRENT_SOURCE_DIR}/sound
-    ${CMAKE_CURRENT_SOURCE_DIR}/system)
+    ${CMAKE_CURRENT_SOURCE_DIR}/system
+    ${CMAKE_CURRENT_SOURCE_DIR}/world)
 
 # Canine and Fang2 use each other's modules. CMake allows such a cycle between
 # static libraries.

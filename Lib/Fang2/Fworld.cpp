@@ -382,7 +382,7 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 	CFWorldMesh *pWorldMesh;
 	FMeshInit_t MeshInit;
 	cchar *pszMeshName;
-	u32 i, j;
+	u32 i;
 
 	FASSERT( _bModuleInitialized );
 	FASSERT( FWorld_pWorld );
@@ -395,47 +395,15 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 	// The tally below says which: a level where nothing accepts is a port bug.
 	u32 nMeshShapes = 0, nAcceptShadows = 0, nCastShadows = 0, nNoShadow = 0;
 
-	// Fixup the pointers...
+	// PC port: this loop also turned the offsets in the file into pointers. Now Canine's
+	// world/fworldload.cpp does that, and nothing uses pFixupOffsetBase anymore
 	for( i=0, pShapeInit=pShapeInitArray; i<nShapeInitCount; i++, pShapeInit++ ) 
 	{
-		if( pShapeInit->m_pShape ) 
-		{
-			*(u32 *)&pShapeInit->m_pShape = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pShape );
-		}
-
-		if( pShapeInit->m_pGameData ) 
-		{
-			*(u32 *)&pShapeInit->m_pGameData = ( (u32)pFixupOffsetBase + (u32)pShapeInit->m_pGameData );
-		}
-
 		switch( pShapeInit->m_nShapeType ) 
 		{
-			case FWORLD_SHAPETYPE_SPLINE:
-				{
-					CFWorldShapeSpline *pSpline = (CFWorldShapeSpline *)pShapeInit->m_pSpline;
-					if( pSpline->m_pPtArray ) 
-					{
-						*(u32 *)&pSpline->m_pPtArray = ( (u32)pFixupOffsetBase + (u32)pSpline->m_pPtArray );
-					}
-				}
-
-				break;
-
 			case FWORLD_SHAPETYPE_MESH:
 				{
 					CFWorldShapeMesh *pMesh = (CFWorldShapeMesh *)pShapeInit->m_pMesh;
-					if( pMesh->m_pszMeshName ) 
-					{
-						*(u32 *)&pMesh->m_pszMeshName = ( (u32)pFixupOffsetBase + (u32)pMesh->m_pszMeshName );
-					}
-
-					for ( j = 0; j < FWORLD_MAX_MESH_SHAPE_LIGHTMAPS; j++ )
-					{
-						if( pMesh->m_papszLightMapName[j] ) 
-						{
-							*(u32 *)&pMesh->m_papszLightMapName[j] = ( (u32)pFixupOffsetBase + (u32)pMesh->m_papszLightMapName[j] );
-						}
-					}
 
 					nMeshShapes++;
 					if( pMesh->m_nMeshInstFlags & FMESHINST_FLAG_ACCEPT_SHADOWS ) {
@@ -446,15 +414,6 @@ BOOL fworld_CreateGameObjects( cchar *pszWorldResName, const void *pFixupOffsetB
 					}
 					if( pMesh->m_nMeshInstFlags & FMESHINST_FLAG_NOSHADOW ) {
 						nNoShadow++;
-					}
-
-					pMesh->m_paColorStreams = (ColorStream_t *)( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams );
-					for ( j = 0; j < pMesh->m_nColorStreamCount; j++ )
-					{
-						if( pMesh->m_paColorStreams[j].paVertexColors ) 
-						{
-							pMesh->m_paColorStreams[j].paVertexColors = (void *)( (u32)pFixupOffsetBase + (u32)pMesh->m_paColorStreams[j].paVertexColors );
-						}
 					}
 				}
 

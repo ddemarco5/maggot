@@ -3343,26 +3343,10 @@ BOOL fvis_FixupPortalData( FVisData_t *pPortalData )
 {
 	FASSERT( pPortalData );
 	
-	// Macro that fixes up pointers IFF the pointer is non-NULL
-	#define __FIXUP_POINTER( pointer, type )	if ( pointer ) pointer = (type *)((u32)pPortalData + (u32)pointer);
-	
+	// PC port: this also turned the offsets in the file into pointers. Now Canine's
+	// world/fworldload.cpp does that
 	u32 i;
 	
-	// Fixup the cell tree
-	__FIXUP_POINTER( pPortalData->CellTree.paNodes, FVisCellTreeNode_t );
-	
-	// Fixup the portals
-	__FIXUP_POINTER( pPortalData->paPortals, FVisPortal_t );
-
-	// Fixup the volumes
-	__FIXUP_POINTER( pPortalData->paVolumes, FVisVolume_t );
-	for ( i = 0; i < pPortalData->nVolumeCount; i++ )
-	{
-		FVisVolume_t *pVolume = &pPortalData->paVolumes[i];
-		
-		__FIXUP_POINTER( pVolume->paPortalIndices, u16 );
-	}
-
 	if ( pPortalData->nPortalCount )
 	{
 		for ( i = 0; i < pPortalData->nPortalCount; i++ )
@@ -3407,20 +3391,6 @@ BOOL fvis_FixupPortalData( FVisData_t *pPortalData )
 		}
 	}
 #endif	
-
-	// Fixup the cells
-	__FIXUP_POINTER( pPortalData->paCells, FVisCell_t );
-	for ( i = 0; i < pPortalData->nCellCount; i++ )
-	{
-		FVisCell_t *pCell = &pPortalData->paCells[i];
-		
-		__FIXUP_POINTER( pCell->paBoundingPlanes, FVisPlane_t );
-	}
-
-	// Fixup the directional lights
-	__FIXUP_POINTER( pPortalData->paLights, FLightInit_t );
-
-	#undef __FIXUP_POINTER
 
 	return TRUE;	
 }
