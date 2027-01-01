@@ -22,8 +22,20 @@
 #include "fdx8sh.h"
 #include "fdx8vb.h"
 #include "fdx8vid.h"
+#include "fmeshbuffers.h"	// PC port
 
 #include "fperf.h"
+
+
+// PC port: the loader knows the formats from fmeshbuffers.h, and they have to be the ones in the table below.
+static_assert( (int)FMESHVTX_COUNT == (int)FDX8VB_TYPE_COUNT &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_N1C1T1 ) == sizeof(FDX8VB_N1C1T1_t) &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_N1C1T2 ) == sizeof(FDX8VB_N1C1T2_t) &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_N1W3C1T1 ) == sizeof(FDX8VB_N1W3C1T1_t) &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_N1W3C1T2 ) == sizeof(FDX8VB_N1W3C1T2_t) &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_TL_C2T2 ) == sizeof(FDX8VB_TL_C2T2_t) &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_C1 ) == sizeof(FDX8VB_C1_t) &&
+			   fmeshbuffers_GetVertexBytes( FDX8VB_TYPE_C1T1 ) == sizeof(FDX8VB_C1T1_t), "fmeshbuffers.h is wrong" );
 
 
 

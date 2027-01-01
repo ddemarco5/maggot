@@ -38,7 +38,7 @@
 #endif
 
 #if FANG_PLATFORM_DX
-	#include "dx/fdx8mesh.h"
+	#include <math.h>	// PC port: was fdx8mesh.h, which only brought this along
 #elif FANG_PLATFORM_GC
 	#include "gc/fGCmesh.h"
 //ARG - >>>>>

@@ -561,7 +561,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			// Select the appropriate vertex buffer for this cluster
 			BOOL bUseLightmaps = (FSh_shaderType == SHADERTYPE_DIFFUSE || FSh_shaderType == SHADERTYPE_TRANSLUCENCY);
 
-			fdx8vb_Select( &pMeshIS->aVB[ pCluster->nVBIndex ], FALSE, bUseLightmaps, TRUE );
+			fdx8vb_Select( &pMeshIS->pRenderMesh->aVB[ pCluster->nVBIndex ], FALSE, bUseLightmaps, TRUE );
 			fsh_CheckVB();
 
 			// Activate the color stream for this cluster, if there is one
@@ -576,7 +576,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 			if ( nCurrentIB != pCluster->nIBIndex )
 			{
 				nCurrentIB = pCluster->nIBIndex;
-				fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+				fdx9_SetIndices( FDX8_pDev, pMeshIS->pRenderMesh->apDXIB[nCurrentIB], 0 );
 			}
 
 			D3DXMATRIX boneMtx;
@@ -828,14 +828,14 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		}
 
 		// Select the appropriate vertex buffer for this cluster
-		fdx8vb_Select( &pMeshIS->aVB[ pCluster->nVBIndex ], FALSE, FALSE, TRUE );
+		fdx8vb_Select( &pMeshIS->pRenderMesh->aVB[ pCluster->nVBIndex ], FALSE, FALSE, TRUE );
 		fsh_CheckVB();
 
 		// Set the index buffer
 		if ( nCurrentIB != pCluster->nIBIndex )
 		{
 			nCurrentIB = pCluster->nIBIndex;
-			fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+			fdx9_SetIndices( FDX8_pDev, pMeshIS->pRenderMesh->apDXIB[nCurrentIB], 0 );
 		}
 
 		D3DXMATRIX boneMtx;
@@ -1064,14 +1064,14 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		}
 
 		// Select the appropriate vertex buffer for this cluster
-		fdx8vb_Select( &pMeshIS->aVB[ pCluster->nVBIndex ], FALSE, FALSE, TRUE );
+		fdx8vb_Select( &pMeshIS->pRenderMesh->aVB[ pCluster->nVBIndex ], FALSE, FALSE, TRUE );
 		fsh_CheckVB();
 
 		// Set the index buffer
 		if ( nCurrentIB != pCluster->nIBIndex )
 		{
 			nCurrentIB = pCluster->nIBIndex;
-			fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+			fdx9_SetIndices( FDX8_pDev, pMeshIS->pRenderMesh->apDXIB[nCurrentIB], 0 );
 		}
 
 		D3DXMATRIX boneMtx;
@@ -1321,7 +1321,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			}
 
 			// Select the appropriate vertex buffer for this cluster
-			fdx8vb_Select( &pMeshIS->aVB[ pCluster->nVBIndex ], FALSE, TRUE, TRUE );
+			fdx8vb_Select( &pMeshIS->pRenderMesh->aVB[ pCluster->nVBIndex ], FALSE, TRUE, TRUE );
 			fsh_CheckVB();
 
 			// Activate the color stream for this cluster, if there is one
@@ -1335,7 +1335,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 			if ( nCurrentIB != pCluster->nIBIndex )
 			{
 				nCurrentIB = pCluster->nIBIndex;
-				fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+				fdx9_SetIndices( FDX8_pDev, pMeshIS->pRenderMesh->apDXIB[nCurrentIB], 0 );
 			}
 
 			D3DXMATRIX boneMtx;
@@ -1716,7 +1716,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 
 				// Setup the vertex buffers
 				BOOL bUseLightmaps = (FSh_shaderType == SHADERTYPE_DIFFUSE || FSh_shaderType == SHADERTYPE_TRANSLUCENCY);
-				fdx8vb_Select( &pMeshIS->aVB[ pCluster->nVBIndex ], FALSE, bUseLightmaps, TRUE );
+				fdx8vb_Select( &pMeshIS->pRenderMesh->aVB[ pCluster->nVBIndex ], FALSE, bUseLightmaps, TRUE );
 				fsh_CheckVB();
 
 				// Setup the color streams
@@ -1731,7 +1731,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 				if ( nCurrentIB != pCluster->nIBIndex )
 				{
 					nCurrentIB = pCluster->nIBIndex;
-					fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+					fdx9_SetIndices( FDX8_pDev, pMeshIS->pRenderMesh->apDXIB[nCurrentIB], 0 );
 				}
 
 				D3DXMATRIX boneMtx;
@@ -1992,12 +1992,12 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 				continue;
 			}
 
-			fdx8vb_Select( &pMeshIS->aVB[ pCluster->nVBIndex ], FALSE, FALSE, FALSE );
+			fdx8vb_Select( &pMeshIS->pRenderMesh->aVB[ pCluster->nVBIndex ], FALSE, FALSE, FALSE );
 
 			if ( nCurrentIB != pCluster->nIBIndex )
 			{
 				nCurrentIB = pCluster->nIBIndex;
-				fdx9_SetIndices( FDX8_pDev, (IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[nCurrentIB], 0 );
+				fdx9_SetIndices( FDX8_pDev, pMeshIS->pRenderMesh->apDXIB[nCurrentIB], 0 );
 			}
 
 			D3DXMATRIX boneMtx;
@@ -2222,7 +2222,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 		if ( pMesh->pMeshIS->aVB )
 		{
 			u32 nVBCount = pMesh->pMeshIS->nVBCount;
-			FDX8VB_t *aVB = pMesh->pMeshIS->aVB;
+			FMeshVtxBuffer *aVB = pMesh->pMeshIS->aVB;
 			u32 nVBMem = 0;
 			for ( i = 0; i < nVBCount; i++ )
 			{
@@ -2233,7 +2233,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 
 		for ( i = 0; i < pMesh->pMeshIS->nIBCount; i++ )
 		{
-			if ( pMesh->pMeshIS->apDXIB[i] )
+			if ( pMesh->pMeshIS->pRenderMesh->apDXIB[i] )
 			{
 				Fheap_nTotalMeshMemTracked += pMesh->pMeshIS->anIndicesCount[i] * sizeof(u16);
 			}
@@ -2266,7 +2266,7 @@ static void _ResLoadDestroy( void *pBase )
 		if ( pMesh->pMeshIS->aVB )
 		{
 			u32 nVBCount = pMesh->pMeshIS->nVBCount;
-			FDX8VB_t *aVB = pMesh->pMeshIS->aVB;
+			FMeshVtxBuffer *aVB = pMesh->pMeshIS->aVB;
 			u32 i, nVBMem = 0;
 			for ( i = 0; i < nVBCount; i++ )
 			{
@@ -2279,7 +2279,7 @@ static void _ResLoadDestroy( void *pBase )
 		u32 i;
 		for ( i = 0; i < pMesh->pMeshIS->nIBCount; i++ )
 		{
-			if ( pMesh->pMeshIS->apDXIB[i] )
+			if ( pMesh->pMeshIS->pRenderMesh->apDXIB[i] )
 			{
 				Fheap_nTotalMeshMemTracked -= pMesh->pMeshIS->anIndicesCount[i] * sizeof(u16);
 			}

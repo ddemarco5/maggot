@@ -25,93 +25,31 @@
 #include "fdx8.h"
 #include "fdata.h"
 #include "fmesh.h"
+#include "fmeshbuffers.h"
 
 
 struct FDX8VB_t;
 
 
-//
-// Single Strip Definition:
-//
-struct FDX8MeshStrip_t
-{
-	u8  nTriCount;						// Number of triangles in this strip
-	u8  __PAD;							// (for alignment)
-	u16 nStartVindex;					// Starting vindex into DX Index Buffer
-	u16 nVtxIndexMin;					// Minimum vertex index referenced by this strip
-	u16 nVtxIndexRange;					// (Maximum vertex index referenced by this strip + 1) - nVtxIndexMin
-};
+// PC port: what the loader and the collision code need is in Lib/Canine/mesh/fmeshbuffers.h
+// now. These are the names that the code in this folder knows it by.
+typedef FMeshStrip FDX8MeshStrip_t;
+typedef FMeshTriList FDX8MeshTriList_t;
+typedef FMeshCluster FDX8MeshCluster_t;
+typedef FMeshDrawInfo FDX8MeshMaterial_t;
 
-
-//
-//
-//
-struct FDX8MeshTriList_t
-{
-	u16 nTriCount;						// Number of single triangles
-	u16 nStartVindex;					// Starting vindex into DX Index Buffer
-	u16 nVtxIndexMin;					// Minimum vertex index referenced by this triangle list
-	u16 nVtxIndexRange;					// (Maximum vertex index referenced by this triangle list + 1) - nVtxIndexMin
-};
-
-//
-//
 enum
 {
-	CLUSTER_FACING_OPP_DIR_LIGHT = 0x01,	// The polys in this cluster are facing away from the directional light
-};
-
-//
-//
-struct FDX8MeshCluster_t
-{
-	u16 nStripCount;
-	u8	nFlags;
-	u8	nSegmentIdx;
-	u8  nVBIndex;
-	u8  nIBIndex;
-	u8  nPartID;
-	u8  nLODID;
-
-	void *pPushBuffer;					// Push buffer for this cluster (if non-NULL)
-	FDX8MeshTriList_t TriList;			// List of triangles
-	FDX8MeshStrip_t *paStripBuffer;		// Pointer to the strips for the cluster
+	CLUSTER_FACING_OPP_DIR_LIGHT = FMESHCLUSTER_FACES_AWAY_FROM_SUN,	// The polys in this cluster are facing away from the directional light
 };
 
 
-//
-//
-struct FDX8MeshMaterial_t
+// PC port: the Direct3D part of a mesh (FMeshBuffers::pRenderMesh). fdx8load.cpp makes it.
+struct FRenderMesh
 {
-	FDX8MeshCluster_t *aCluster;
-	u32 nClusterCount;
+	FDX8VB_t				*aVB;		// FMeshBuffers::nVBCount vertex buffers
+	IDirect3DIndexBuffer8	**apDXIB;	// FMeshBuffers::nIBCount index buffers (arrays of u16s), or NULLs
 };
-
-
-
-
-//-------------------------------------------------------------------------------------------------------------------
-// General Mesh Definitions:
-//-------------------------------------------------------------------------------------------------------------------
-
-
-typedef struct FDX8Mesh_s
-{
-	u16			nFlags;						// See FDX8MESH_FLAG_* for info
-	u8			nVBCount;					// Number of vertex buffers used by this mesh
-	u8			nIBCount;					// Number of index buffers used by this mesh
-	u32			nDisposableOffset;			// The address offset for the temporary portion of the file when loaded (this portion is converted to DX resources).
-
-	CFSphere	AtRestBoundSphere_MS;		// Used only when nSegCount is 0
-
-	FMesh_t		*pMesh;						// Pointer to platform-independent base object
-
-	FDX8VB_t	*aVB;						// Array of vertex buffer descriptors
-	CFVec3		**apCollVertBuffer;			// Array of Collision vertex buffers
-	u16			*anIndicesCount;			// Number of indices used by this mesh in each IB
-	void		**apDXIB;					// Pointer to an array of index buffers (array of u16s)
-
-} FDX8Mesh_t;
 
 
 

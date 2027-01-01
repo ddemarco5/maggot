@@ -182,7 +182,7 @@ enum
 
 
 #if FANG_PLATFORM_DX
-	typedef struct FDX8Mesh_s FDX8Mesh_t;
+	typedef struct FMeshBuffers FDX8Mesh_t;		// PC port: in Lib/Canine/mesh/fmeshbuffers.h, without Direct3D
 #elif FANG_PLATFORM_GC
 	typedef struct FGCMesh_s FGCMesh_t;
 //ARG - >>>>>

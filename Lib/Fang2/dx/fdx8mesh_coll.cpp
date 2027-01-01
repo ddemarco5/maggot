@@ -20,7 +20,8 @@
 
 
 #include "fmesh_coll.h"
-#include "fdx8mesh.h"
+#include "fmesh.h"
+#include "fmeshbuffers.h"	// PC port: was fdx8mesh.h. This file has nothing to do with Direct3D
 
 
 

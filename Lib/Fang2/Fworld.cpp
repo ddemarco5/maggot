@@ -38,7 +38,7 @@
 
 
 #if FANG_PLATFORM_DX
-	#include "./dx/fdx8mesh.h"
+	// PC port: nothing here needs the renderer's fdx8mesh.h any more
 #elif FANG_PLATFORM_GC
 	#include "./gc/fGCmesh.h"
 //ARG - >>>>>

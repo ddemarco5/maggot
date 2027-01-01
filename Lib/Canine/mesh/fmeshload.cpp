@@ -4,7 +4,7 @@
 // TODO: Port the rest of Lib/Fang2/dx/fdx8load.cpp to here, and then take that file out of
 // the build. For now the work is split between the two. This file checks a mesh file and
 // builds the FMesh_t and all that belongs to it. fdx8load.cpp calls it, and still
-//	- creates the Direct3D vertex and index buffers, and the vertices for collisions
+//	- creates the Direct3D vertex and index buffers (FRenderMesh), and the vertices for collisions
 //	- releases all of that again
 // That code is Fang2's, so it has to be written anew instead of copied.
 //////////////////////////////////////////////////////////////////////////////////////
@@ -18,11 +18,10 @@
 #include "fheap.h"
 #include "fmesh.h"
 #include "fmesh_coll.h"
+#include "fmeshbuffers.h"
 #include "fmeshreg.h"
 #include "fres.h"
 #include "fsh.h"
-#include "dx/fdx8mesh.h"
-#include "dx/fdx8vb.h"
 
 
 // Checks fdisc_mesh.h. Structs without pointers are the same in memory as in the file, and
@@ -74,16 +73,16 @@ SAME( FMeshLight_t, LightInit.fSpotOuterRadians, FDiscMeshLight, fOuterAngle );
 SAME( FMeshLight_t, LightInit.fCoronaScale, FDiscMeshLight, fCoronaScale );
 SAME_SIZE( FMeshLight_t, FDiscMeshLight );
 
-SAME( FDX8MeshTriList_t, nTriCount, FDiscMeshTriangles, nTriangles );
-SAME( FDX8MeshTriList_t, nStartVindex, FDiscMeshTriangles, nFirstIndex );
-SAME( FDX8MeshTriList_t, nVtxIndexMin, FDiscMeshTriangles, nMinVertex );
-SAME( FDX8MeshTriList_t, nVtxIndexRange, FDiscMeshTriangles, nVertices );
-SAME_SIZE( FDX8MeshTriList_t, FDiscMeshTriangles );
-SAME( FDX8MeshStrip_t, nTriCount, FDiscMeshStrip, nTriangles );
-SAME( FDX8MeshStrip_t, nStartVindex, FDiscMeshStrip, nFirstIndex );
-SAME( FDX8MeshStrip_t, nVtxIndexMin, FDiscMeshStrip, nMinVertex );
-SAME( FDX8MeshStrip_t, nVtxIndexRange, FDiscMeshStrip, nVertices );
-SAME_SIZE( FDX8MeshStrip_t, FDiscMeshStrip );
+SAME( FMeshTriList, nTriCount, FDiscMeshTriangles, nTriangles );
+SAME( FMeshTriList, nStartVindex, FDiscMeshTriangles, nFirstIndex );
+SAME( FMeshTriList, nVtxIndexMin, FDiscMeshTriangles, nMinVertex );
+SAME( FMeshTriList, nVtxIndexRange, FDiscMeshTriangles, nVertices );
+SAME_SIZE( FMeshTriList, FDiscMeshTriangles );
+SAME( FMeshStrip, nTriCount, FDiscMeshStrip, nTriangles );
+SAME( FMeshStrip, nStartVindex, FDiscMeshStrip, nFirstIndex );
+SAME( FMeshStrip, nVtxIndexMin, FDiscMeshStrip, nMinVertex );
+SAME( FMeshStrip, nVtxIndexRange, FDiscMeshStrip, nVertices );
+SAME_SIZE( FMeshStrip, FDiscMeshStrip );
 
 SAME( FkDOP_TriPacket_t, nCollMask, FDiscMeshPacket, nCollisionMask );
 SAME( FkDOP_TriPacket_t, nCollType, FDiscMeshPacket, nCollisionType );
@@ -159,38 +158,6 @@ SAME_IN_32_BIT( FShTexInst_t, nTextureNameOffset, FDiscTexInst, nNameOffset );
 SAME_IN_32_BIT( FShTexInst_t, nTexLayerID, FDiscTexInst, nTexLayer );
 SAME_SIZE_IN_32_BIT( FShTexInst_t, FDiscTexInst );
 
-SAME_IN_32_BIT( FDX8MeshMaterial_t, aCluster, FDiscMeshDrawInfo, nClustersOffset );
-SAME_IN_32_BIT( FDX8MeshMaterial_t, nClusterCount, FDiscMeshDrawInfo, nClusters );
-SAME_SIZE_IN_32_BIT( FDX8MeshMaterial_t, FDiscMeshDrawInfo );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nStripCount, FDiscMeshCluster, nStrips );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nFlags, FDiscMeshCluster, nFlags );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nSegmentIdx, FDiscMeshCluster, nSegment );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nVBIndex, FDiscMeshCluster, nVertexBuffer );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nIBIndex, FDiscMeshCluster, nIndexBuffer );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nPartID, FDiscMeshCluster, nPart );
-SAME_IN_32_BIT( FDX8MeshCluster_t, nLODID, FDiscMeshCluster, nLod );
-SAME_IN_32_BIT( FDX8MeshCluster_t, TriList, FDiscMeshCluster, Triangles );
-SAME_IN_32_BIT( FDX8MeshCluster_t, paStripBuffer, FDiscMeshCluster, nStripsOffset );
-SAME_SIZE_IN_32_BIT( FDX8MeshCluster_t, FDiscMeshCluster );
-
-SAME_IN_32_BIT( FDX8Mesh_t, nFlags, FDiscMeshBufferInfo, nFlags );
-SAME_IN_32_BIT( FDX8Mesh_t, nVBCount, FDiscMeshBufferInfo, nVertexBuffers );
-SAME_IN_32_BIT( FDX8Mesh_t, nIBCount, FDiscMeshBufferInfo, nIndexBuffers );
-SAME_IN_32_BIT( FDX8Mesh_t, nDisposableOffset, FDiscMeshBufferInfo, nBuffersOffset );
-SAME_IN_32_BIT( FDX8Mesh_t, AtRestBoundSphere_MS, FDiscMeshBufferInfo, Bounds );
-SAME_IN_32_BIT( FDX8Mesh_t, aVB, FDiscMeshBufferInfo, nVertexBuffersOffset );
-SAME_IN_32_BIT( FDX8Mesh_t, anIndicesCount, FDiscMeshBufferInfo, nIndexCountsOffset );
-SAME_IN_32_BIT( FDX8Mesh_t, apDXIB, FDiscMeshBufferInfo, nIndexBuffersOffset );
-SAME_SIZE_IN_32_BIT( FDX8Mesh_t, FDiscMeshBufferInfo );
-SAME_IN_32_BIT( FDX8VB_t, nVtxCount, FDiscMeshVertexBuffer, nVertices );
-SAME_IN_32_BIT( FDX8VB_t, nBytesPerVertex, FDiscMeshVertexBuffer, nVertexBytes );
-SAME_IN_32_BIT( FDX8VB_t, nLMTCCount, FDiscMeshVertexBuffer, nLightmapUvs );
-SAME_IN_32_BIT( FDX8VB_t, pLMUVStream, FDiscMeshVertexBuffer, nLightmapUvsOffset );
-SAME_IN_32_BIT( FDX8VB_t, pBasisStream, FDiscMeshVertexBuffer, nTangentsOffset );
-SAME_IN_32_BIT( FDX8VB_t, nInfoIndex, FDiscMeshVertexBuffer, nFormat );
-SAME_IN_32_BIT( FDX8VB_t, pDXVB, FDiscMeshVertexBuffer, nVerticesOffset );
-SAME_SIZE_IN_32_BIT( FDX8VB_t, FDiscMeshVertexBuffer );
-
 SAME_IN_32_BIT( FkDOP_Tree_t, nSegmentIdx, FDiscMeshTree, nSegment );
 SAME_IN_32_BIT( FkDOP_Tree_t, nMasterCollMask, FDiscMeshTree, nCollisionMask );
 SAME_IN_32_BIT( FkDOP_Tree_t, nFracBits, FDiscMeshTree, nFractionBits );
@@ -234,12 +201,11 @@ struct MeshParts {
 	FMeshMaterial_t *pMaterials;
 	FMeshTexLayerID_t *pTexLayers;
 	FShTexInst_t *pTexInsts;
-	FDX8Mesh_t *pBufferInfo;
-	FDX8MeshMaterial_t *pDrawInfos;
-	FDX8MeshCluster_t *pClusters;
-	FDX8VB_t *pVertexBuffers;
+	FMeshBuffers *pBufferInfo;
+	FMeshDrawInfo *pDrawInfos;
+	FMeshCluster *pClusters;
+	FMeshVtxBuffer *pVertexBuffers;
 	CFVec3 **ppCollisionVertices;
-	void **ppIndexBuffers;
 	FkDOP_Tree_t *pTrees;
 	FkDOP_Node_t *pNodes;
 	FMeshSeg_t *pSegments;
@@ -250,7 +216,7 @@ struct MeshParts {
 	CFVec3 *pRootPoints;
 	u32 *pTriangleData;
 	FkDOP_TriPacket_t *pPackets;
-	FDX8MeshStrip_t *pStrips;
+	FMeshStrip *pStrips;
 	u16 *pIndexCounts;
 	u8 *pChildBones;
 };
@@ -277,7 +243,6 @@ u32 PlaceParts( MeshParts &Parts, u8 *pBlock, const FDiscMesh &Disc, const FMesh
 	PlacePart( Parts.pClusters, Disc.nClusters, pBlock, nBytes );
 	PlacePart( Parts.pVertexBuffers, Disc.pBufferInfo->nVertexBuffers, pBlock, nBytes );
 	PlacePart( Parts.ppCollisionVertices, Disc.pBufferInfo->nVertexBuffers, pBlock, nBytes );
-	PlacePart( Parts.ppIndexBuffers, Disc.pBufferInfo->nIndexBuffers, pBlock, nBytes );
 	PlacePart( Parts.pTrees, Disc.pHeader->nTrees, pBlock, nBytes );
 	PlacePart( Parts.pNodes, Disc.nNodes, pBlock, nBytes );
 	PlacePart( Parts.pSegments, Disc.pHeader->nSegments, pBlock, nBytes );
@@ -373,23 +338,18 @@ void BuildHeader( const MeshParts &Parts, const FDiscMesh &Disc ) {
 // Only what describes the buffers. The buffers themselves are left for the caller.
 void BuildBufferInfo( const MeshParts &Parts, const FDiscMesh &Disc ) {
 	const FDiscMeshBufferInfo &DiscInfo = *Disc.pBufferInfo;
-	FDX8Mesh_t &Info = *Parts.pBufferInfo;
+	FMeshBuffers &Info = *Parts.pBufferInfo;
 
-	Info.nFlags = DiscInfo.nFlags;
 	Info.nVBCount = DiscInfo.nVertexBuffers;
 	Info.nIBCount = DiscInfo.nIndexBuffers;
-	Info.nDisposableOffset = DiscInfo.nBuffersOffset;
-	Copy( &Info.AtRestBoundSphere_MS, &DiscInfo.Bounds );
-	Info.pMesh = Parts.pMesh;
 	Info.aVB = Parts.pVertexBuffers;
 	Info.apCollVertBuffer = Parts.ppCollisionVertices;
 	Info.anIndicesCount = Parts.pIndexCounts;
-	Info.apDXIB = Parts.ppIndexBuffers;
 	Copy( Parts.pIndexCounts, Disc.pIndexCounts, DiscInfo.nIndexBuffers );
 
 	for( u32 i = 0; i < DiscInfo.nVertexBuffers; i++ ) {
 		const FDiscMeshVertexBuffer &DiscBuffer = Disc.pVertexBuffers[i];
-		FDX8VB_t &Buffer = Parts.pVertexBuffers[i];
+		FMeshVtxBuffer &Buffer = Parts.pVertexBuffers[i];
 
 		Buffer.nVtxCount = DiscBuffer.nVertices;
 		Buffer.nBytesPerVertex = DiscBuffer.nVertexBytes;
@@ -432,7 +392,7 @@ bool BuildMaterials( MeshParts Next, const FDiscMesh &Disc, const FDiscView &Fil
 
 		const auto &DiscInfo = *File.Get<FDiscMeshDrawInfo>( DiscMaterial.nDrawInfoOffset );
 		const auto *pDiscClusters = File.GetArray<FDiscMeshCluster>( DiscInfo.nClustersOffset, DiscInfo.nClusters );
-		FDX8MeshCluster_t *pClusters = Next.pClusters;
+		FMeshCluster *pClusters = Next.pClusters;
 
 		Next.pDrawInfos[i].aCluster = DiscInfo.nClusters ? pClusters : nullptr;
 		Next.pDrawInfos[i].nClusterCount = DiscInfo.nClusters;
@@ -440,7 +400,7 @@ bool BuildMaterials( MeshParts Next, const FDiscMesh &Disc, const FDiscView &Fil
 
 		for( u32 j = 0; j < DiscInfo.nClusters; j++ ) {
 			const FDiscMeshCluster &DiscCluster = pDiscClusters[j];
-			FDX8MeshCluster_t &Cluster = pClusters[j];
+			FMeshCluster &Cluster = pClusters[j];
 
 			Cluster.nStripCount = DiscCluster.nStrips;
 			Cluster.nFlags = DiscCluster.nFlags;
@@ -507,7 +467,7 @@ void BuildTrees( MeshParts Next, const FDiscMesh &Disc, const FDiscView &File ) 
 bool AreVertexFormatsGood( const FDiscMesh &Disc ) {
 	for( u32 i = 0; i < Disc.pBufferInfo->nVertexBuffers; i++ ) {
 		const FDiscMeshVertexBuffer &Buffer = Disc.pVertexBuffers[i];
-		if( Buffer.nFormat < 0 || Buffer.nFormat >= FDX8VB_TYPE_COUNT || Buffer.nVertexBytes != FDX8VB_InfoTable[Buffer.nFormat].nVtxBytes ) {
+		if( Buffer.nVertexBytes == 0 || Buffer.nVertexBytes != fmeshbuffers_GetVertexBytes( Buffer.nFormat ) ) {
 			return false;
 		}
 	}

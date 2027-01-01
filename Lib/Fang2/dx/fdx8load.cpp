@@ -67,6 +67,17 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 
 	FDX8Mesh_t *pDX8Mesh = Load.pMesh->pMeshIS;
 
+	// PC port: the Direct3D objects are apart from what the other code knows about the mesh.
+	// The two arrays come right after the struct.
+	FRenderMesh *pRenderMesh = (FRenderMesh *)fres_AllocAndZero( sizeof(FRenderMesh) + sizeof(FDX8VB_t) * pDX8Mesh->nVBCount + sizeof(IDirect3DIndexBuffer8 *) * pDX8Mesh->nIBCount );
+	if ( !pRenderMesh )
+	{
+		return FALSE;
+	}
+	pRenderMesh->aVB = (FDX8VB_t *)( pRenderMesh + 1 );
+	pRenderMesh->apDXIB = (IDirect3DIndexBuffer8 **)( pRenderMesh->aVB + pDX8Mesh->nVBCount );
+	pDX8Mesh->pRenderMesh = pRenderMesh;
+
 	for ( i = 0; i < pDX8Mesh->nIBCount; i++ )
 	{
 		if ( pDX8Mesh->anIndicesCount[i] )
@@ -85,7 +96,7 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 				return FALSE;
 			}
 
-			pDX8Mesh->apDXIB[i] = pActualIB;
+			pRenderMesh->apDXIB[i] = pActualIB;
 
 			if ( pActualIB->Lock( 0, 0, (void **)&pData, 0 ) != D3D_OK )
 			{
@@ -99,6 +110,9 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 	for ( i = 0; i < pDX8Mesh->nVBCount; i++ )
 	{
 		const FDiscMeshVertexBuffer &DiscVB = Load.Disc.pVertexBuffers[i];
+		FDX8VB_t *pVB = &pRenderMesh->aVB[i];
+
+		pVB->nLMTCCount = pDX8Mesh->aVB[i].nLMTCCount;
 
 		if ( DiscVB.nLightmapUvsOffset )
 		{
@@ -112,7 +126,7 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 				return FALSE;
 			}
 
-			pDX8Mesh->aVB[i].pLMUVStream = pSTBuffer;
+			pVB->pLMUVStream = pSTBuffer;
 
 			pData = NULL;
 			pSTBuffer->Lock( 0, 0, (void **)&pData, 0 );
@@ -137,7 +151,7 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 				return FALSE;
 			}
 
-			pDX8Mesh->aVB[i].pBasisStream = pBasisBuffer;
+			pVB->pBasisStream = pBasisBuffer;
 
 			pData = NULL;
 			pBasisBuffer->Lock( 0, 0, (void **)&pData, 0 );
@@ -153,7 +167,7 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 		// Build a DX vertex buffer
 		const u8 *pActualVerts = File.Get<u8>( DiscVB.nVerticesOffset );
 		u32 nVBSize = pDX8Mesh->aVB[i].nVtxCount * pDX8Mesh->aVB[i].nBytesPerVertex;
-		if( !fdx8vb_CreateFVF( &pDX8Mesh->aVB[i], 
+		if( !fdx8vb_CreateFVF( pVB, 
 								pDX8Mesh->aVB[i].nVtxCount, 
 								pDX8Mesh->aVB[i].nInfoIndex, 
 								FALSE, 
@@ -164,13 +178,13 @@ static BOOL _FinishMesh( const FDiscView &File, const FMeshLoad &Load )
 		}
 
 		// Copy the vert data into the vert buffer
-		pData = (BYTE *)fdx8vb_LockEntireVB( &pDX8Mesh->aVB[i] );
+		pData = (BYTE *)fdx8vb_LockEntireVB( pVB );
 		if ( !pData )
 		{
 			return FALSE;
 		}
 		fang_MemCopy( pData, pActualVerts, nVBSize );
-		fdx8vb_Unlock( &pDX8Mesh->aVB[i] );
+		fdx8vb_Unlock( pVB );
 
 		// Setup the collision vert buffer
 		pDX8Mesh->apCollVertBuffer[i] = (CFVec3 *)fres_Alloc( sizeof(CFVec3) * pDX8Mesh->aVB[i].nVtxCount );
@@ -234,20 +248,21 @@ void fdx8load_Destroy( FMesh_t *pMesh )
 		return;
 	}
 
-	if( pMeshIS) 
+	FRenderMesh *pRenderMesh = pMeshIS->pRenderMesh;
+	if( pRenderMesh ) 
 	{
 		u32 i;
 		for( i = 0; i < pMeshIS->nVBCount; i++ ) 
 		{
-			fdx8vb_Destroy( &pMeshIS->aVB[i] );
+			fdx8vb_Destroy( &pRenderMesh->aVB[i] );
 		}
 
 		for( i = 0; i < pMeshIS->nIBCount; i++ ) 
 		{
-			if( pMeshIS->apDXIB[i] ) 
+			if( pRenderMesh->apDXIB[i] ) 
 			{
-				((IDirect3DIndexBuffer8 *)pMeshIS->apDXIB[i])->Release();
-				pMeshIS->apDXIB[i] = NULL;
+				pRenderMesh->apDXIB[i]->Release();
+				pRenderMesh->apDXIB[i] = NULL;
 			}
 		}
 	}
