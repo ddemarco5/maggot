@@ -75,6 +75,13 @@ do.
    `CompiledPShader*/VShader*` headers plus `win\fdxsh_psprite.cvs`. An edited
    shader is assembled again by the next build.
 
+   So are the scripts. `port\scriptconv\` converts the 200 in the master file to
+   [Pawn's format](PORT_PLAN.md#pawn), in `data\scripts\` beside the exe. The game
+   doesn't use them yet. They are retail data, so don't hand them out with a build.
+   CMake looks for the master file in `..\assets\`, or in the folder that you set
+   `MAGGOT_ASSETS_DIR` to. Without one, it says so and leaves the scripts out. Once the
+   file is there, run the `cmake --preset` command again.
+
 3. After editing a shader, also run it past the real Direct3D 9 runtime - the
    game creates shaders at startup and a rejected one fails silently:
 
@@ -123,13 +130,14 @@ places that cut a pointer to 32 bits. They are all in the script code, for
 
 - `CMakeLists.txt` - compiler settings shared by the engine and the game, with
   the reason for each
-- `Lib\SmallAMX\`, `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\shasm\` - one
-  `CMakeLists.txt` each. To add or remove a source file, edit the list in the one
-  it belongs to.
+- `Lib\SmallAMX\`, `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\shasm\`,
+  `port\scriptconv\` - one `CMakeLists.txt` each. To add or remove a source
+  file, edit the list in the one it belongs to.
   Windows-only sources are in a list of their own
 - `CMakePresets.json` - the commands above
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 4
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)
+- `port\scriptconv\` - script converter
 - `port\crashlog\` - crash/hang capture
 - `port\menuart\` - the menu's "Quit Game" art and the script that builds it
 - `port\xbevocab\` - retail-data tools (see [`retail-data-audit.md`](retail-data-audit.md))

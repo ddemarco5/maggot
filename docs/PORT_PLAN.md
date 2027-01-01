@@ -58,7 +58,7 @@ It goes through two stages:
 | A simple, local change fixes it: a cast to `uintptr_t`, a pointer difference, a compiler intrinsic for one instruction | Fix it in place in Fang2 |
 | It cannot become 64-bit with a simple change: the data layout or the design depends on 4-byte pointers, or the code is mostly inline assembly | Rewrite the module in Canine |
 | It works, but a modern machine could do it much better | Candidate for Canine, as a change of its own and not mixed into a fix |
-| It is the script VM | Canine, using [Pawn](#pawn) |
+| It is the script VM | [Pawn](#pawn), with what it needs around it in Canine |
 | It is game code in `App/ma` | Never Canine. Edit it where it is; it can call Canine |
 
 **Canine is an engine, not a home for game code.** Bots, weapons, missions, menus
@@ -232,85 +232,92 @@ linking. The plan for it is in [step 3](#pawn).
 ## Step 3: move the script VM to Pawn
 
 SmallAMX is the 2002 runtime of a language called Small, which was later renamed
-[Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Canine
-uses current Pawn as its script runtime instead of rewriting the old one. It
-comes after step 2, once the game runs as 64-bit. The 32-bit build still works
-then, so both runtimes can be compared there first.
+[Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Current
+Pawn replaces it, rather than a rewrite of the old one. The source is in
+`dep_src/pawn-4.2.7707`, beside the repository. It is built into the game, so it
+needs no DLL.
 
 **The catch:** current Pawn cannot load the disc's scripts as they are. It
 accepts only compiled-file version 11. All 200 retail scripts are version 5, and
 their source is not in this repository, so they can't simply be recompiled.
 
-**The way round it:** convert each script as it loads. Retail uses only 55
-different instructions, and each one has a match in Pawn 4.2 or a short
-replacement. Checked on 2026-12-31 by reading Pawn's source and decoding all 200
-scripts: every jump, call, case table and address passes the checks Pawn makes
-when it loads a file, and every native function they call is registered. No
-converted script has been run yet.
+**The way round it:** convert the compiled scripts. That happens during the build
+for now, like the shaders, and [later at first run](#first-run).
 
-1. **Add Pawn 4.2** in its own folder under `Lib/Canine/`, unmodified and built as
-   C. Only the runtime (`amx.c` and its headers) is needed; retail's scripts use
-   none of Pawn's own function libraries. Set `PAWN_CELL_SIZE` to 32 explicitly,
-   because 64-bit builds default to 64 and retail's scripts need 32.
-2. **Write the converter** in Canine. It has to:
-   - unpack the compressed code, and build the new header and name table;
-   - renumber the instructions, and drop the line-number ones. `STACK` leaves a
-     different value in a register than it used to, but no retail script reads it;
-   - make jumps, calls and case tables relative instead of absolute;
-   - put a `HALT` at address 0, where Pawn 4 returns to when a script function
-     ends. Retail's scripts have a function there.
-3. **Adapt `FScript*`** to the new interface:
-   - arguments are pushed one by one before `amx_Exec`;
-   - a script won't start if any native it lists is unregistered, so missing
-     ones need a stub that reports and returns 0, as today;
-   - `amx_GetAddr` is gone, so Canine supplies its own. Converted scripts pass
-     natives an offset into script data, where Pawn 4's compiler passes an
-     address.
-4. **Replace pointers with handles.** Pawn does not solve this one: natives still
-   pass engine objects through 32-bit cells. See [below](#script-pointers).
-5. **Compare the two runtimes.** Run all 200 scripts through both with stub
-   natives, and check that they make the same calls with the same arguments.
-   Then play level 1, 32-bit and 64-bit.
-6. **Remove the [2 GB limit](#2gb-limit)** from the 64-bit build, and check that
-   nothing else still depended on it.
+| Piece | What | State |
+|---|---|---|
+| 3a | Convert the scripts during the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3a) |
+| [3b](#step-3b) | Run them on Pawn | Not started |
+| [3c](#script-pointers) | Handles instead of pointers in script cells | Not started |
+| [3d](#2gb-limit) | Lift the 2 GB limit | Not started |
 
-**Done when:** both builds run retail's scripts on Pawn, the comparison matches,
-SmallAMX is out of the build, and the x64 build plays level 1 without the 2 GB
-limit.
+**Done when:** both builds run retail's scripts on Pawn, SmallAMX is out of the
+build, and the 64-bit build plays level 1 without the 2 GB limit.
 
-**Watch for:** Pawn's own CMake file forces a 32-bit build on macOS, citing 64-bit
-issues. Test 32-bit cells in a 64-bit program early.
+**Left for later:** new scripts written for Pawn 4. Its compiler passes natives an
+address where retail's scripts pass an offset into script data, so natives would
+have to accept both.
 
-**Left for later:** new scripts written for Pawn 4. They would need natives to
-accept addresses as well as offsets.
+<a id="step-3b"></a>
+
+### 3b: run them on Pawn
+
+- Build Pawn's `amx.c` from `dep_src`, unmodified and as C. Unmodified matters: the
+  exception in its licence that allows static linking only covers that. Set
+  `PAWN_CELL_SIZE` to 32, because 64-bit builds default to 64.
+- Adapt `FScript*`, and read the converted scripts from `data\scripts\`. The game then
+  needs them, so `ma_win` has to depend on the `scripts` target:
+  - arguments are pushed one by one before `amx_Exec`;
+  - a script won't start if any native it lists is unregistered, so missing ones
+    need a stub that reports and returns 0, as today;
+  - `amx_GetAddr` is gone, so Canine supplies its own;
+  - the line number in script errors comes from the debug table;
+  - Pawn stops a script that uses a negative data address, where the old VM reads or
+    writes whatever is there. Only random values from natives led to one in the tests
+    of 3a. Log it, so that we notice if it happens in the game.
+- Take SmallAMX out of the build.
 
 <a id="script-pointers"></a>
 
-### Pointers in script cells
+### 3c: handles instead of pointers in script cells
 
-The VM stores pointers in 32-bit cells. Two separate problems:
+A script's variables, its cells, are 32 bits. Natives pass engine objects to scripts
+as raw pointers cast to `cell`: roughly 300 casts, nearly all in three files
+(`MAScriptTypes.cpp`, `FScriptTypes.cpp` and `Actor.cpp`). Retail's compiled scripts
+need 4-byte cells, so cells cannot simply be widened.
 
-- `Lib/SmallAMX/amx.c` relocates jump targets and native function addresses
-  into 32-bit slots in the script image.
-- Script natives pass engine objects to scripts as raw pointers cast to
-  `cell`: roughly 300 casts, nearly all in three files (`MAScriptTypes.cpp`,
-  `FScriptTypes.cpp` and `Actor.cpp`). Retail's compiled scripts use 4-byte
-  cells, so cells cannot simply be widened. A handle table is the obvious
-  replacement.
+A handle table in Canine replaces them. The natives in `App/ma` stay there and
+switch from casts to handles.
 
-Moving to Pawn solves the first: it stores native addresses in two halves and
-keeps jumps relative. The second is still ours to fix. The handle table goes in
-Canine; the natives in `App/ma` stay there and switch from casts to handles.
-Retail's files on disc stay as they are.
+The old VM also keeps jump targets and the addresses of natives in 32 bits. Pawn
+doesn't, so 3b solves that part.
 
 <a id="2gb-limit"></a>
 
-### The 2 GB limit
+### 3d: lift the 2 GB limit
 
 **The 2 GB limit is temporary.** The 64-bit game is linked with
 `/LARGEADDRESSAWARE:NO`, which keeps all of its memory below 2 GB, where a pointer
 cut to 32 bits still works. As far as we know, only the script cells still need that. The limit
 hides cut pointers rather than fixing them, so new code must not rely on it.
+
+Lifting it is a commit of its own, after 3c.
+
+<a id="first-run"></a>
+
+### Later: convert at first run
+
+Converted scripts are retail data, so they can't be committed or handed out with the
+game. Shaders don't have that problem, but the Vulkan renderer will want them in
+another format. In the end, **the game makes both itself the first time it runs, and
+keeps them in a cache**:
+
+- **Scripts:** the game calls `fscriptconv` on the player's own master file, and
+  `port/scriptconv` leaves the build.
+- **Shaders:** generating them moves out of the build and into the game in the same
+  way.
+- **The cache** has to notice when the converter or the source data has changed, and
+  then make the files again. The build does that by comparing file dates.
 
 ## Step 4: DX8 -> Vulkan shim
 

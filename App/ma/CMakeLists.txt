@@ -321,8 +321,8 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
 else()
     # Temporary. Much of the code still cuts pointers to 32 bits, which only works
     # while all memory is below 2 GB. This stays until script objects no longer sit
-    # in 32-bit cells (step 3). New code must not rely on it. See "The 2 GB limit is
-    # temporary" in docs/PORT_PLAN.md.
+    # in 32-bit cells (steps 3c and 3d). New code must not rely on it. See "The 2 GB
+    # limit is temporary" in docs/PORT_PLAN.md.
     target_link_options(ma_win PRIVATE /LARGEADDRESSAWARE:NO /HIGHENTROPYVA:NO)
 endif()
 

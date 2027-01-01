@@ -26,7 +26,7 @@ The first four steps, in this order:
 |---|---|---|
 | 1 | Set up CMake and compile successfully with it | Done |
 | 2 | Compile as 64-bit | Done: it runs, without movies for now |
-| 3 | Move the script VM to Pawn | Not started |
+| 3 | Move the script VM to Pawn | Started |
 | 4 | Install a DirectX 8 -> Vulkan shim | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is

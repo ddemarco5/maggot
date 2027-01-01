@@ -176,6 +176,10 @@ endif()
 
 # ---------------------------------------------------------------------------
 # Shaders: assemble dx/*.nvp, *.nvv and one .vsh into headers of bytecode
+#
+# TODO: The game will generate the shaders itself the first time it runs, and keep them in
+# a cache, like the scripts (port/scriptconv). See "Later: convert at first run" in
+# docs/PORT_PLAN.md.
 # ---------------------------------------------------------------------------
 
 if(WIN32)

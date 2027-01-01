@@ -14,7 +14,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
-| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
+| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Started. [3a, converting the scripts](#step-3a), is done (2026-12-31). The game still runs the originals on the old VM |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
 <a id="step-1-cmake"></a>
@@ -428,6 +428,52 @@ searching for reference casts, casts to `u32 *` and sizes counted in fours.
 Checkpoints are a little larger in 64-bit: 188,864 bytes for mines 1, where 32-bit takes
 177,024. There is room for 311,296, and larger levels haven't been measured.
 
+<a id="step-3a"></a>
+
+### Step 3a: converted scripts (2026-12-31)
+
+**The build converts all 200 retail scripts to ones that Pawn 4.2 runs.** The game doesn't
+use them yet: it still runs the originals on the old VM.
+
+| Where | What |
+|---|---|
+| `Lib/Canine/script/fscriptconv*` | The converter. It works in memory only, so the game can call it later |
+| `Lib/Canine/disc/fdisc_script*` | The layout of retail's scripts, and unpacking them |
+| `port/scriptconv/` | The tool around it. Takes the scripts out of the master file and writes `data\scripts\*.amx` beside the exe |
+
+What the converter does:
+
+- Gives the instructions their new numbers. It knows the 55 that retail uses and refuses
+  others. `MOVE.alt` has no match and becomes a push and a pop.
+- Makes jumps, calls and case tables relative, and puts a `HALT` at address 0, where Pawn
+  returns to when a script function ends.
+- Moves the line numbers from the code to the debug table that Pawn's own compiler writes.
+  Script errors show them.
+- Unpacks the code, and builds Pawn's header and table of names.
+
+`STACK` leaves a different value in a register than it used to, but no retail script reads it.
+
+Both VMs were put in a test program with stand-ins for the game's functions, which return
+random values and change script variables:
+
+- **Every instruction:** a separate script compared all 90,591 instructions, 4,578 jumps and
+  calls, 645 case targets and 14,379 line numbers with the originals, by the names in both
+  VMs' source. All match.
+- **Both VMs, 32-bit:** over 370,000 runs of script functions with 2.7 million native calls.
+  Calls, arguments, results, script variables, stack and line numbers were the same. The one
+  difference is negative data addresses, which only Pawn refuses. They came from
+  random values: with small ones, in 72,000 runs, there were none.
+- **64-bit Pawn with 32-bit cells:** does the same as 32-bit Pawn.
+- **Coverage:** random values reach 57% of the scripts' lines. They reach every
+  instruction but five, and those ran on both VMs in a small handmade script.
+- **Damaged scripts:** 1.8 million, with the address sanitizer, 32-bit and 64-bit. The
+  converter never touched memory it shouldn't. Pawn's loader refused the 1% it let through
+  that were still wrong.
+- **Builds:** all four, 0 errors. The 32-bit and 64-bit tools write the same files. A build
+  without changes doesn't convert again.
+- **Not checked:** the converted scripts in the game, with its real functions. That is
+  [3b](PORT_PLAN.md#step-3b).
+
 <a id="canine-modules"></a>
 
 ### Canine: modules replaced so far
@@ -443,7 +489,8 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Sound effect and particle loading | `sound/fsndfxload*`, `particle/fparticleload*` | The file reading in `fsndfx.cpp` and `fparticle.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-6) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Animation loading | `anim/fanimload*` | The file reading in `fanim.cpp` and `fcamanim.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-4) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Level loading | `world/fworldload*` | The reading of visibility data and objects in `fvis.cpp` and `Fworld.cpp`, which stay in the build | Built and compared on [all retail levels](#step-2b-5) (2026-12-31). Mines 1 runs with it in 32-bit |
-| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations and AI paths so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7) (2026-12-31) |
+| Script conversion | `script/fscriptconv*` | Nothing. [New](#step-3a), for Pawn | Built and compared on all retail scripts (2026-12-31). Only used during the build so far |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 
 <a id="canine-maths"></a>
 

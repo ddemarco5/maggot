@@ -13,6 +13,7 @@ set(CANINE_SOURCES
     disc/fdisc_gamedata.cpp
     disc/fdisc_mesh.cpp
     disc/fdisc_particle.cpp
+    disc/fdisc_script.cpp
     disc/fdisc_sound.cpp
     disc/fdisc_tex.cpp
     disc/fdisc_world.cpp
@@ -35,6 +36,10 @@ set(CANINE_SOURCES
 
     # And for levels
     world/fworldload.cpp
+
+    # Scripts, from the disc's format to the one of Pawn 4.2. port/scriptconv compiles this
+    # too, and for now it is the only user.
+    script/fscriptconv.cpp
 )
 
 add_library(canine STATIC ${CANINE_SOURCES})
@@ -45,6 +50,7 @@ target_include_directories(canine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/math
     ${CMAKE_CURRENT_SOURCE_DIR}/mesh
     ${CMAKE_CURRENT_SOURCE_DIR}/particle
+    ${CMAKE_CURRENT_SOURCE_DIR}/script
     ${CMAKE_CURRENT_SOURCE_DIR}/sound
     ${CMAKE_CURRENT_SOURCE_DIR}/system
     ${CMAKE_CURRENT_SOURCE_DIR}/world)
