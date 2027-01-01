@@ -260,40 +260,373 @@ It [replaced Intel JPEG](STATUS.md#screenshots).
 
 ## Step 5: a Vulkan renderer
 
-**The rendering backend is rewritten for Vulkan. There is no shim.** An earlier version of this
-plan put a DX8 to Vulkan translation layer, such as DXVK, under the old code. Vulkan is the
-goal, so that would be work to throw away later.
+**Planned, not started.** The rendering backend is rewritten for Vulkan, in `Lib/Canine/vk/`, under the
+[rules for a swap](#canine). It takes 17 pieces. Until the last one, the Direct3D 9 renderer stays
+available, so that every piece can be compared with it.
 
-The engine is written against the DirectX 8 API. Today `port/dx9shim/` maps that onto
-Direct3D 9. Nearly all of it is in `Lib/Fang2/dx/`: about 26,000 lines in a dozen files, the
-largest being `fdx8sh.cpp`, `fdx8tex.cpp` and `fdx8vid.cpp`. The new backend goes in Canine, under
-the [rules for a swap](#canine).
+**There is no shim.** An earlier version of this plan put a DX8 to Vulkan translation layer, such as
+DXVK, under the old code. Vulkan is the goal, so that would be work to throw away later.
 
-What makes it involved:
+- [Where we start](#step-5-start)
+- [Decisions](#step-5-decisions)
+- [From fixed function to Vulkan](#step-5-mapping)
+- [How a piece is tested](#step-5-testing)
+- [The pieces](#step-5-pieces)
+- [Risks](#step-5-risks)
+- [Sources](#step-5-sources)
 
-- **Shaders.** The 123 shaders are ps.1.1/vs.1.1 assembly, which `port/shasm` turns into bytecode
-  for Direct3D 9. Vulkan needs them as SPIR-V.
-- **Fixed-function drawing.** The engine also draws without shaders, and sets fog, alpha
-  test, texture stages and other states one at a time. Vulkan has none of that: it needs
-  shaders for everything, and most states fixed in advance in pipelines.
-- **What the driver does now.** Memory, uploads, synchronisation and the swap chain become
-  our job.
-- **Direct3D outside the backend.** Some files in the engine's core and in the game's Windows shell
-  use Direct3D names too, such as `fDataStreaming.cpp` and `VidMode.cpp`.
-- **The inherited extras.** MSAA, render scale and shadows use Direct3D 9 features, such as
-  `StretchRect`, that the original engine didn't have.
+<a id="step-5-start"></a>
+
+### Where we start
+
+The engine is written against the DirectX 8 API. `port/dx9shim/` maps that onto Direct3D 9. Nearly all
+of it is in `Lib/Fang2/dx/`: about 26,000 lines in a dozen files.
+
+| Old file | Lines | What it does |
+|---|---|---|
+| `fdx8sh.cpp` | 7,045 | Materials, lights, fog pass, reflections, liquids |
+| `fdx8tex.cpp` | 5,368 | Textures and render targets |
+| `fdx8vid.cpp` | 3,317 | The device, and also the Win32 window, mouse and focus |
+| `fdx8mesh.cpp`, `fdx8vb.cpp` | 3,020 | Meshes and vertex buffers |
+| `fdx8draw.cpp`, `fdx8text.cpp` | 2,499 | Simple shapes and text, without shaders |
+| `fdx8shadow.cpp` | 1,542 | Shadows |
+| `fdx8psprite.cpp` | 1,209 | Point sprites |
+| `fdx8viewport.cpp`, `fdx8xfm.cpp` | 1,471 | Viewports and matrices |
+
+**What helps:**
+
+- **The interface is already neutral.** The game calls `fdraw_*`, `fsh_*`, `ftex_*`, `fvid_*`,
+  `fviewport_*`, `fshadow_*`, `fpsprite_*` and a few class methods. About 118 of the backend's 272 public
+  functions are used from outside it (matched by name, so roughly).
+- **Little Direct3D leaks out.** No code outside the backend touches a Direct3D buffer, except the mesh
+  loader, which sets up the structs. What's left is a handful of includes, names and calls.
+- **Retail needs less than the engine offers.** Its 28,359 materials use:
+
+| | Used by retail |
+|---|---|
+| Surface shaders | 38 of 66. 16 of those are in 31 materials or fewer |
+| Light shaders | 5 |
+| Specular shaders | 3, in 163 materials |
+| Vertex formats | 3: one or two sets of texture coordinates, or bone weights |
+| Vertex buffers with tangents, for bump maps | 1,637 |
+| Texture formats on the disc | DXT3 (3,833), DXT1 (133), and 43 uncompressed |
+
+These are counts of what the files contain, not of what is on screen. The game also picks some shaders
+itself, such as the one for moving reflections.
+
+**What makes it involved:**
+
+- **Shaders.** The 123 shaders are ps.1.1/vs.1.1 assembly. Vulkan needs SPIR-V.
+- **Fixed-function drawing.** Shapes, text, sprites, the fog pass, movies and part of the liquids are drawn
+  without shaders. Vulkan has no such mode.
+- **Many passes.** A mesh is drawn once for its base, then again for more lights, lightmaps, shadows, its
+  surface and its shine. The later passes only draw where the depth is exactly **equal**.
+- **What the driver does now.** Memory, uploads, synchronisation and the swap chain become our job.
+- **The inherited extras.** MSAA, render scale and sharper shadows were added for Direct3D 9.
 
 `Lib/Fang2/gc/`, the GameCube version, shows what a backend without DirectX has to provide.
 
-This is too big to review as one change. **Split it into pieces when it starts**, and decide then:
+<a id="step-5-decisions"></a>
 
-- whether the Direct3D 9 renderer stays selectable until Vulkan matches it, so that the two can be
-  compared
-- the lowest Vulkan version to support
-- how the shaders are converted
+### Decisions
+
+**Agreed** (2026-12-31).
+
+| | Decision | Why, and what else was considered |
+|---|---|---|
+| **1. The switch** | **Two programs from one build:** `ma_win.exe` and `ma_win_dx9.exe`. `RENDERER` under `[VIDEO]` in `ma_win.ini`, or `dx9` or `vulkan` on the command line, picks one. If the wrong one is started, it starts the other and ends | Both renderers define the same functions and classes, so they can't be linked into one program as they are. One program would need a table of some 118 functions, plus the class methods, that gets thrown away at the end |
+| **2. Vulkan version** | **1.3** | It has dynamic rendering, simpler synchronisation and most dynamic state built in, so there is much less to write. AMD's and NVIDIA's cards since about 2017 have it. 1.4 would only save a little more |
+| **3. Shaders** | **New ones in GLSL**, compiled to SPIR-V by the build | Canine can't contain Fang2's shaders, and a mechanical translation would still be Fang2's. The old ones are mostly variations on a theme, so far fewer are needed |
+| **4. Libraries** | The Vulkan SDK to build, with **volk** (loads Vulkan) and **Vulkan Memory Allocator**. Both are MIT | Nothing extra ships with the game: `vulkan-1.dll` comes with the graphics driver. volk needs no import library, which matters because the SDK here has none for 32-bit |
+| **5. Passes** | **Keep the original ones** | Merging them would be faster, but then no pass could be compared with the old one. It can be done afterwards |
+
+**Why GLSL and not HLSL:** the equal-depth passes need positions marked `invariant`. Tried with SDK 1.4.370:
+`glslc` writes that mark into the SPIR-V. `dxc`, given HLSL's `precise`, writes a weaker one.
+
+Decision 3 also means that no shaders have to be made at [first run](#first-run): they are our own and can
+be handed out compiled.
+
+**The one-owner rule while there are two renderers:** each *program* has one owner per module. Old files
+stay in the build, in a library of their own, and get their deprecation comment in 5q. The interface headers
+(`fdraw.h`, `fsh.h` and so on) belong to the engine's core and stay as they are until the
+[pivot](#canine-pivot).
+
+<a id="step-5-mapping"></a>
+
+### From fixed function to Vulkan
+
+| Direct3D 8 | Vulkan |
+|---|---|
+| Render states, one at a time | The backend collects them. At a draw, those that Vulkan 1.3 can change at any time (depth test and write, culling, stencil, viewport) are set as **dynamic state**. The others (blending, colour mask, shaders, vertex format) pick a pipeline |
+| No pipelines | Made when first needed and kept by key. A pipeline cache on disk, plus a list of the ones seen before, makes them during loading. 5p checks for stutter |
+| Texture stages and colour functions of `fdraw` | One shader, whose variants come from **specialization constants**. Only for things with a few possible values, never for colours or sizes |
+| Alpha test | `discard` in the shader. Variants without it keep the early depth test |
+| Linear fog, generated texture coordinates, texture matrices | In the shader |
+| Shader constants | One large buffer per frame, and an offset for each draw. Small numbers, such as texture indices, go in push constants |
+| `SetTexture` | All textures are in one big table, and a draw gives their index |
+| Locking a dynamic vertex buffer | The same kind of per-frame buffer |
+| ps.1.1's limited number range | Explicit clamps, wherever the old result depends on them. Colours that go into a pixel shader are limited to 0 to 1, and constants to -1 to 1 |
+| Depth bias | Added to the position in the vertex shader, with the same value as now. Vulkan's own bias has another unit |
+| Pixel centres half a pixel off, and y pointing down in Vulkan | Both handled **in one place**, where the viewport is set: moved by half a pixel and with a negative height |
+| `EQUAL` depth between passes | One shared function for the position in all mesh shaders, and `invariant gl_Position` |
+| Render targets and `StretchRect` | Dynamic rendering, with MSAA resolved at the end, and a full-screen pass to scale |
+| Lost devices | Gone. Only the swap chain is made again, when the window changes |
+| Gamma ramp | Part of the last full-screen pass, so brightness also works in a window |
+
+**Colour stays as it is:** 8 bits per channel, no sRGB conversion. The passes add up differently otherwise.
+
+<a id="step-5-testing"></a>
+
+### How a piece is tested
+
+5a makes three tools, before any Vulkan code:
+
+1. **Test scenes** (`port/rendertest`): a small program that draws fixed scenes through the engine's own
+   functions and saves a picture of each. It is built once for each renderer, from the same source. Every
+   piece adds its scenes. Those with retail meshes are skipped without the retail data.
+2. **A picture run of the game**: starts a level with a fixed time step and random seed, and the camera in
+   a given place. It saves pictures at given frames, without compression losses, and quits.
+3. **A compare tool** (`port/picdiff`): takes two folders of pictures. It reports the largest and the average
+   difference and how many pixels differ, and saves a picture of the differences.
+
+**Direct3D 9 is compared with itself first.** What differs between two runs of it is noise, and the limit for
+Vulkan is set from that. Filtering and edges can differ by a little between the two APIs, so identical
+pictures aren't the goal. Every difference above the limit gets an explanation or a fix.
+
+Each Vulkan piece (5d to 5q) is finished when:
+
+- its scenes and its level match the Direct3D 9 pictures
+- the validation layers, including those for synchronisation, report nothing in the 64-bit Debug build
+- the 32-bit and 64-bit builds both compile, and `ma_win_dx9.exe` still gives the same pictures as before
+- STATUS.md says what was checked
+
+As before, one level is compared per piece. All levels come in 5p.
+
+**Whatever isn't ported yet draws nothing**, and logs its name once. So the Vulkan program links and runs
+from 5d on, and the log shows what's missing.
+
+<a id="step-5-pieces"></a>
+
+### The pieces
+
+Size is a guess at the new code: **S** is under 500 lines, **M** up to 1,500, **L** more.
+
+| | Piece | Size | What you can see when it's done |
+|---|---|---|---|
+| | **Preparation, on Direct3D 9** | | |
+| 5a | [Pictures to compare](#step-5a) | M | The old renderer compared with itself |
+| 5b | [Direct3D out of the shared code](#step-5b) | M | The same game |
+| 5c | [The window](#step-5c) | M | The same game |
+| | **Vulkan on the screen** | | |
+| 5d | [Device, frame and switch](#step-5d) | L | A cleared window, and the switch |
+| 5e | [Textures, shapes and text](#step-5e) | L | The loading screen, text and HUD shapes |
+| 5f | [Movies](#step-5f) | S | The intro movies |
+| | **Levels** | | |
+| 5g | [Plain meshes](#step-5g) | L | The menus. Levels and bots with vertex lighting |
+| 5h | [Materials](#step-5h) | L | Layers, details, glass and shine |
+| 5i | [Lightmaps](#step-5i) | M | The levels' real lighting |
+| 5j | [Fog and render targets](#step-5j) | M | Fog, and the TV screens in the coliseum |
+| | **Effects** | | |
+| 5k | [Shadows](#step-5k) | M | Shadows |
+| 5l | [Lights per pixel and bump maps](#step-5l) | M | Spotlights and bumps |
+| 5m | [Point sprites](#step-5m) | S | Smoke, sparks and explosions |
+| 5n | [Liquids and reflections](#step-5n) | L | Water, molten metal and mirrors |
+| | **Finishing** | | |
+| 5o | [Picture settings](#step-5o) | M | MSAA, render scale, brightness |
+| 5p | [Every level, and speed](#step-5p) | M | Vulkan becomes the default |
+| 5q | [Direct3D goes](#step-5q) | S | One program again |
+
+They are in order, with some room: 5f can come any time after 5e, and 5k to 5n in any order after 5j.
+
+<a id="step-5a"></a>
+
+**5a: pictures to compare.** The three tools [above](#step-5-testing), with the Direct3D 9 renderer only. The
+launcher seeds the random numbers from the clock, and there is a fixed time step in the engine that the picture
+run can use.
+*Test:* two runs of the scenes and of mines 1 give the same pictures. If mines 1 doesn't, find out why, or limit
+the run to frames that do. Change one blend mode on purpose, and the compare tool must report it.
+
+<a id="step-5b"></a>
+
+**5b: Direct3D out of the shared code.** Everything that both programs share has to compile without a
+Direct3D header. Three parts, which can be reviewed on their own:
+
+- *The structs of meshes, vertex buffers and textures.* They get a neutral header in Canine, with an opaque
+  pointer for what belongs to the renderer. `mesh/fmeshload.cpp`, `Fworld.cpp` and the collision files use that.
+- *Names and calls.* The fill mode and fog colour in `frenderer`, the calls to `fdx8xfm`, `fdx8tex` and `fdx8vb`
+  in `fRenderSort.cpp`, and the macros in `Fdraw.cpp` that lead to `fdx8draw_*`.
+- *The build.* The old backend, `fmoviedraw_dx9.cpp` and `dx9shim.cpp` become a library of their own.
+  `fdx8.cpp` is split: the list of modules to start stays shared, and the Direct3D state goes.
+
+*Test:* the pictures of 5a don't change, in both builds. A search finds no Direct3D header outside that library.
+
+<a id="step-5c"></a>
+
+**5c: the window.** The window, mouse, focus and list of display modes leave `fdx8vid.cpp` for
+`Lib/Canine/window/`, in a file for Windows only. Both renderers use it. The game asks it for the window handle
+and the focus, instead of `fdx8vid_*`.
+*Test:* windowed, borderless and full screen; switching away and back; the mouse in menus and in play; sound
+and controllers, which need the window handle.
+
+<a id="step-5d"></a>
+
+**5d: device, frame and switch.** In `Lib/Canine/vk/`: start Vulkan and pick a GPU, memory, the swap chain, two
+frames in flight, the per-frame buffers, uploads, clearing, and reading the picture back for screenshots. All
+other functions of the interface draw nothing. Then the second program and the switch. A PC without Vulkan 1.3
+gets a clear message that names the setting.
+*Test:* both programs start from either setting. The clear colour is right on screen and in a screenshot.
+Resizing, minimising and changing the mode work, without a message from the validation layers. Mines 1 loads,
+runs and quits with nothing drawn.
+*First thing to try:* that the 32-bit build finds what it needs, as the SDK here has only 64-bit libraries.
+
+<a id="step-5e"></a>
+
+**5e: textures, shapes and text.** Two parts:
+
+- *Textures:* all formats and mipmaps, filters, wrapping, anisotropy, and textures the game writes to. Formats
+  that are rare or not supported everywhere are converted when loaded.
+- *`fdraw`, text, viewports and matrices:* the first real pipelines. 11 colour functions, 12 blend modes,
+  8 alpha tests, 8 depth tests, fog and generated texture coordinates. Lines are one pixel wide: on PC,
+  `fdraw_SetLineWidth` does nothing.
+
+*Test:* a scene for every format and filter, and a sheet with every colour function against every blend mode. A
+scene of single-pixel lines and quads shows whether the half pixel is right, and it has to be right here. In the
+game: loading screens, the text, and the shapes of the HUD.
+
+<a id="step-5f"></a>
+
+**5f: movies.** `fmoviedraw_vk.cpp`, next to the Direct3D 9 one.
+*Test:* the same frame of a movie in both. The intro plays, can be skipped, and sound stays in step.
+
+<a id="step-5g"></a>
+
+**5g: plain meshes.** Vertex and index buffers, bones, up to 8 lights per vertex, the base pass with its
+alpha test, depth bias, and the draw order from `fRenderSort.cpp`. All surface shaders show only their base
+texture for now. One vertex shader with a count of lights replaces most of the 54 old ones.
+*Test:* scenes with a static mesh, a bot in a fixed pose, and 0 to 8 lights of each kind, some of them too
+bright. In the game: the menus, whose rows are meshes, and mines 1 with its bots.
+
+<a id="step-5h"></a>
+
+**5h: materials.** The surface and specular passes, in groups that can be reviewed on their own:
+
+1. opaque, cut-out, translucent and additive
+2. two layers, mixed by texture, vertex or polygon
+3. detail maps
+4. environment reflections
+5. shine, and materials that glow or fade with the angle
+
+This is the first piece that depends on equal depth. Scrolling and flipping textures, and the game's tints and
+glow, belong here too.
+*Test:* one scene per surface shader that retail uses, with a mesh that has it. In the game: mines 1 and 2, and
+`wermmorbot2`, which has a shiny material with a second layer.
+
+<a id="step-5i"></a>
+
+**5i: lightmaps.** Up to 8 per material, as many as 4 in one pass, with the masks for depth and
+glow, and lightmaps that are switched or animated.
+*Test:* a scene for each combination of masks. In the game: mines 1, where most surfaces should now match.
+
+<a id="step-5j"></a>
+
+**5j: fog and render targets.** Render targets with their callbacks, and the full-screen fog pass. Meshes write
+the amount of fog into the picture's alpha, and that pass blends towards the fog colour.
+*Test:* a scene with fog at several distances, opaque and translucent. A scene that draws into a texture and
+shows it, which catches an upside-down picture. In the game: mines 1, mines 3 with its bands of blue
+fog, and the TV screens and crowd of the coliseum.
+
+<a id="step-5k"></a>
+
+**5k: shadows.** Shadow maps hold object numbers in a colour texture, not depth. They are drawn first and then
+multiplied onto the picture, two at a time. Distant bots get round shadows.
+*Test:* scenes with one, two and more shadows on a floor, on a slope and on the bot itself, at each shadow
+resolution. In the game: mines 1 with bots.
+
+<a id="step-5l"></a>
+
+**5l: lights per pixel and bump maps.** Point lights and spotlights, projected textures, and shine with bump
+maps.
+*Test:* a scene for each kind of light, with and without a bump map. In the game: a level where a pillbox has its
+searchlight on.
+
+<a id="step-5m"></a>
+
+**5m: point sprites.** Drawn as quads that the vertex shader makes, because GPUs limit the size of points.
+*Test:* scenes with sprites of all sizes, partly off screen, sorted and unsorted. In the game: a picture run
+with an explosion.
+
+<a id="step-5n"></a>
+
+**5n: liquids and reflections.** Liquid surfaces and meshes, the bump map that is calculated for them every
+frame, up to 4 moving reflections, and the clip plane they need.
+*Test:* scenes for each kind of liquid. In the game: mines 1 (a reflecting liquid) and mines 3 (molten metal).
+
+<a id="step-5o"></a>
+
+**5o: picture settings.** MSAA 2x, 4x and 8x, render scale, letterboxing, anisotropy, brightness, vsync, and
+changing them while the game runs.
+*Test:* the scenes and mines 1 again with MSAA, and with a render scale of 2. MSAA is where equal depth, fog in
+alpha and edges can go wrong together. Brightness will differ on purpose: it now works in a window as well.
+
+<a id="step-5p"></a>
+
+**5p: every level, and speed.** The full comparison that was put off until now: a picture run of all 58 level
+files with both renderers. Then frame times against Direct3D 9, stutter when a pipeline is first needed, a long
+session for memory, and a run on a GPU that isn't from NVIDIA. Vulkan becomes the default.
+*Test:* every difference above the limit is fixed or listed in STATUS.md. Nothing in the log is reported as
+missing.
+
+<a id="step-5q"></a>
+
+**5q: Direct3D goes.** After Vulkan has been the default for a while, and **only when you say so**. The old
+backend leaves the build and is marked as replaced. `port/dx9shim/`, `port/shasm/`, `ma_win_dx9.exe` and the
+switch go. The last Direct3D 9 pictures are kept as the reference, outside the repository, because they show
+retail data.
+*Test:* a clean build in 32-bit and 64-bit. The program doesn't load any Direct3D DLL of its own accord.
 
 **Done when:** the game draws through Vulkan only, without Direct3D, `port/dx9shim/` is gone, and it
 matches the reference build side by side (shadows, fog, MSAA, render scale, movies, menus).
+
+**Not part of step 5**, so that pictures can be compared: better shadows, merged passes, HDR, and matching the
+Xbox versions of the shaders, about 76 of which differ from the PC ones.
+
+<a id="step-5-risks"></a>
+
+### Risks
+
+| Risk | What we do about it |
+|---|---|
+| The game isn't repeatable enough to compare pictures | 5a finds out first. The test scenes don't depend on it |
+| Flicker or missing light where passes need equal depth | One shared position function. Tested in 5h, and again with MSAA in 5o |
+| The old pixel shaders clamp in ways that the documentation doesn't settle, such as before or after colours are interpolated | Scenes with values that are too bright, in 5g and 5l. The old picture decides |
+| It only works on NVIDIA | Validation layers in every piece, and another GPU in 5p. A short test on one after 5h would show trouble sooner |
+| Stutter from new pipelines | The log counts them from 5e on |
+| `fdx8sh.cpp` hides behaviour that isn't in this plan | 5h, 5i, 5l and 5n each begin with reading their part of it. The piece is split again if needed |
+| Two renderers have to keep compiling | The interface doesn't change during step 5 |
+
+<a id="step-5-sources"></a>
+
+### Sources
+
+What the approach is based on, besides our own code:
+
+- [Porting Quake 2 to Vulkan](https://kondrak.github.io/posts/2020-09-20-porting-quake2-to-vulkan): an empty
+  renderer behind the existing interface first, then function by function with the old picture as the goal
+- [Writing an efficient Vulkan renderer](https://zeux.io/2020/02/27/writing-an-efficient-vulkan-renderer/):
+  memory, per-frame buffers, one table of textures, and pipelines kept by key
+- Khronos on [dynamic state](https://docs.vulkan.org/guide/latest/dynamic_state.html),
+  [specialization constants](https://docs.vulkan.org/samples/latest/samples/performance/specialization_constants/README.html),
+  [data per draw](https://docs.vulkan.org/samples/latest/samples/performance/constant_data/README.html),
+  [invariance](https://docs.vulkan.org/spec/latest/appendices/invariance.html) and
+  [semaphores for the swap chain](https://docs.vulkan.org/guide/latest/swapchain_semaphore_reuse.html)
+- NVIDIA's [Vulkan dos and don'ts](https://developer.nvidia.com/blog/vulkan-dos-donts)
+- [Too many specialization variants](https://flutter.googlesource.com/mirrors/engine/+show/refs/heads/main/impeller/docs/specialization_constants.md),
+  a warning from Flutter's renderer
+- [Dolphin's ubershaders](https://dolphin-emu.org/blog/2017/07/30/ubershaders/), on stutter when fixed function
+  becomes shaders
+- The [half pixel](https://www.aras-p.info/blog/2016/04/08/solving-dx9-half-pixel-offset) of Direct3D 9, and the
+  [negative viewport height](https://www.saschawillems.de/blog/2019/03/29/flipping-the-vulkan-viewport/)
+- Microsoft on [ps.1.x](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx9-graphics-reference-asm-ps-1-x)
 
 ## After step 5
 
@@ -318,16 +651,16 @@ the port does not use yet, is listed in [`STATUS.md`](STATUS.md).
 ## Later: convert at first run
 
 Converted scripts are retail data, so they can't be committed or handed out with the
-game. Shaders don't have that problem, but the Vulkan renderer will want them in
-another format. In the end, **the game makes both itself the first time it runs, and
-keeps them in a cache**:
+game. In the end, **the game converts them itself the first time it runs, and keeps
+them in a cache**:
 
 - **Scripts:** the game calls `fscriptconv` on the player's own master file, and
   `port/scriptconv` leaves the build.
-- **Shaders:** generating them moves out of the build and into the game in the same
-  way.
 - **The cache** has to notice when the converter or the source data has changed, and
   then make the files again. The build does that by comparing file dates.
+
+Shaders were going to be made the same way. That isn't needed: the Vulkan renderer's are
+[our own](#step-5-decisions), so the build compiles them and they come with the game.
 
 <a id="canine-pivot"></a>
 
