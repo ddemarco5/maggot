@@ -155,7 +155,7 @@ cmake --build --preset x64-debug
 ```
 
 Output lands in `..\build-x64\<Configuration>\`. `soft_oal.dll` is copied beside the exe.
-The movies need the 64-bit [FFmpeg](#ffmpeg) on the `PATH`. Screenshots are saved as TGA.
+The movies need the 64-bit [FFmpeg](#ffmpeg) on the `PATH`.
 
 Expect about 3,000 warnings here too. C4302, C4311 and C4312 are errors: they mark a
 place that cuts a pointer to 32 bits. If a script needs the object,
@@ -180,6 +180,7 @@ place that cuts a pointer to 32 bits. If a script needs the object,
 - `port\audio\` - `xbadpcm2wav.pl`, retail audio to .wav
 - `port\openal\` - builds OpenAL Soft from `dep_src` (see its README)
 - `port\ffmpeg\` - builds FFmpeg from `dep_src` (see its README)
+- `port\stb\` - stb_image_write 1.19, which saves the screenshots, and its licence. Unmodified
 - `cmake\` - tells CMake how to find FFmpeg
 - `make_ma.bat` and the `.dsp`/`.vcproj` files under `App\` and `Lib\` are the
   studio's originals and are not used

@@ -66,7 +66,7 @@ What changed, apart from the maths:
 | Window and MFC calls | Pointer-sized versions of the same calls and handlers |
 | Crash logger | Walks 64-bit stacks as well |
 | Movies | The 64-bit build played none until [4c](#step-4c), because Bink is 32-bit only |
-| Screenshots | The 64-bit build saves TGA, because Intel JPEG is 32-bit only |
+| Screenshots | The 64-bit build saved TGA until [Intel JPEG was replaced](#screenshots), because that is 32-bit only |
 | Sound | The 64-bit build had no OpenAL Soft DLL, so it used DirectSound until [4a](#step-4a) |
 
 - **The 32-bit build is unchanged where it should be.** Its object files were
@@ -716,6 +716,33 @@ What was checked:
 - **The exe** no longer loads `dsound.dll` or `msacm32.dll`, in both widths.
 - **Listening:** the maintainer played mines 1 in 64-bit, and it sounds good.
 - **Not checked:** headphones, 5.1 and 7.1, and other levels without sound.
+
+<a id="screenshots"></a>
+
+### Screenshots without Intel JPEG (2026-12-31)
+
+**Both builds save F12 screenshots as JPEG with [stb_image_write](https://github.com/nothings/stb).** It works
+on any platform, and is in the repository, in `port/stb`. Intel's library was the last
+proprietary one in the game's build, and only existed as 32-bit.
+
+- **`ScreenGrab.cpp`** calls it with a quality of 95. The TGA choice in the launcher is still there, and its code
+  didn't change.
+- **Intel's library and header** are gone from `App/ma/win`. The old tools in `App/MAI` and `App/jaws`, which
+  aren't built, still have their copies.
+- **`/SAFESEH:NO` is gone** from the 32-bit build. Only Intel's library needed it, and both 32-bit exes now have
+  the table of safe exception handlers.
+
+Measured on one 1280x720 frame of mines 1, in 32-bit:
+
+| | Size | Time | Likeness (PSNR) |
+|---|---|---|---|
+| Intel JPEG, as the game used it | 574 KB | 72 ms | 45.2 dB |
+| stb, quality 95 | 246 KB | 35 ms | 45.4 dB |
+| stb, PNG (not used) | 1,207 KB | 148 ms | Exact |
+
+- **In the game:** F12 was pressed twice in mines 1 in all four builds. Each press saved the next numbered file, and
+  size and colours match the screen.
+- **Not checked:** saving as TGA, a series of screenshots, and a render scale of 2.
 
 <a id="canine-modules"></a>
 

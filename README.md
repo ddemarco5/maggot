@@ -100,6 +100,7 @@ code in this repository is as released on the Internet Archive and remains
 the property of its owners, as do the third-party libraries that came with it
 (Bink, the Intel JPEG Library, NVIDIA's texture tools and others). OpenAL Soft
 is used under the LGPL - see [`port/openal/COPYING`](port/openal/COPYING).
+stb_image_write is used under the MIT licence - see [`port/stb/LICENSE`](port/stb/LICENSE).
 The one piece of game art in the repository, the menu's "Quit Game" word, is
 assembled from the game's own lettering by
 [`port/menuart/quitword.py`](port/menuart/quitword.py).

@@ -317,14 +317,8 @@ set(CMAKE_C_STANDARD_LIBRARIES "")
 set(CMAKE_CXX_STANDARD_LIBRARIES "")
 target_compile_definitions(ma_win PRIVATE _AFXDLL)
 
-if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-    # ScreenGrab.cpp asks for ijl15l.lib (Intel JPEG) with a #pragma. A 64-bit
-    # build saves TGA screenshots instead.
-    target_link_directories(ma_win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/win)
-
-    # Intel JPEG carries no SAFESEH data.
-    target_link_options(ma_win PRIVATE /SAFESEH:NO)
-endif()
+# ScreenGrab.cpp includes stb_image_write.h.
+target_include_directories(ma_win SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/port/stb)
 
 # FFmpeg (movies) isn't one of the files below: it has to be installed on the player's computer. Its
 # DLLs are loaded when they are first used. Otherwise Windows wouldn't start the game without them,

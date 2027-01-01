@@ -23,21 +23,16 @@
 #include "fclib.h"
 #include <stdio.h>
 
-// PC port: Intel's JPEG library only exists as 32-bit, so a 64-bit build saves
-// every screenshot as TGA.
-#if defined( _M_IX86 )
-	#define _USE_INTEL_JPEG	TRUE
-#else
-	#define _USE_INTEL_JPEG	FALSE
-#endif
-
-#if _USE_INTEL_JPEG
-	#include "ijl.h"
-	#pragma comment(lib, "ijl15l.lib")
-#endif
+// PC port: JPEGs are written with stb_image_write, which is all in this header.
+// They used to need Intel's library, which only exists as 32-bit.
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STB_IMAGE_WRITE_STATIC
+#include <stb_image_write.h>
 
 //====================
 // private definitions
+
+#define _JPEG_QUALITY				95		// 1 to 100. Above 90 keeps the colour at full resolution
 
 #define _TGA_SIGNATURE				"TRUEVISION-XFILE.\0"
 #define _TGA_HEADER_SIZE_IN_BYTES	18
@@ -99,9 +94,7 @@ static TgaFooter_t _TGAFooter;
 
 static void _Reset();
 static cchar *_CreateFullFileName( BOOL bSingle );
-#if _USE_INTEL_JPEG
-static BOOL _SaveAsJPEG( cchar *pszPathName, const u8 *pn24BitImageData );
-#endif
+static BOOL _SaveAsJPEG( cchar *pszPathName, u8 *pn24BitImageData );
 static void _ConvertToJpegFilename( void );
 
 //=================
@@ -221,9 +214,6 @@ BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputTy
 		// default to TGA
 		nOutputType = SCREEN_GRAB_OUTPUT_TYPE_TGA;
 	}
-	#if !_USE_INTEL_JPEG
-		nOutputType = SCREEN_GRAB_OUTPUT_TYPE_TGA;
-	#endif
 	if( !fvid_ScreenGrab( _pImageBuffer, _nImageBufferBytes ) ) {
 		return FALSE;
 	}
@@ -282,13 +272,11 @@ BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputTy
 		bReturnVal = TRUE;
 		break;
 
-#if _USE_INTEL_JPEG
 	case SCREEN_GRAB_OUTPUT_TYPE_JPEG:
 		// write out a jpeg file
 		_ConvertToJpegFilename();
-		bReturnVal = _SaveAsJPEG( _pszFullFileName, (const u8 *)_pDiskImage );
+		bReturnVal = _SaveAsJPEG( _pszFullFileName, (u8 *)_pDiskImage );
 		break;
-#endif
 	}
 
 	return bReturnVal;
@@ -332,52 +320,24 @@ static cchar *_CreateFullFileName( BOOL bSingle ) {
 	return _pszFullFileName;
 }
 
-#if _USE_INTEL_JPEG
-static BOOL _SaveAsJPEG( cchar *pszPathName, const u8 *pn24BitImageData ) {
-    JPEG_CORE_PROPERTIES image;
+// PC port: swaps the blue and red of pn24BitImageData, which is in TGA's order.
+static BOOL _SaveAsJPEG( cchar *pszPathName, u8 *pn24BitImageData ) {
+	u32 i;
+	u8 nBlue;
 
-    ZeroMemory( &image, sizeof( JPEG_CORE_PROPERTIES ) );
+	for( i=0; i < _nNumPixelBytes; i+=3 ) {
+		nBlue = pn24BitImageData[i];
+		pn24BitImageData[i] = pn24BitImageData[i+2];
+		pn24BitImageData[i+2] = nBlue;
+	}
 
-	if( ijlInit( &image ) != IJL_OK ) {
-		DEVPRINTF( "Can't initialize Intel(R) JPEG library\n" );
+	if( !stbi_write_jpg( pszPathName, FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown, 3, pn24BitImageData, _JPEG_QUALITY ) ) {
+		DEVPRINTF( "Can't write screenshot '%s'\n", pszPathName );
 		return FALSE;
 	}
 
-    // Setup DIB
-	image.DIBWidth			= FVid_Mode.nPixelsAcross;
-    image.DIBHeight			= FVid_Mode.nPixelsDown;
-    image.DIBBytes			= (unsigned char *)pn24BitImageData;
-							
-    // Setup JPEG			
-    image.JPGFile			= pszPathName;
-    image.JPGWidth			= FVid_Mode.nPixelsAcross;
-    image.JPGHeight			= FVid_Mode.nPixelsDown;
-
-	image.DIBColor			= IJL_BGR;
-	image.DIBChannels		= 3;
-	image.DIBPadBytes		= 0;
-	image.JPGColor			= IJL_YCBCR;
-	image.JPGChannels		= 3;
-	image.JPGSubsampling	= IJL_422;
-	image.jquality			= 100;
-
-	image.jprops.upsampling_type = IJL_TRIANGLE_FILTER; 
-	image.jprops.progressive_found = 1; 
-        
-	if( ijlWrite( &image, IJL_JFILE_WRITEWHOLEIMAGE ) != IJL_OK ) {
-		DEVPRINTF( "Can't write image\n" );
-		ijlFree( &image );	
-		return FALSE;
-	}
-	
-	if( ijlFree( &image ) != IJL_OK ) {
-		DEVPRINTF( "Can't free Intel(R) JPEG library\n" );
-		return FALSE;
-	}
-
-    return TRUE;
+	return TRUE;
 }
-#endif
 
 static void _ConvertToJpegFilename( void ) {
 	s32 nLen = fclib_strlen( _pszFullFileName );

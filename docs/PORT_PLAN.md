@@ -208,6 +208,12 @@ archived. The source is in `dep_src/pawn-4.2.7707` and is built into the game, s
   address where retail's scripts pass an offset into script data, so natives would
   have to accept both.
 
+### Screenshots: stb_image_write
+
+[stb_image_write](https://github.com/nothings/stb) 1.19 writes the screenshots. It is a single header, in the public
+domain or under the MIT licence, and is built into the game. Unlike the other libraries, it is in this repository, in `port/stb`.
+It [replaced Intel JPEG](STATUS.md#screenshots).
+
 ## Step 1: compile with CMake
 
 **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-1-cmake).
@@ -372,7 +378,6 @@ Fang2 headers. In VS 2022 the C++23 flag is `/std:c++23preview`.
   and don't build without it. Get legal advice before distributing Canine alone.
 - **Legal.** The source is proprietary and came with no licence. See the Legal
   section of the [README](../README.md) before distributing any build.
-- **Middleware.** Bink and Intel JPEG are proprietary binaries in this repository. The build
-  doesn't use Bink any more, but its files are still here. Its replacement, FFmpeg, doesn't come with
-  the game. OpenAL Soft does, and is under the LGPL, so keep it a separate DLL with its licence
-  alongside.
+- **Middleware.** The game's build no longer uses Bink or Intel JPEG, but copies of these proprietary
+  binaries are still in this repository. Bink's replacement, FFmpeg, doesn't come with the game.
+  OpenAL Soft does, and is under the LGPL, so keep it a separate DLL with its licence alongside.
