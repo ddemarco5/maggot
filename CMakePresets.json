@@ -21,7 +21,7 @@
       "name": "x64",
       "inherits": "windows",
       "displayName": "Windows 64-bit, Visual Studio 2026",
-      "description": "Builds in a 'build-x64' folder beside the repository. Has no movies yet.",
+      "description": "Builds in a 'build-x64' folder beside the repository.",
       "architecture": "x64",
       "binaryDir": "${sourceParentDir}/build-x64"
     }
