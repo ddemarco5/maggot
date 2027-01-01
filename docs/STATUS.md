@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), and [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), and [5c, the window](#step-5c) |
 
 <a id="step-1-cmake"></a>
 
@@ -799,7 +799,7 @@ in Canine. For now, both are implemented in `Lib/Fang2/dx/`.
 | Header | What is in it |
 |---|---|
 | `render/frenderback.h` | What a renderer has to provide and no other header has: the 16 state functions of `fdraw` with an open and a close, and three for `fRenderSort.cpp` |
-| `window/fwindow.h` | The window handle and the focus, for the game. [5c](PORT_PLAN.md#step-5c) moves the window itself there |
+| `window/fwindow.h` | The window handle and the focus, for the game. The window itself moved there [later](#step-5c) |
 
 - **`Fdraw.cpp`** had its own prototypes of `fdx8draw_*`. The functions are the same, with the new names.
 - **`frenderer.cpp`** kept the fill mode as a Direct3D value. The old renderer now works that out itself, in
@@ -854,6 +854,72 @@ What was checked:
 - **Not checked:** the mouse in menus and in play, and switching away from the game and back. The new functions
   only pass on what the old ones return. [5c](PORT_PLAN.md#step-5c) tests all of this.
 
+<a id="step-5c"></a>
+
+### Step 5c: the window in Canine (2026-12-31)
+
+**The window, its focus, the mouse cursor and the list of display modes are in Canine now.** They are new code,
+without Direct3D, so the Vulkan renderer can use them as they are. `fdx8vid.cpp` went from 3,340 lines to
+about 1,700, and only has Direct3D's part left.
+
+| File in `Lib/Canine/window/` | What it does |
+|---|---|
+| `fwindow.h`, `fwindow_win.cpp` | Makes the window (with a title bar, borderless or full screen), and answers the game about focus, minimising, closing and the mouse |
+| `fvidmode.h`, `fvidmode_win.cpp` | Lists the monitors and their modes for the launcher, and finds the one that `ma_win.ini` asks for |
+
+- **The list comes from Windows**, and not from Direct3D. Names, order and modes are the same, so settings that were
+  saved before still work. The renderer picks the depth buffer itself.
+- **The mouse in a scaled picture:** the renderer tells the window where its picture is, with black bars or not, and
+  the window works out which pixel the mouse is on.
+- **The screen saver:** the old code turned it off for all of Windows, and always turned it on at the end, even for
+  someone who has it off. The window now only keeps the monitor awake while the game has the focus.
+- **Gone, because nothing used them:** the mouse callbacks, the cursor drawn by Direct3D, and `hWnd`,
+  `bAllowPowerSuspend` and `pFcnSuspend` in `FVidWin_t`.
+
+What was checked:
+
+- **The list of modes** against Direct3D 9's, in both widths: the same two monitors, with the same 44 and 22 modes.
+- **The pictures of 5a:** all 13 scenes, and mines 1 at frames 1, 2, 60, 300, 600 and 1800, are identical in 32-bit
+  and 64-bit Release. 64-bit Debug also draws the same as before, without asserts.
+- **The game before this step, next to the new one**, in 64-bit, with the same mouse and key presses in mines 1. It
+  ran in a window, borderless on the second monitor, borderless with black bars, and full screen on the main
+  monitor. Turning with the mouse, pointing and clicking in the pause menu, and closing the window work the same.
+  So do switching away and back, and minimising, but only in a window and borderless.
+- **The main menu:** the pointer follows the mouse, in a window.
+- **Sound, pads and key bindings** start as before.
+- **Not checked:** a real controller, a screen saver that comes on, and 32-bit in the other window modes.
+
+The comparison also showed that Alt+Tab out of full screen ended the game, before this step too. That is
+[fixed](#full-screen-reset).
+
+<a id="full-screen-reset"></a>
+
+### Full screen survives Alt+Tab (2026-12-31)
+
+**The old renderer can get its device back now.** Direct3D 9 takes it away when a full screen game loses the
+screen. Before, Alt+Tab out and back ended the game with a crash. At 1280x720 on the second monitor, the game even
+ended as soon as the level started.
+
+- **The cause:** Direct3D only resets when every render target is released, and none was. The two lines that put them
+  in the list for it have been commented out since the original.
+- **The fix:** `fdx8tex.cpp` has a list of its own for them. A target leaves it when its level unloads, so the list
+  never points at freed memory. The old list had no way to do that.
+- **Two mistakes that never showed**, because the code never ran: it made cube maps again as flat textures, and it
+  gave targets that share a depth buffer one each.
+- **The log** has a line for each reset: `fvid: the device was lost, and reset (00000000)`. Any other number is
+  Direct3D's error, and then the game still ends.
+
+What was checked:
+
+- **Alt+Tab out and back, three times in a row**, in 64-bit, full screen on the main monitor and on the second one.
+  The game goes on, and shadows, light and fog look the same. On the second monitor, Direct3D resets a few times
+  more than that, also when the level starts. We don't know why, but it does no harm.
+- **A reset every 50 frames**, with a temporary change: mines 1 has the same pictures as without, in 32-bit and
+  64-bit Release and 64-bit Debug. So has coliseum 1 in 64-bit, which has render targets of its own.
+- **Resets after leaving a level**, and after restarting it, also work.
+- **Without resets**, the 13 scenes and mines 1 are identical to before.
+- **Not checked:** Ctrl+Alt+Del, a UAC prompt, and Alt+Tab while a level is loading or a movie plays.
+
 <a id="screenshots"></a>
 
 ### Screenshots without Intel JPEG (2026-12-31)
@@ -899,6 +965,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Script conversion | `script/fscriptconv*` | Nothing. [New](#step-3a), for Pawn | Built and compared on all retail scripts (2026-12-31). Used during the build |
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
 | Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
+| Window and display modes | `window/fwindow*`, `window/fvidmode*` | The window, focus, cursor and mode list in `dx/fdx8vid.cpp`, which keeps the device | Built and [compared](#step-5c) with the old one in the game (2026-12-31) |
 | Movies | `movie/fmovie*` | `fmovie2.h`, `dx/fdx8movie2.cpp` and Bink | Built and [tested](#step-4c) alone and in the game (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 
@@ -1701,14 +1768,13 @@ Look at `build\Release\ma_win.log` and play level 1:
     refresh rate with it off. "Borderless if windowed" (untick Fullscreen)
     covers the monitor with a frameless window; the selected mode is scaled to
     fit it (pick the monitor's own resolution for 1:1); log line
-    `fvid: borderless window WxH`. Check alt-tab in and out.
+    `[ FWINDOW ] Borderless window of WxH`. Check alt-tab in and out.
 16. **Alt-tab from exclusive fullscreen** - the engine used to swallow
     WM_ACTIVATEAPP(FALSE) (a multimonitor debugging trick), so D3D never
     minimized and alt-tab trapped you in the game; now only under a debugger.
     Alt-tab (and UAC or Ctrl+Alt+Del) loses the device and runs the reset
     path, which would have crashed on the shared shadow depth surface - fixed
-    but never exercised. Alt-tab out and back in a level: shadows must still
-    work. If it fails, the log has the Reset error; borderless is the fallback.
+    but never exercised. Exercised and [fixed](#full-screen-reset) since.
     Losing focus during normal single-player play now opens the pause screen.
 17. **Frame rate cap** - the shell never set `bGovernFrameRate`, so whether
     gameplay was held to 60 fps depended on stack garbage; it is now off,

@@ -34,16 +34,14 @@
 #include "fres.h"
 #include "fperf.h"
 #include "fsysinfo.h"
-#include "fwindow.h"	// PC port
-#include "fkbm.h"	// PC port: WM_CHAR for text entry
+#include "fvidmode.h"	// PC port: the list of modes was in here
+#include "fwindow.h"	// PC port: and so were the window, its focus and the mouse cursor
 
 #include "sas_user.h"
 
 #if FANG_PLATFORM_XB
 	#include "D3d8perf.h"
 #endif
-
-#include <tchar.h>
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -72,45 +70,14 @@ BOOL FDX8Vid_bDestAlpha;				// PC port: the colour buffer has an alpha channel (
 // Local Defines:
 //////////////////////////////////////////////////////////////////////////////////////
 
-#define WM_MOUSEWHEEL							0x020A		// Not sure why this symbol isn't defined when I compile
-
 #define _MAX_WINDOW_CREATION_CALLBACK_FCNS		20
-#define _MAX_VIDMODES							500
-#define _MAX_D3D_MODES_PER_ADAPTER				200
-#define _MAX_D3D_FORMATS_PER_ADAPTER			20
-#define _WINDOW_CLASS_NAME						_T("Fang D3D Window")
 
 #define _OVERRIDE_SWAP_INTERVAL					(FALSE & (SAS_ACTIVE_USER == SAS_USER_JOHN) & FANG_ENABLE_DEV_FEATURES)
-
-#define SAFE_DELETE(p)       { if(p) { delete (p);     (p)=NULL; } }
-#define SAFE_DELETE_ARRAY(p) { if(p) { delete[] (p);   (p)=NULL; } }
 
 
 //////////////////////////////////////////////////////////////////////////////////////
 // Local Structures:
 //////////////////////////////////////////////////////////////////////////////////////
-
-struct _D3DColorFmtInfo_t
-{
-	D3DFORMAT nFormat;	// Format code (D3DFMT_UNKNOWN=end of table)
-
-	u8 nColorBits;
-	u8 nPref;			// Larger means more preferable
-
-	u8 nRedBits;
-	u8 nGreenBits;
-	u8 nBlueBits;
-	u8 nAlphaBits;
-};
-
-struct _D3DDepthFmtInfo_t
-{
-	D3DFORMAT nFormat;	// Format code (D3DFMT_UNKNOWN=end of table)
-
-	u8 nDepthBits;		// 0=none
-	u8 nStencilBits;	// 0=none
-	u8 nPref;			// Larger means more preferable
-};
 
 struct _VidModeInfo_t
 {
@@ -122,10 +89,6 @@ struct _VidModeInfo_t
 struct _AdapterInfo_t
 {
 	FVidDev_t VidDev;
-
-	u32 nVidModeCount;
-	_VidModeInfo_t *pVidModeArray;
-
 	u32 nD3DAdapterIndex;
 };
 
@@ -147,35 +110,15 @@ static FVidDrawOverlayFcn_t *_pFcnDrawOverlay;
 
 static int _nWindowCallbackCount;
 static FDX8VidWindowCallback_t **_ppFcnWindowCallbackTable;
-static FDX8VidMouseCallback_t *_pMouseCallback;
-static void *_pMouseCallbackParm;
-
-// Enumeration:
-static BOOL _bEnumerated;
-static FVidRenderer_t _nRenderer;
-static D3DDEVTYPE _EnumD3DDevType;
-static u32 _nAdapterArrayCount;
-static _AdapterInfo_t *_pAdapterArray;
 
 // Current video mode:
 static D3DDEVTYPE _D3DDevType;
+static HMONITOR _hMonitor;	// PC port
 static _AdapterInfo_t _CurAdapterInfo;
 static _VidModeInfo_t _CurVidModeInfo;
 
-static D3DDISPLAYMODE _OrigDisplayMode;
-static D3DADAPTER_IDENTIFIER8 _AdapterID;
 static D3DCAPS8 _DeviceCaps;
 
-static HCURSOR _hCursor;
-static BOOL _bCursorOn;
-static u32 _nCursorX, _nCursorY;
-static BOOL _bLeftMouseButton;
-static BOOL _bRightMouseButton;
-static HWND _hWnd;
-static BOOL _bWeCreatedTheWindow;
-static DWORD _nWindowStyle;
-static RECT _WindowRect;
-static RECT _ClientRect;
 static DWORD _nBehaviorFlags;
 static DWORD _nRefreshRate;
 static DWORD _nPresentationInterval;
@@ -198,61 +141,7 @@ static D3DPRESENT_PARAMETERS _PresentationParms;
 static D3DGAMMARAMP _GammaRamp;
 
 // Window operation:
-static volatile BOOL _bReady;
 static volatile BOOL _bDeviceLost;
-static volatile BOOL _bResetFailed;
-static volatile BOOL _bUserClickedClose;
-static volatile BOOL _bMinimized;	// Windowed mode: TRUE indicates the window is currently minimized (always FALSE for fullscreen)
-static volatile BOOL _bHaveFocus;
-
-
-
-static const _D3DColorFmtInfo_t _aD3DColorFmtInfo[] = {
-	// D3DFORMAT			Bits	Pref	A		R		G		B
-#if FANG_PLATFORM_WIN
-	D3DFMT_A8R8G8B8,		32,		1,		8,		8,		8,		8,
-	D3DFMT_X8R8G8B8,		32,		0,		0,		8,		8,		8,
-
-	D3DFMT_R8G8B8,			24,		0,		0,		8,		8,		8,
-
-	D3DFMT_R5G6B5,			16,		4,		0,		5,		6,		5,
-	D3DFMT_A1R5G5B5,		16,		3,		1,		5,		5,		5,
-	D3DFMT_X1R5G5B5,		16,		2,		0,		5,		5,		5,
-	D3DFMT_A4R4G4B4,		16,		1,		4,		4,		4,		4,
-	D3DFMT_X4R4G4B4,		16,		0,		0,		4,		4,		4,
-#else
-	D3DFMT_LIN_A8R8G8B8,	32,		1,		8,		8,		8,		8,
-	D3DFMT_LIN_R5G6B5,		16,		4,		0,		5,		6,		5,
-#endif
-
-	D3DFMT_UNKNOWN,			0,		0,		0,		0,		0,		0
-};
-
-static const _D3DDepthFmtInfo_t _aD3DDepthFmtInfo[] = {
-	// D3DFORMAT			Depth	Stencil	Pref
-#if FANG_PLATFORM_WIN
-	D3DFMT_D32,				32,		0,		0,
-#endif
-
-	D3DFMT_D24S8,			24,		8,		0,
-
-#if FANG_PLATFORM_WIN
-	D3DFMT_D24X4S4,			24,		4,		0,
-#endif
-
-#if FANG_PLATFORM_WIN
-	D3DFMT_D24X8,			24,		0,		0,
-#endif
-
-	D3DFMT_D16,				16,		0,		1,
-	D3DFMT_D16_LOCKABLE,	16,		0,		0,
-
-#if FANG_PLATFORM_WIN
-	D3DFMT_D15S1,			15,		1,		0,
-#endif
-
-	D3DFMT_UNKNOWN,			0,		0,		0
-};
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -261,16 +150,14 @@ static const _D3DDepthFmtInfo_t _aD3DDepthFmtInfo[] = {
 
 static void _ClearData( void );
 static void _ClearVideoData( void );
-static void _Enumerate( void );
-static s32  _SortVidModesCallback( const void *pArg1, const void *pArg2 );
-static const _D3DColorFmtInfo_t *_FindColorFmtInfo( D3DFORMAT nFormat );
-static const _D3DDepthFmtInfo_t *_FindDepthFmtInfo( D3DFORMAT nFormat );
 static BOOL _CheckDepthStencilFormat( UINT nD3DAdapterIndex, D3DDEVTYPE DevType, D3DFORMAT nColorFormat, D3DFORMAT nDepthStencilFormat );
 static D3DMULTISAMPLE_TYPE _GetMultiSampleType( const _AdapterInfo_t *pAdapterInfo, const _VidModeInfo_t *pVidModeInfo, f32 *pfUnitFSAA );
 static DWORD _ComputePresentationInterval( u32 *pnSwapInterval, const D3DCAPS8 *pCaps );
 static BOOL _SwapBuffers( void );
 static void _AcquireOffscreenSurfaces( void );
 static void _ReleaseOffscreenSurfaces( void );
+static D3DFORMAT _ChooseDepthFormat( u8 *pnDepthBits, u8 *pnStencilBits );
+static void _TellWindowPicture( void );
 static void _ApplyGammaRamp( f32 fUnitGamma );
 static BOOL _CreateWindow( void );
 static void _DestroyWindow( void );
@@ -279,15 +166,9 @@ static BOOL _CallWindowCallbackFunctions( FDX8VidEvent_e nEvent );
 
 
 #if FANG_PLATFORM_WIN
-	static void _SetClientSize( int nClientWidth, int nClientHeight );
-	static void _RegisterWindowsClass( void );
-	static void _MouseActivity( POINT *pCursorPoint, short nDeltaWheel );
-	static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM nWParam, LPARAM nLParam );
 	static LRESULT CALLBACK _UnSubclassD3DsWndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam );
 	static WNDPROC _D3DSubclassedWndProc=NULL;
 #endif
-
-
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -314,10 +195,6 @@ BOOL fvid_ModuleStartup( void )
 	// Uncomment this if you want instantaneous GPU errors
 //	D3D__SingleStepPusher = TRUE;
 
-	_pMouseCallback = NULL;
-	_pMouseCallbackParm = NULL;
-	_bLeftMouseButton = FALSE;
-	_bRightMouseButton = FALSE;
 	fdx8vid_bResetting = FALSE;
 	_bModuleInitialized = TRUE;
 	_pFcnDrawOverlay = NULL;
@@ -348,168 +225,6 @@ void fvid_ModuleShutdown( void )
 //
 //
 //
-void fvid_Enumerate( FVidRenderer_t nRenderer ) 
-{
-	static const D3DDEVTYPE __aD3DDevTypes[FVID_RENDERER_COUNT] = { D3DDEVTYPE_HAL, D3DDEVTYPE_SW, D3DDEVTYPE_REF };
-
-	FASSERT( _bModuleInitialized );
-
-#if FANG_PLATFORM_XB
-	nRenderer = FVID_RENDERER_HARDWARE;
-#endif
-
-	FASSERT( nRenderer>=0 && nRenderer<FVID_RENDERER_COUNT );
-
-	if( _bEnumerated && _nRenderer==nRenderer ) 
-	{
-		// We have this enumeration cached. No need to enumerate again...
-		return;
-	}
-
-	fvid_EnumerateReset();
-
-	_nRenderer = nRenderer;
-	_EnumD3DDevType = __aD3DDevTypes[nRenderer];
-
-	if( FDX8_pD3D ) 
-	{
-		_Enumerate();
-	} 
-	else 
-	{
-		FDX8_pD3D = Direct3DCreate8( D3D_SDK_VERSION );
-		_Enumerate();
-		FDX8_SAFE_RELEASE( FDX8_pD3D );
-	}
-
-	_bEnumerated = TRUE;
-}
-
-
-//
-//
-//
-void fvid_EnumerateReset( void ) 
-{
-	u32 i;
-
-	FASSERT( _bModuleInitialized );
-
-	if( _bEnumerated ) 
-	{
-		for( i=0; i<_nAdapterArrayCount; i++ ) 
-		{
-			fang_Free( _pAdapterArray[i].pVidModeArray );
-		}
-
-		if( _pAdapterArray ) 
-		{
-			fang_Free( _pAdapterArray );
-			_pAdapterArray = NULL;
-		}
-
-		_nAdapterArrayCount = 0;
-		_bEnumerated = FALSE;
-	}
-}
-
-
-//
-//
-//
-BOOL fvid_HasEnumerated( FVidRenderer_t *pnRenderer ) 
-{
-	FASSERT( _bModuleInitialized );
-
-	if( pnRenderer ) 
-	{
-		*pnRenderer = _nRenderer;
-	}
-
-	return _bEnumerated;
-}
-
-
-//
-//
-//
-u32 fvid_GetDeviceCount( void ) 
-{
-	FASSERT( _bModuleInitialized );
-
-	if( _bEnumerated ) 
-	{
-		return _nAdapterArrayCount;
-	} 
-	else 
-	{
-		return 0;
-	}
-}
-
-
-//
-//
-//
-const FVidDev_t *fvid_GetDeviceInfo( u32 nDevIndex ) 
-{
-	FASSERT( _bModuleInitialized );
-
-	if( _bEnumerated ) 
-	{
-		return (nDevIndex < _nAdapterArrayCount) ? &_pAdapterArray[nDevIndex].VidDev : NULL;
-	} 
-	else 
-	{
-		return NULL;
-	}
-}
-
-
-//
-//
-//
-u32 fvid_GetModeCount( u32 nDevIndex ) 
-{
-	FASSERT( _bModuleInitialized );
-
-	if( _bEnumerated ) 
-	{
-		return (nDevIndex < _nAdapterArrayCount) ? _pAdapterArray[nDevIndex].nVidModeCount : 0;
-	} 
-	else 
-	{
-		return 0;
-	}
-}
-
-
-//
-//
-//
-const FVidMode_t *fvid_GetModeInfo( u32 nDevIndex, u32 nModeIndex ) 
-{
-	FASSERT( _bModuleInitialized );
-
-	if( _bEnumerated ) 
-	{
-		if( nDevIndex>=_nAdapterArrayCount || nModeIndex>=_pAdapterArray[nDevIndex].nVidModeCount ) 
-		{
-			return NULL;
-		}
-
-		return &_pAdapterArray[nDevIndex].pVidModeArray[nModeIndex].VidMode;
-	} 
-	else 
-	{
-		return NULL;
-	}
-}
-
-
-//
-//
-//
 FVidDrawOverlayFcn_t *fvid_GetDrawOverlayFcn( void ) 
 {
 	FASSERT( _bModuleInitialized );
@@ -532,8 +247,7 @@ void fvid_SetDrawOverlayFcn( FVidDrawOverlayFcn_t *pFcnDrawOverlay )
 //
 BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo ) 
 {
-	_AdapterInfo_t *pCurAdapterInfo;
-	_VidModeInfo_t *pCurVidModeInfo;
+	FVidModeChoice_t Choice;	// PC port
 	u32 i;
 
 	FASSERT( _bModuleInitialized );
@@ -545,86 +259,38 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo )
 	fvid_DestroyWindow();
 	_pFcnDrawOverlay = NULL;
 
-	// Have we enumerated the desired Renderer?
-	if( !_bEnumerated || _nRenderer!=(FVidRenderer_t)pWinInfo->VidDev.nRenderer ) 
+	// PC port: the list of monitors and modes isn't Direct3D's any more (fvidmode.h)
+	if( !fvidmode_Choose( pWinInfo, &Choice ) )
 	{
-		fvid_Enumerate( (FVidRenderer_t)pWinInfo->VidDev.nRenderer );
+		return FALSE;
 	}
-
-	// Attempt to locate the specified device in the enumeration table...
-	for( i=0; i<_nAdapterArrayCount; i++ ) 
-	{
-		pCurAdapterInfo = &_pAdapterArray[i];
-
-		if( !strcmp( pCurAdapterInfo->VidDev.szName, pWinInfo->VidDev.szName ) ) 
-		{
-			// Names are identical. Check the ordinal...
-
-			if( pCurAdapterInfo->VidDev.nOrdinal == pWinInfo->VidDev.nOrdinal ) 
-			{
-				// Ordinals are identical. Check the flags...
-				if( pCurAdapterInfo->VidDev.nFlags == pWinInfo->VidDev.nFlags ) 
-				{
-					// This is the matching adapter...
-					break;
-				}
-			}
-		}
-	}
-	if( i == _nAdapterArrayCount ) 
-	{
-		// Adapter not found...
-		//return FALSE;
-
-		pCurAdapterInfo = &_pAdapterArray[0];
-	}
-
-	// Attempt to locate the specified mode in the enumeration table...
-	for( i=0; i<pCurAdapterInfo->nVidModeCount; i++ ) 
-	{
-		pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[i];
-
-		if( pCurVidModeInfo->VidMode.nFlags == pWinInfo->VidMode.nFlags ) 
-		{
-			if( pCurVidModeInfo->VidMode.nColorBits == pWinInfo->VidMode.nColorBits ) 
-			{
-				if( pCurVidModeInfo->VidMode.nDepthBits == pWinInfo->VidMode.nDepthBits ) 
-				{
-					if( pCurVidModeInfo->VidMode.nStencilBits == pWinInfo->VidMode.nStencilBits ) 
-					{
-						if( pCurVidModeInfo->VidMode.nPixelsAcross == pWinInfo->VidMode.nPixelsAcross ) 
-						{
-							if( pCurVidModeInfo->VidMode.nPixelsDown == pWinInfo->VidMode.nPixelsDown ) 
-							{
-								// This is the matching mode...
-								break;
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-	if( i == pCurAdapterInfo->nVidModeCount ) 
-	{
-		// Mode not found...
-		//return FALSE;
-		pCurVidModeInfo = &pCurAdapterInfo->pVidModeArray[0];
-	}
-
-	_D3DDevType = _EnumD3DDevType;
-
-	_CurAdapterInfo = *pCurAdapterInfo;
-	_CurVidModeInfo = *pCurVidModeInfo;
-
-	_CurAdapterInfo.nVidModeCount = 0;
-	_CurAdapterInfo.pVidModeArray = NULL;
-
-	FVid_Win = *pWinInfo;
-	FVid_Dev = _CurAdapterInfo.VidDev;
-	FVid_Mode = _CurVidModeInfo.VidMode;
 
 	FDX8_pD3D = Direct3DCreate8( D3D_SDK_VERSION );
+	if( !FDX8_pD3D )
+	{
+		DEVPRINTF( "fvid: Direct3D 9 isn't available.\n" );
+		return FALSE;
+	}
+
+	// Direct3D has its own number for the monitor...
+	_CurAdapterInfo.VidDev = Choice.Dev;
+	_CurAdapterInfo.nD3DAdapterIndex = D3DADAPTER_DEFAULT;
+	for( i=0; i<FDX8_pD3D->GetAdapterCount(); i++ )
+	{
+		if( FDX8_pD3D->GetAdapterMonitor( i ) == (HMONITOR)Choice.hMonitor )
+		{
+			_CurAdapterInfo.nD3DAdapterIndex = i;
+			break;
+		}
+	}
+	_hMonitor = FDX8_pD3D->GetAdapterMonitor( _CurAdapterInfo.nD3DAdapterIndex );
+
+	_D3DDevType = ( Choice.Dev.nRenderer == FVID_RENDERER_EMULATION ) ? D3DDEVTYPE_REF : D3DDEVTYPE_HAL;
+	_CurVidModeInfo.VidMode = Choice.Mode;
+
+	FVid_Win = *pWinInfo;
+	FVid_Dev = Choice.Dev;
+	FVid_Mode = Choice.Mode;
 
 	if( _CreateWindow() ) 
 	{
@@ -676,7 +342,7 @@ BOOL fvid_IsMinimized( void )
 
 	if( FVid_bOnline ) 
 	{
-		return _bMinimized;
+		return fwindow_IsMinimized();
 	} 
 	else 
 	{
@@ -694,7 +360,7 @@ BOOL fvid_HasUserClosedWindow( void )
 
 	if( FVid_bOnline ) 
 	{
-		return _bUserClickedClose;
+		return fwindow_WasClosed();
 	}
 
 	return FALSE;
@@ -727,7 +393,7 @@ BOOL fvid_Begin( void )
 
 	// If the graphics window is minimized or if the device is lost,
 	// there's no need to have the game render anything...
-	return !(_bMinimized || _bDeviceLost);
+	return !(fwindow_IsMinimized() || _bDeviceLost);
 }
 
 
@@ -1064,138 +730,6 @@ void fdx8vid_UnregisterWindowCallbackFunction( FDX8VidWindowCallback_t *pFcnWind
 //
 //
 //
-HWND fdx8vid_GetWindowHandle( void ) 
-{
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-	return _hWnd;
-}
-
-// PC port: what the game calls
-void *fwindow_GetHandle( void )
-{
-	return fdx8vid_GetWindowHandle();
-}
-
-
-//
-//
-//
-BOOL fdx8vid_IsCursorEnabled( void ) 
-{
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-	return _bCursorOn;
-}
-
-
-//
-//
-//
-void fdx8vid_EnableCursor( BOOL bEnable ) 
-{
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-	_bCursorOn = bEnable;
-
-	if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
-	{
-		if( _bCursorOn ) 
-		{
-#			if FANG_PLATFORM_WIN
-				SetCursor( _hCursor );
-#			endif
-		} 
-		else 
-		{
-#			if FANG_PLATFORM_WIN
-				SetCursor( NULL );
-#			endif
-		}
-	} 
-	else 
-	{
-#		if FANG_PLATFORM_WIN
-			FDX8_pDev->ShowCursor( _bCursorOn );
-#		endif
-	}
-}
-
-
-//
-//
-//
-BOOL fdx8vid_ClientToRenderPixels( s32 nClientX, s32 nClientY, f32 *pfX, f32 *pfY )
-{
-	RECT ClientRect;
-
-	if( !_bModuleInitialized || !FVid_bOnline || !_hWnd || !GetClientRect( _hWnd, &ClientRect ) ||
-		ClientRect.right <= 0 || ClientRect.bottom <= 0 ||
-		!_PresentationParms.BackBufferWidth || !_PresentationParms.BackBufferHeight ) {
-		return FALSE;
-	}
-
-	// client -> back buffer
-	f32 fX = (f32)nClientX * (f32)_PresentationParms.BackBufferWidth / (f32)ClientRect.right;
-	f32 fY = (f32)nClientY * (f32)_PresentationParms.BackBufferHeight / (f32)ClientRect.bottom;
-
-	// back buffer -> offscreen render target
-	if( _pRealBackBuffer ) {
-		s32 nDestWidth = _OffscreenDestRect.right - _OffscreenDestRect.left;
-		s32 nDestHeight = _OffscreenDestRect.bottom - _OffscreenDestRect.top;
-		if( nDestWidth <= 0 || nDestHeight <= 0 ) {
-			return FALSE;
-		}
-		fX = ( fX - (f32)_OffscreenDestRect.left ) * (f32)_nRenderWidth / (f32)nDestWidth;
-		fY = ( fY - (f32)_OffscreenDestRect.top ) * (f32)_nRenderHeight / (f32)nDestHeight;
-	}
-
-	*pfX = fX;
-	*pfY = fY;
-	return TRUE;
-}
-
-void fdx8vid_SetCursorPosition( u32 nScreenspaceX, u32 nScreenspaceY ) 
-{
-	POINT CursorPoint;
-
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-
-	_nCursorX = nScreenspaceX;
-	_nCursorY = nScreenspaceY;
-
-	CursorPoint.x = _nCursorX;
-	CursorPoint.y = _nCursorY;
-#	if FANG_PLATFORM_WIN
-		ClientToScreen( _hWnd, &CursorPoint );
-		SetCursorPos( CursorPoint.x, CursorPoint.y );
-#	endif
-}
-
-
-//
-//
-//
-void fdx8vid_GetCursorPosition( u32 *pnScreenspaceX, u32 *pnScreenspaceY ) 
-{
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-
-	if( pnScreenspaceX ) 
-	{
-		*pnScreenspaceX = _nCursorX;
-	}
-	if( pnScreenspaceY ) 
-	{
-		*pnScreenspaceY = _nCursorY;
-	}
-}
-
-
-//
-//
-//
 BOOL fdx8vid_IsWindowCallbackFunctionRegistered( FDX8VidWindowCallback_t *pFcnWindowCallback ) 
 {
 	FASSERT( _bModuleInitialized );
@@ -1270,306 +804,11 @@ BOOL fdx8vid_CheckDepthStencilMatch( D3DFORMAT nColorFormat, D3DFORMAT nDepthSte
 //
 //
 //
-BOOL fdx8vid_SetCursor( HCURSOR hCursor ) 
-{
-#if FANG_PLATFORM_WIN
-	HRESULT hr;
-	ICONINFO IconInfo;
-	LPDIRECT3DSURFACE8 pCursorBitmap = NULL;
-	HDC ColorHDC, MaskHDC, ScreenHDC;
-	BITMAP BitMap;
-	DWORD nWidth, nHeightSrc, nHeightDest, *pnBitmap;
-	COLORREF ColorRef, ColorMask;
-	UINT x, y;
-	BITMAPINFO BitMapInfo;
-	COLORREF *pArrayColor, *pArrayMask;
-	HGDIOBJ hGDIObjOld;
-	BOOL bBWCursor, bSuccess;
-
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-
-	_hCursor = 0;
-
-	if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
-	{
-		_hCursor = hCursor;
-		SetClassLongPtr( _hWnd, GCLP_HCURSOR, (LONG_PTR)hCursor );
-		return TRUE;
-	}
-
-	bSuccess = FALSE;
-	ColorHDC = NULL;
-	MaskHDC = NULL;
-	ScreenHDC = NULL;
-	pArrayColor = NULL;
-	pArrayMask = NULL;
-
-	ZeroMemory( &IconInfo, sizeof(IconInfo) );
-	if( !GetIconInfo( hCursor, &IconInfo ) ) 
-	{
-		goto _ExitSetCursor;
-	}
-
-	if( !GetObject( (HGDIOBJ)IconInfo.hbmMask, sizeof(BITMAP), (LPVOID)&BitMap ) ) 
-	{
-		goto _ExitSetCursor;
-	}
-
-	nWidth = BitMap.bmWidth;
-	nHeightSrc = BitMap.bmHeight;
-
-	if( IconInfo.hbmColor == NULL ) 
-	{
-		bBWCursor = TRUE;
-		nHeightDest = nHeightSrc >> 1;
-	} 
-	else 
-	{
-		bBWCursor = FALSE;
-		nHeightDest = nHeightSrc;
-	}
-
-	// Create a surface for the fullscreen cursor...
-	if( FAILED( hr = FDX8_pDev->CreateImageSurface( nWidth, nHeightDest, D3DFMT_A8R8G8B8, &pCursorBitmap ) ) ) 
-	{
-		goto _ExitSetCursor;
-	}
-
-	pArrayMask = new DWORD[nWidth * nHeightSrc];
-	if( pArrayMask == NULL ) 
-	{
-		goto _ExitSetCursor;
-	}
-
-	ZeroMemory( &BitMapInfo, sizeof(BitMapInfo) );
-	BitMapInfo.bmiHeader.biSize = sizeof(BitMapInfo.bmiHeader);
-	BitMapInfo.bmiHeader.biWidth = nWidth;
-	BitMapInfo.bmiHeader.biHeight = nHeightSrc;
-	BitMapInfo.bmiHeader.biPlanes = 1;
-	BitMapInfo.bmiHeader.biBitCount = 32;
-	BitMapInfo.bmiHeader.biCompression = BI_RGB;
-
-	ScreenHDC = GetDC( NULL );
-	MaskHDC = CreateCompatibleDC( ScreenHDC );
-	if( MaskHDC == NULL ) 
-	{
-		goto _ExitSetCursor;
-	}
-
-	hGDIObjOld = SelectObject( MaskHDC, IconInfo.hbmMask );
-	GetDIBits( MaskHDC, IconInfo.hbmMask, 0, nHeightSrc, pArrayMask, &BitMapInfo, DIB_RGB_COLORS );
-	SelectObject( MaskHDC, hGDIObjOld );
-
-	if( !bBWCursor ) 
-	{
-		pArrayColor = new DWORD[nWidth * nHeightDest];
-		ColorHDC = CreateCompatibleDC( GetDC( NULL ) );
-		if( ColorHDC == NULL ) 
-		{
-			goto _ExitSetCursor;
-		}
-		SelectObject( ColorHDC, IconInfo.hbmColor );
-		GetDIBits( ColorHDC, IconInfo.hbmColor, 0, nHeightDest, pArrayColor, &BitMapInfo, DIB_RGB_COLORS );
-	}
-
-	// Transfer cursor image into the surface...
-	D3DLOCKED_RECT LockedRect;
-	pCursorBitmap->LockRect( &LockedRect, NULL, 0 );
-	pnBitmap = (DWORD*)LockedRect.pBits;
-	for( y = 0; y<nHeightDest; y++ ) 
-	{
-		for( x = 0; x<nWidth; x++ ) 
-		{
-			if( bBWCursor ) 
-			{
-				ColorRef = pArrayMask[nWidth*(nHeightDest-1-y) + x];
-				ColorMask = pArrayMask[nWidth*(nHeightSrc-1-y) + x];
-			} 
-			else 
-			{
-				ColorRef = pArrayColor[nWidth*(nHeightDest-1-y) + x];
-				ColorMask = pArrayMask[nWidth*(nHeightDest-1-y) + x];
-			}
-
-			if( ColorMask == 0 ) 
-			{
-				pnBitmap[nWidth*y + x] = 0xff000000 | ColorRef;
-			} 
-			else 
-			{
-				pnBitmap[nWidth*y + x] = 0x00000000;
-			}
-		}
-	}
-	pCursorBitmap->UnlockRect();
-
-	// Set the device cursor...
-	if( FAILED( hr = FDX8_pDev->SetCursorProperties( IconInfo.xHotspot, IconInfo.yHotspot, pCursorBitmap ) ) ) 
-	{
-		goto _ExitSetCursor;
-	}
-
-	_hCursor = hCursor;
-	bSuccess = TRUE;
-
-_ExitSetCursor:
-	if( IconInfo.hbmMask != NULL ) 
-	{
-		DeleteObject( IconInfo.hbmMask );
-	}
-
-	if( IconInfo.hbmColor != NULL ) 
-	{
-		DeleteObject( IconInfo.hbmColor );
-	}
-
-	if( ScreenHDC != NULL ) 
-	{
-		ReleaseDC( NULL, ScreenHDC );
-	}
-
-	if( ColorHDC != NULL ) 
-	{
-		DeleteDC( ColorHDC );
-	}
-
-	if( MaskHDC != NULL ) 
-	{
-		DeleteDC( MaskHDC );
-	}
-
-	SAFE_DELETE_ARRAY( pArrayColor );
-	SAFE_DELETE_ARRAY( pArrayMask );
-	FDX8_SAFE_RELEASE( pCursorBitmap );
-
-	return bSuccess;
-#else
-	return TRUE;
-#endif
-}
-
-
-//
-//
-//
-void fdx8vid_MinimizeWindow( void ) 
-{
-#if FANG_PLATFORM_WIN
-	WINDOWPLACEMENT Placement;
-
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-
-	Placement.length = sizeof(WINDOWPLACEMENT);
-	GetWindowPlacement( _hWnd, &Placement );
-
-	Placement.length = sizeof(WINDOWPLACEMENT);
-	Placement.flags = 0;
-	Placement.showCmd = SW_MINIMIZE;
-	SetWindowPlacement( _hWnd, &Placement );
-#endif
-}
-
-
-//
-//
-//
-void fdx8vid_RestoreWindow( void ) 
-{
-#if FANG_PLATFORM_WIN
-	WINDOWPLACEMENT Placement;
-
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-
-	Placement.length = sizeof(WINDOWPLACEMENT);
-	GetWindowPlacement( _hWnd, &Placement );
-
-	Placement.length = sizeof(WINDOWPLACEMENT);
-	Placement.flags = 0;
-	Placement.showCmd = SW_RESTORE;
-	SetWindowPlacement( _hWnd, &Placement );
-
-	while( _bDeviceLost ) 
-	{
-		if( !_SwapBuffers() ) 
-		{
-			break;
-		}
-	}
-
-	SetForegroundWindow( _hWnd );
-#endif
-}
-
-
-//
-//
-//
 BOOL fdx8vid_IsDeviceLost( void ) 
 {
 	FASSERT( _bModuleInitialized );
 	FASSERT( FVid_bOnline );
 	return _bDeviceLost;
-}
-
-
-//
-//
-//
-BOOL fdx8vid_HaveFocus( void ) 
-{
-	FASSERT( _bModuleInitialized );
-	FASSERT( FVid_bOnline );
-	return _bHaveFocus && !_bMinimized;
-}
-
-// PC port: what the game calls
-BOOL fwindow_HaveFocus( void )
-{
-	return fdx8vid_HaveFocus();
-}
-
-void fwindow_EnableCursor( BOOL bEnable )
-{
-	fdx8vid_EnableCursor( bEnable );
-}
-
-BOOL fwindow_ClientToRenderPixels( s32 nClientX, s32 nClientY, f32 *pfX, f32 *pfY )
-{
-	return fdx8vid_ClientToRenderPixels( nClientX, nClientY, pfX, pfY );
-}
-
-
-//
-//
-//
-void fdx8vid_RegisterMouseCallback( FDX8VidMouseCallback_t *pMouseCallback, void *pParm ) 
-{
-	FASSERT( _bModuleInitialized );
-	_pMouseCallback = pMouseCallback;
-	_pMouseCallbackParm = pParm;
-}
-
-
-//
-//
-//
-FDX8VidMouseCallback_t *fdx8vid_GetMouseCallback( void ) 
-{
-	FASSERT( _bModuleInitialized );
-	return _pMouseCallback;
-}
-
-
-//
-//
-//
-void *fdx8vid_GetMouseCallbackParm( void ) 
-{
-	FASSERT( _bModuleInitialized );
-	return _pMouseCallbackParm;
 }
 
 
@@ -1585,10 +824,6 @@ static void _ClearData( void )
 	FDX8_pSurfBack = NULL;
 	FDX8_pSurfDepthStencil = NULL;
 
-	_bEnumerated = FALSE;
-	_nAdapterArrayCount = 0;
-	_pAdapterArray = NULL;
-
 	_ClearVideoData();
 }
 
@@ -1602,508 +837,11 @@ static void _ClearVideoData( void )
 	FANG_ZEROSTRUCT( FVid_Mode );
 	FANG_ZEROSTRUCT( FVid_Win );
 
-	_bWeCreatedTheWindow = FALSE;
-	_hWnd = NULL;
-	_bMinimized = FALSE;
-
 	_bBeginEndCalled = FALSE;
 
 	FVid_bBegin = FALSE;
 	FVid_nFrameCounter = 0;
 	FVid_bPrintHiFreqErrMsg = FALSE;
-}
-
-
-//
-//
-//
-static void _Enumerate( void ) 
-{
-	u32 nD3DMaxAdapters, nD3DMaxModes, nModeCount, nCFormatCount, nWindowResTableCount, nValidWindowResCount;
-	u32 m, f, d, i, j;
-	_AdapterInfo_t *pAdapterInfo;
-	_VidModeInfo_t *pVidModeArray;
-	UINT nD3DAdapterIndex, nD3DModeIndex;
-	D3DDISPLAYMODE OrigDisplayMode;
-	D3DADAPTER_IDENTIFIER8 AdapterID;
-	D3DCAPS8 DeviceCaps;
-	D3DDISPLAYMODE aMode[_MAX_D3D_MODES_PER_ADAPTER];
-	D3DFORMAT aCFormat[_MAX_D3D_FORMATS_PER_ADAPTER];
-	D3DFORMAT aDSFormat[_MAX_D3D_FORMATS_PER_ADAPTER][_MAX_D3D_FORMATS_PER_ADAPTER];
-	u32 anDSFormatCount[_MAX_D3D_FORMATS_PER_ADAPTER];
-	BOOL bScanningFullscreen;
-
-#if FANG_PLATFORM_WIN
-	static const D3DFORMAT __aDSFormat[] = { D3DFMT_D32, D3DFMT_D24S8, D3DFMT_D24X4S4, D3DFMT_D24X8, D3DFMT_D16, D3DFMT_D15S1, D3DFMT_UNKNOWN };
-#else
-	static const D3DFORMAT __aDSFormat[] = { D3DFMT_D24S8, D3DFMT_D16, D3DFMT_UNKNOWN };
-#endif
-
-	static const struct { u16 nWidth, nHeight; } __aWindowResArray[] = {
-		320,	200,
-		320,	240,
-		400,	300,
-		480,	360,
-		512,	384,
-		640,	400,
-		640,	480,
-		720,	480,
-		720,	576,
-		800,	600,
-		960,	720,
-		1024,	768,
-		1152,	864,
-		1280,	720,
-		1280,	960,
-		1280,	1024,
-		1600,	900,
-		1600,	1200,
-		1920,	1080,
-		1920,	1200,
-		1920,	1440,
-		2048,	1536,
-		0,0
-	};
-
-	if( FDX8_pD3D == NULL ) 
-	{
-		// D3D8 object could not be obtained...
-		return;
-	}
-
-	// Count entries in __aWindowResArray[]...
-	for( nWindowResTableCount=0; __aWindowResArray[nWindowResTableCount].nWidth!=0; nWindowResTableCount++ );
-
-	_nAdapterArrayCount = 0;
-
-	nD3DMaxAdapters = FDX8_pD3D->GetAdapterCount();
-
-	_pAdapterArray = (_AdapterInfo_t *)fang_Malloc( nD3DMaxAdapters * sizeof(_AdapterInfo_t), 0 );
-	if( _pAdapterArray == NULL ) 
-	{
-		// Not enough memory. Exit reporting no enumerated devices...
-		return;
-	}
-
-	pVidModeArray = (_VidModeInfo_t *)fang_Malloc( _MAX_VIDMODES * sizeof(_VidModeInfo_t), 0 );
-	if( pVidModeArray == NULL ) 
-	{
-		// Not enough memory...
-		fang_Free( _pAdapterArray );
-		return;
-	}
-
-	for( nD3DAdapterIndex=0; nD3DAdapterIndex<nD3DMaxAdapters; nD3DAdapterIndex++ ) 
-	{
-		pAdapterInfo = &_pAdapterArray[_nAdapterArrayCount];
-
-		pAdapterInfo->nD3DAdapterIndex = nD3DAdapterIndex;
-		pAdapterInfo->VidDev.nFlags = 0;
-		pAdapterInfo->VidDev.nOrdinal = 0;
-		pAdapterInfo->VidDev.nRenderer = (u8)_nRenderer;
-
-		if( FAILED( FDX8_pD3D->GetAdapterIdentifier( nD3DAdapterIndex, 0, &AdapterID ) ) ) 
-		{
-			// Could not get adapter ID. Skip this adapter...
-			continue;
-		}
-
-#if FANG_PLATFORM_WIN
-		if( FDX8_pD3D->GetAdapterDisplayMode( nD3DAdapterIndex, &OrigDisplayMode ) != D3D_OK ) 
-		{
-			// Trouble obtaining the current display mode. Skip this adapter...
-			continue;
-		}
-#else
-		fang_MemZero( &OrigDisplayMode, sizeof(OrigDisplayMode) );
-		nValidWindowResCount = 0;
-#endif
-
-		if( FAILED( FDX8_pD3D->GetDeviceCaps( nD3DAdapterIndex, _EnumD3DDevType, &DeviceCaps ) ) ) 
-		{
-			// Could not retrieve device caps. Skip this adapter...
-			continue;
-		}
-
-		// Copy device name into public structure...
-		strncpy( pAdapterInfo->VidDev.szName, AdapterID.Description, FVID_DEVNAME_LEN );
-		pAdapterInfo->VidDev.szName[FVID_DEVNAME_LEN] = 0;
-
-		// Remove trailing spaces from adapter name...
-		s32 nStringPos = fclib_strlen( pAdapterInfo->VidDev.szName ) - 1;
-		for( ; nStringPos >= 0; --nStringPos ) 
-		{
-			if( pAdapterInfo->VidDev.szName[nStringPos] != ' ' ) 
-			{
-				pAdapterInfo->VidDev.szName[nStringPos+1] = 0;
-				break;
-			}
-		}
-
-		// Set ordinal...
-		for( i=0; i<nD3DAdapterIndex; i++ ) 
-		{
-			if( !strcmp( pAdapterInfo->VidDev.szName, _pAdapterArray[i].VidDev.szName ) ) 
-			{
-				// Names are identical. Increment ordinal...
-				pAdapterInfo->VidDev.nOrdinal++;
-			}
-		}
-
-		if( DeviceCaps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT ) 
-		{
-			pAdapterInfo->VidDev.nFlags |= FVID_DEVFLAG_HW_TNL;
-		}
-
-#if FANG_PLATFORM_WIN
-		// Count the number of valid window resolutions...
-		nValidWindowResCount = 0;
-		for( i=0; i<nWindowResTableCount; i++ ) 
-		{
-			if( __aWindowResArray[i].nWidth  < OrigDisplayMode.Width &&
-				__aWindowResArray[i].nHeight < OrigDisplayMode.Height ) 
-			{
-				nValidWindowResCount++;
-			}
-		}
-#endif
-
-		nModeCount = 0;
-		nCFormatCount = 0;
-
-		FASSERT( FANG_PLATFORM_XB==0 || FANG_PLATFORM_XB==1 );
-		for( bScanningFullscreen=FANG_PLATFORM_XB; bScanningFullscreen<2; bScanningFullscreen++ ) 
-		{
-			// DX9 removed D3DCAPS2_CANRENDERWINDOWED: every HAL device can
-			// render windowed, so the old capability check is gone.
-
-			if( bScanningFullscreen ) 
-			{
-				// DX9 enumerates modes per-format; X8R8G8B8 is the universal
-				// desktop format on modern hardware.
-				nD3DMaxModes = FDX8_pD3D->GetAdapterModeCount( nD3DAdapterIndex, D3DFMT_X8R8G8B8 );
-				if( nD3DMaxModes == 0 ) 
-				{
-					// No modes for this adapter. Skip it...
-					continue;
-				}
-			} 
-			else 
-			{
-				FASSERT( !FANG_PLATFORM_XB );
-				nD3DMaxModes = nValidWindowResCount;
-			}
-
-			for( nD3DModeIndex=0; nD3DModeIndex<nD3DMaxModes; nD3DModeIndex++ ) 
-			{
-				D3DDISPLAYMODE DisplayMode;
-
-				if( nModeCount >= _MAX_D3D_MODES_PER_ADAPTER ) 
-				{
-					// Too many modes....
-					break;
-				}
-
-				if( bScanningFullscreen ) 
-				{
-					if( FAILED( FDX8_pD3D->EnumAdapterModes( nD3DAdapterIndex, D3DFMT_X8R8G8B8, nD3DModeIndex, &DisplayMode ) ) )
-					{
-						// Could not enumerate this adapter mode. Skip it...
-						continue;
-					}
-
-					DisplayMode.RefreshRate = 0;	// Note: we cheat and use RefreshRate as bWindowed
-				} 
-				else 
-				{
-					FASSERT( !FANG_PLATFORM_XB );
-
-					j = 0;
-					for( i=0; i<nWindowResTableCount; i++ ) 
-					{
-						if( __aWindowResArray[i].nWidth  < OrigDisplayMode.Width &&
-							__aWindowResArray[i].nHeight < OrigDisplayMode.Height ) 
-						{
-
-							if( j++ == nD3DModeIndex ) 
-							{
-								DisplayMode.Width  = __aWindowResArray[i].nWidth;
-								DisplayMode.Height = __aWindowResArray[i].nHeight;
-								DisplayMode.Format = OrigDisplayMode.Format;
-								DisplayMode.RefreshRate = 1;	// Note: we cheat and use RefreshRate as bWindowed
-								break;
-							}
-						}
-					}
-				}
-
-				if( !_FindColorFmtInfo( DisplayMode.Format ) ) 
-				{
-					// This format isn't recognized by this module's tables. Skip it...
-					continue;
-				}
-
-				// Filter out refresh rates...
-				for( m=0; m<nModeCount; m++ ) 
-				{
-					if( (aMode[m].Width  == DisplayMode.Width ) &&
-						(aMode[m].Height == DisplayMode.Height) &&
-						(aMode[m].Format == DisplayMode.Format) &&
-						(aMode[m].RefreshRate == DisplayMode.RefreshRate) ) 
-					{	// Note: RefreshRate is really bWindowed
-						// Mode already exists...
-						break;
-					}
-				}
-				if( m == nModeCount ) 
-				{
-					// We found a new mode. Add it to our list of modes...
-					aMode[nModeCount++] = DisplayMode;
-
-					// Check if the mode's format already exists in our list of formats...
-					for( f=0; f<nCFormatCount; f++ ) 
-					{
-						if( aCFormat[f] == DisplayMode.Format ) 
-						{
-							break;
-						}
-					}
-					if( f == nCFormatCount ) 
-					{
-						if( nCFormatCount >= _MAX_D3D_FORMATS_PER_ADAPTER ) 
-						{
-							// Too many formats. Can't add this mode...
-							nModeCount--;
-							continue;
-						}
-
-						// We found a new format. Skip if it can't be used as a render target...
-						if( FAILED( FDX8_pD3D->CheckDeviceType( nD3DAdapterIndex, _EnumD3DDevType, DisplayMode.Format, DisplayMode.Format, !bScanningFullscreen ) ) ) 
-						{
-							// Format doesn't check out. Skip it...
-							nModeCount--;
-							continue;
-						}
-
-						// Now find the list of depth/stencil buffer formats for this color format...
-						anDSFormatCount[nCFormatCount] = 0;
-
-						for( d=0; __aDSFormat[d]!=D3DFMT_UNKNOWN; d++ ) 
-						{
-							if( _CheckDepthStencilFormat( nD3DAdapterIndex, _EnumD3DDevType, DisplayMode.Format, __aDSFormat[d] ) ) 
-							{
-								// Format supported...
-								aDSFormat[nCFormatCount][ anDSFormatCount[nCFormatCount]++ ] = __aDSFormat[d];
-							} 
-							else if( __aDSFormat[d] == D3DFMT_D16 ) 
-							{
-								// D3DFMT_D16 format is not supported. Try D3DFMT_D16_LOCKABLE instead...
-								
-								if( _CheckDepthStencilFormat( nD3DAdapterIndex, _EnumD3DDevType, DisplayMode.Format, D3DFMT_D16_LOCKABLE ) ) 
-								{
-									// D3DFMT_D16_LOCKABLE format supported...
-									aDSFormat[nCFormatCount][ anDSFormatCount[nCFormatCount]++ ] = D3DFMT_D16_LOCKABLE;
-								}
-							}
-						}
-
-						if( anDSFormatCount[nCFormatCount] == 0 ) 
-						{
-							// No depth/stencil formats work with this color format.
-							// Skip this color format...
-							nModeCount--;
-							continue;
-						}
-
-						// Add format to our list of unique formats...
-
-						aCFormat[nCFormatCount] = DisplayMode.Format;
-						nCFormatCount++;
-					}
-				}
-			}
-		}
-
-		// Now we have a unique list of color formats, each with a list of unique depth/stencil formats!
-
-		pAdapterInfo->nVidModeCount = 0;
-
-		for( m=0; m<nModeCount; m++ ) 
-		{
-			const _D3DColorFmtInfo_t *pCFmtInfo1, *pCFmtInfo2;
-			const _D3DDepthFmtInfo_t *pDFmtInfo1, *pDFmtInfo2;
-			_VidModeInfo_t VidModeInfo, *pVidModeInfo;
-
-			if( pAdapterInfo->nVidModeCount >= _MAX_VIDMODES ) 
-			{
-				// No more space to create more VidModes...
-				break;
-			}
-
-			pCFmtInfo1 = _FindColorFmtInfo( aMode[m].Format );
-
-			VidModeInfo.VidMode.nFlags = aMode[m].RefreshRate ? FVID_MODEFLAG_WINDOWED : 0;	// Remember, we're using RefreshRate as bWindowed
-			VidModeInfo.VidMode.nColorBits = pCFmtInfo1->nColorBits;
-			VidModeInfo.VidMode.nPixelsAcross = aMode[m].Width;
-			VidModeInfo.VidMode.nPixelsDown = aMode[m].Height;
-			VidModeInfo.DisplayMode = aMode[m];
-
-			for( f=0; f<nCFormatCount; f++ ) 
-			{
-				if( aCFormat[f] == aMode[m].Format ) 
-				{
-					break;
-				}
-			}
-			FASSERT( f<nCFormatCount );
-
-			for( d=0; d<anDSFormatCount[f]; d++ ) 
-			{
-				if( pAdapterInfo->nVidModeCount >= _MAX_VIDMODES ) 
-				{
-					// No more space to create more VidModes...
-					break;
-				}
-
-				pDFmtInfo1 = _FindDepthFmtInfo( aDSFormat[f][d] );
-
-				VidModeInfo.VidMode.nDepthBits = pDFmtInfo1->nDepthBits;
-				VidModeInfo.VidMode.nStencilBits = pDFmtInfo1->nStencilBits;
-				VidModeInfo.nDepthFormat = aDSFormat[f][d];
-
-				// Find out if we already have an identical VidMode...
-				for( i=0; i<pAdapterInfo->nVidModeCount; i++ ) 
-				{
-					pVidModeInfo = &pVidModeArray[i];
-
-					if( VidModeInfo.VidMode.nFlags		  == pVidModeInfo->VidMode.nFlags &&
-						VidModeInfo.VidMode.nColorBits    == pVidModeInfo->VidMode.nColorBits &&
-						VidModeInfo.VidMode.nPixelsAcross == pVidModeInfo->VidMode.nPixelsAcross &&
-						VidModeInfo.VidMode.nPixelsDown   == pVidModeInfo->VidMode.nPixelsDown &&
-						VidModeInfo.VidMode.nDepthBits    == pVidModeInfo->VidMode.nDepthBits &&
-						VidModeInfo.VidMode.nStencilBits  == pVidModeInfo->VidMode.nStencilBits ) 
-					{
-						// Redundant VidMode. Is the new one more preferable?
-
-						pCFmtInfo2 = _FindColorFmtInfo( pVidModeInfo->DisplayMode.Format );
-						if( pCFmtInfo1->nPref > pCFmtInfo2->nPref ) 
-						{
-							// New VidMode is more preferable, so overwrite old with new...
-							*pVidModeInfo = VidModeInfo;
-						} 
-						else if( pCFmtInfo1->nPref == pCFmtInfo2->nPref ) 
-						{
-							// Equal preferences. Check depth/stencil preference...
-
-							pDFmtInfo2 = _FindDepthFmtInfo( pVidModeInfo->nDepthFormat );
-							if( pDFmtInfo1->nPref > pDFmtInfo2->nPref ) 
-							{
-								// New VidMode is more preferable, so overwrite old with new...
-								*pVidModeInfo = VidModeInfo;
-							}
-						}
-
-						break;
-					}
-				}
-				if( i == pAdapterInfo->nVidModeCount ) 
-				{
-					// Unique VidMode. Add it...
-					pVidModeArray[ pAdapterInfo->nVidModeCount++ ] = VidModeInfo;
-				}
-			}
-		}
-
-		if( pAdapterInfo->nVidModeCount > 0 ) 
-		{
-			// There is at least one video mode for this adapter...
-
-			pAdapterInfo->pVidModeArray = (_VidModeInfo_t *)fang_Malloc( pAdapterInfo->nVidModeCount * sizeof(_VidModeInfo_t), 0 );
-			if( pAdapterInfo->pVidModeArray == NULL ) 
-			{
-				// Not enough memory...
-				continue;
-			}
-
-			fang_MemCopy( pAdapterInfo->pVidModeArray, pVidModeArray, pAdapterInfo->nVidModeCount * sizeof(_VidModeInfo_t) );
-		} 
-		else
-		{
-			// No video modes for this adapter...
-			continue;
-		}
-
-		qsort( pAdapterInfo->pVidModeArray, pAdapterInfo->nVidModeCount, sizeof(_VidModeInfo_t), _SortVidModesCallback );
-
-		// Add adapter...
-		_nAdapterArrayCount++;
-	}
-
-	fang_Free( pVidModeArray );
-}
-
-
-//
-//
-//
-static int _SortVidModesCallback( const void *pArg1, const void *pArg2 ) 
-{
-	_VidModeInfo_t *pVidMode1 = (_VidModeInfo_t *)pArg1;
-	_VidModeInfo_t *pVidMode2 = (_VidModeInfo_t *)pArg2;
-
-	if( (pVidMode1->VidMode.nFlags & FVID_MODEFLAG_WINDOWED) > (pVidMode2->VidMode.nFlags & FVID_MODEFLAG_WINDOWED) ) return -1;
-	if( (pVidMode1->VidMode.nFlags & FVID_MODEFLAG_WINDOWED) < (pVidMode2->VidMode.nFlags & FVID_MODEFLAG_WINDOWED) ) return +1;
-
-	if( pVidMode1->VidMode.nColorBits < pVidMode2->VidMode.nColorBits ) return -1;
-	if( pVidMode1->VidMode.nColorBits > pVidMode2->VidMode.nColorBits ) return +1;
-
-	if( pVidMode1->VidMode.nDepthBits < pVidMode2->VidMode.nDepthBits ) return -1;
-	if( pVidMode1->VidMode.nDepthBits > pVidMode2->VidMode.nDepthBits ) return +1;
-
-	if( pVidMode1->VidMode.nStencilBits < pVidMode2->VidMode.nStencilBits ) return -1;
-	if( pVidMode1->VidMode.nStencilBits > pVidMode2->VidMode.nStencilBits ) return +1;
-
-	if( pVidMode1->VidMode.nPixelsAcross < pVidMode2->VidMode.nPixelsAcross ) return -1;
-	if( pVidMode1->VidMode.nPixelsAcross > pVidMode2->VidMode.nPixelsAcross ) return +1;
-
-	if( pVidMode1->VidMode.nPixelsDown < pVidMode2->VidMode.nPixelsDown ) return -1;
-	if( pVidMode1->VidMode.nPixelsDown > pVidMode2->VidMode.nPixelsDown ) return +1;
-
-	return 0;
-}
-
-
-//
-//
-//
-static const _D3DColorFmtInfo_t *_FindColorFmtInfo( D3DFORMAT nFormat ) 
-{
-	for( const _D3DColorFmtInfo_t *pColorInfo=_aD3DColorFmtInfo; pColorInfo->nFormat!=D3DFMT_UNKNOWN; pColorInfo++ ) 
-	{
-		if( pColorInfo->nFormat == nFormat ) 
-		{
-			return pColorInfo;
-		}
-	}
-
-	return NULL;
-}
-
-
-//
-//
-//
-static const _D3DDepthFmtInfo_t *_FindDepthFmtInfo( D3DFORMAT nFormat ) 
-{
-	for( const _D3DDepthFmtInfo_t *pDepthInfo=_aD3DDepthFmtInfo; pDepthInfo->nFormat!=D3DFMT_UNKNOWN; pDepthInfo++ ) 
-	{
-		if( pDepthInfo->nFormat == nFormat ) 
-		{
-			return pDepthInfo;
-		}
-	}
-
-	return NULL;
 }
 
 
@@ -2129,6 +867,27 @@ static BOOL _CheckDepthStencilFormat( UINT nD3DAdapterIndex, D3DDEVTYPE DevType,
 	// Supported...
 
 	return TRUE;
+}
+
+
+// PC port: the best depth buffer there is for the display mode. Was part of the list of modes.
+static D3DFORMAT _ChooseDepthFormat( u8 *pnDepthBits, u8 *pnStencilBits )
+{
+	static const struct { D3DFORMAT nFormat; u8 nDepthBits, nStencilBits; } __aFormats[] = {
+		{ D3DFMT_D24S8, 24, 8 }, { D3DFMT_D24X8, 24, 0 }, { D3DFMT_D16, 16, 0 }
+	};
+	u32 i;
+
+	for( i=0; i<sizeof(__aFormats)/sizeof(__aFormats[0]); i++ )
+	{
+		if( _CheckDepthStencilFormat( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, _CurVidModeInfo.DisplayMode.Format, __aFormats[i].nFormat ) )
+		{
+			*pnDepthBits = __aFormats[i].nDepthBits;
+			*pnStencilBits = __aFormats[i].nStencilBits;
+			return __aFormats[i].nFormat;
+		}
+	}
+	return D3DFMT_UNKNOWN;
 }
 
 
@@ -2391,6 +1150,31 @@ static void _ReleaseOffscreenSurfaces( void )
 	FDX8_SAFE_RELEASE( _pOffscreenResolve );
 }
 
+// PC port: tells the window where the picture is in it, for the mouse.
+static void _TellWindowPicture( void )
+{
+	FWindowPicture_t Picture;
+
+	Picture.nBackWidth = _PresentationParms.BackBufferWidth;
+	Picture.nBackHeight = _PresentationParms.BackBufferHeight;
+	if( _pRealBackBuffer )
+	{
+		Picture.nLeft = _OffscreenDestRect.left;
+		Picture.nTop = _OffscreenDestRect.top;
+		Picture.nWidth = _OffscreenDestRect.right - _OffscreenDestRect.left;
+		Picture.nHeight = _OffscreenDestRect.bottom - _OffscreenDestRect.top;
+		Picture.nRenderWidth = _nRenderWidth;
+		Picture.nRenderHeight = _nRenderHeight;
+	}
+	else
+	{
+		Picture.nLeft = Picture.nTop = 0;
+		Picture.nWidth = Picture.nRenderWidth = Picture.nBackWidth;
+		Picture.nHeight = Picture.nRenderHeight = Picture.nBackHeight;
+	}
+	fwindow_SetPicture( &Picture );
+}
+
 // Returns TRUE if successful, or FALSE if a catastrophic error
 // occurred. If a catastrophic error is reported, the game has
 // no choice but to shut down without any further graphics
@@ -2433,7 +1217,9 @@ static BOOL _SwapBuffers( void )
 			FDX8_SAFE_RELEASE( FDX8_pSurfDepthStencil );
 			FDX8_SAFE_RELEASE( FDX8_pSurfBack );
 
-			if( FAILED( FDX8_pDev->Reset( &_PresentationParms ) ) ) 
+			HRESULT hr = FDX8_pDev->Reset( &_PresentationParms );	// PC port: logged
+			DEVPRINTF( "fvid: the device was lost, and reset (%08x).\n", (u32)hr );
+			if( FAILED( hr ) ) 
 			{
 				// Catastrophic failure. We have no choice but to
 				// shut down the video window and report back a failure
@@ -2443,7 +1229,6 @@ static BOOL _SwapBuffers( void )
 				// can use is ->Release(). We set fdx8vid_bResetting
 				// to indicate this.
 
-				_bResetFailed = TRUE;
 				_bDeviceLost = FALSE;
 
 				fdx8vid_bResetting = TRUE;
@@ -2461,10 +1246,7 @@ static BOOL _SwapBuffers( void )
 				_ApplyGammaRamp( FMATH_MIN( FMATH_MAX( Fang_ConfigDefs.fVid_UnitGamma, 0.0f ), 1.0f ) );	// PC port: brightness option
 			}
 
-			if( _hCursor ) 
-			{
-				fdx8vid_SetCursor( _hCursor );
-			}
+			_TellWindowPicture();	// PC port
 
 			// Notify modules that we're done resetting...
 			fdx8_InitD3DState();
@@ -2525,30 +1307,25 @@ static BOOL _CreateWindow( void )
 //	D3DPERF_SetShowFrameRateInterval( 5000 );
 //	D3DPERF_GetStatistics()->m_dwDumpFPSInfoMask |= D3DPERF_DUMP_FPS_PERFPROFILE;
 
-	_bMinimized = FALSE;
-	_bUserClickedClose = FALSE;
-	_bReady = FALSE;
-	_bResetFailed = FALSE;
 	_bDeviceLost = FALSE;
-	_bHaveFocus = FALSE;
-	_bLeftMouseButton = FALSE;
-	_bRightMouseButton = FALSE;
-	_hCursor = 0;
-	_hWnd = 0;
 
-	if( FAILED( FDX8_pD3D->GetAdapterIdentifier( _CurAdapterInfo.nD3DAdapterIndex, 0, &_AdapterID ) ) ) 
+	// PC port: a window has the format of the desktop, and full screen always this one
+	_CurVidModeInfo.DisplayMode.Format = D3DFMT_X8R8G8B8;
+	if( ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) &&
+		FDX8_pD3D->GetAdapterDisplayMode( _CurAdapterInfo.nD3DAdapterIndex, &_CurVidModeInfo.DisplayMode ) != D3D_OK )
 	{
-		// Could not get adapter ID. Skip this adapter...
+		// Trouble obtaining the current display mode...
 		return FALSE;
 	}
-
-#if FANG_PLATFORM_WIN
-	if( FDX8_pD3D->GetAdapterDisplayMode( _CurAdapterInfo.nD3DAdapterIndex, &_OrigDisplayMode ) != D3D_OK ) 
+	_CurVidModeInfo.nDepthFormat = _ChooseDepthFormat( &FVid_Mode.nDepthBits, &FVid_Mode.nStencilBits );
+	if( _CurVidModeInfo.nDepthFormat == D3DFMT_UNKNOWN )
 	{
-		// Trouble obtaining the current display mode. Skip this adapter...
+		DEVPRINTF( "fvid: Direct3D has no depth buffer for the format %d.\n", (int)_CurVidModeInfo.DisplayMode.Format );
 		return FALSE;
 	}
-#endif
+	_CurVidModeInfo.VidMode = FVid_Mode;
+	FVid_Win.VidMode.nDepthBits = FVid_Mode.nDepthBits;
+	FVid_Win.VidMode.nStencilBits = FVid_Mode.nStencilBits;
 
 	if( FAILED( FDX8_pD3D->GetDeviceCaps( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, &_DeviceCaps ) ) ) 
 	{
@@ -2556,92 +1333,22 @@ static BOOL _CreateWindow( void )
 		return FALSE;
 	}
 
-#if FANG_PLATFORM_WIN
-	DWORD nWindowStyle;
-	RECT Rect;
-
-	_hWnd = FVid_Win.hWnd;
-
-	if( _hWnd == NULL ) 
+	// PC port: a borderless window covers the monitor ("borderless fullscreen"). Alt-tab is
+	// instant and never loses the device. The scene is scaled into it, see below.
+	FWindowDesc_t WindowDesc;
+	WindowDesc.nKind = !( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ? FWINDOW_KIND_FULLSCREEN :
+					   ( Fang_ConfigDefs.bVid_BorderlessWindow ? FWINDOW_KIND_BORDERLESS : FWINDOW_KIND_WINDOWED );
+	WindowDesc.nWidth = FVid_Mode.nPixelsAcross;
+	WindowDesc.nHeight = FVid_Mode.nPixelsDown;
+	WindowDesc.pszTitle = FVid_Win.szWindowTitle;
+	WindowDesc.hMonitor = _hMonitor;
+	WindowDesc.hInstance = FVid_Win.hInstance;
+	WindowDesc.nIconID = FVid_Win.nIconIDI;
+	if( !fwindow_Create( &WindowDesc ) )
 	{
-		// We must create the rendering window...
-
-		_bWeCreatedTheWindow = TRUE;
-
-		_RegisterWindowsClass();
-
-		int nWindowX = CW_USEDEFAULT, nWindowY = CW_USEDEFAULT;
-
-		if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED )
-		{
-			nWindowStyle = WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_MINIMIZEBOX | WS_SYSMENU;
-		}
-		else
-		{
-			nWindowStyle = WS_POPUP | WS_VISIBLE;
-		}
-
-		SetRect( &Rect, 0, 0, FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
-
-		// PC port: a borderless window covering the adapter's monitor ("borderless
-		// fullscreen"). Alt-tab is instant and never loses the device; the back
-		// buffer follows the client area, so it renders at the desktop resolution.
-		MONITORINFO MonitorInfo;
-		MonitorInfo.cbSize = sizeof( MonitorInfo );
-		if( ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) && Fang_ConfigDefs.bVid_BorderlessWindow &&
-			GetMonitorInfo( FDX8_pD3D->GetAdapterMonitor( _CurAdapterInfo.nD3DAdapterIndex ), &MonitorInfo ) )
-		{
-			nWindowStyle = WS_POPUP | WS_VISIBLE;
-			Rect = MonitorInfo.rcMonitor;
-			nWindowX = Rect.left;
-			nWindowY = Rect.top;
-			DEVPRINTF( "fvid: borderless window %dx%d at %d,%d.\n", Rect.right - Rect.left, Rect.bottom - Rect.top, nWindowX, nWindowY );
-		}
-		else
-		{
-			AdjustWindowRect( &Rect, nWindowStyle, FALSE );
-		}
-
-#ifdef _UNICODE
-		static TCHAR wszTitle[MAX_PATH];
-		MultiByteToWideChar( CP_THREAD_ACP, MB_PRECOMPOSED, FVid_Win.szWindowTitle, strlen( FVid_Win.szWindowTitle ), wszTitle, sizeof( wszTitle ) );
-		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, wszTitle, nWindowStyle, nWindowX, nWindowY,
-							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
-#else
-		_hWnd = CreateWindow( _WINDOW_CLASS_NAME, FVid_Win.szWindowTitle, nWindowStyle, nWindowX, nWindowY,
-							  (Rect.right-Rect.left), (Rect.bottom-Rect.top), 0L, NULL, FVid_Win.hInstance, 0L );
-#endif
-	} 
-	else 
-	{
-		// The caller is providing the rendering window for us...
-
-		_bWeCreatedTheWindow = FALSE;
-
-		if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
-		{
-			nWindowStyle = GetWindowLong( _hWnd, GWL_STYLE );
-			SetRect( &Rect, 0, 0, FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
-			AdjustWindowRect( &Rect, nWindowStyle, FALSE );
-
-			SetWindowPos(
-				_hWnd,
-				HWND_NOTOPMOST,
-				0,
-				0,
-				(Rect.right - Rect.left),
-				(Rect.bottom - Rect.top),
-				SWP_SHOWWINDOW
-			);
-		}
+		return FALSE;
 	}
-
-	// Removed by Justin - 1/15/02 - I can't find any reason why this should be called.
-//	_SetClientSize( FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
-	_nWindowStyle = GetWindowLong( _hWnd, GWL_STYLE );
-	GetWindowRect( _hWnd, &_WindowRect );
-	GetClientRect( _hWnd, &_ClientRect );
-#endif
+	HWND hWnd = (HWND)fwindow_GetHandle();
 
 	FDX8Vid_nBackBufferMultisampleType = _GetMultiSampleType( &_CurAdapterInfo, &_CurVidModeInfo, &FVid_Win.fUnitFSAA );
 
@@ -2678,8 +1385,10 @@ static BOOL _CreateWindow( void )
 
 	if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
 	{
-		_PresentationParms.BackBufferWidth = _ClientRect.right - _ClientRect.left;
-		_PresentationParms.BackBufferHeight = _ClientRect.bottom - _ClientRect.top;
+		u32 nWidth, nHeight;	// PC port
+		fwindow_GetSize( &nWidth, &nHeight );
+		_PresentationParms.BackBufferWidth = nWidth;
+		_PresentationParms.BackBufferHeight = nHeight;
 	}
 	else 
 	{
@@ -2746,7 +1455,7 @@ static BOOL _CreateWindow( void )
 	_PresentationParms.BackBufferCount = 1;
 	_PresentationParms.MultiSampleType = FDX8Vid_nBackBufferMultisampleType;
 	_PresentationParms.SwapEffect = D3DSWAPEFFECT_DISCARD;
-	_PresentationParms.hDeviceWindow = _hWnd;
+	_PresentationParms.hDeviceWindow = hWnd;
 	_PresentationParms.Windowed = !!(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED);
 	_PresentationParms.EnableAutoDepthStencil = TRUE;
 	_PresentationParms.AutoDepthStencilFormat = _CurVidModeInfo.nDepthFormat;
@@ -2766,14 +1475,14 @@ static BOOL _CreateWindow( void )
 	FDX8_pD3D->SetPushBufferSize( (DWORD)(1.5f * 1024.f * 1024.f), 64 * 1024 );
 #endif
 
-	if( FAILED( FDX8_pD3D->CreateDevice( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, _hWnd, _nBehaviorFlags, &_PresentationParms, &FDX8_pDev ) ) ) {
+	if( FAILED( FDX8_pD3D->CreateDevice( _CurAdapterInfo.nD3DAdapterIndex, _D3DDevType, hWnd, _nBehaviorFlags, &_PresentationParms, &FDX8_pDev ) ) ) {
 #if FANG_PLATFORM_WIN
-		DestroyWindow( _hWnd );
+		fwindow_Destroy();
 		return FALSE;
 	}
 	else
 	{
-		_D3DSubclassedWndProc = (WNDPROC)SetWindowLongPtr(_hWnd, GWLP_WNDPROC,(LONG_PTR) _UnSubclassD3DsWndProc);
+		_D3DSubclassedWndProc = (WNDPROC)SetWindowLongPtr(hWnd, GWLP_WNDPROC,(LONG_PTR) _UnSubclassD3DsWndProc);
 #endif
 	}
 
@@ -2812,25 +1521,13 @@ static BOOL _CreateWindow( void )
 	FVid_Win.VidMode.nPixelsAcross = FVid_Mode.nPixelsAcross;
 	FVid_Win.VidMode.nPixelsDown = FVid_Mode.nPixelsDown;
 
-	_bReady = TRUE;
+	_TellWindowPicture();	// PC port
 	FVid_bOnline = TRUE;
 
-	_bMinimized = FALSE;
 	_bBeginEndCalled = FALSE;
 	FVid_bBegin = FALSE;
 	FVid_nFrameCounter = 1;
 	FVid_nRenderFrameCounter = 1;	// PC port
-
-	_nCursorX = FVid_Mode.nPixelsAcross >> 1;
-	_nCursorY = FVid_Mode.nPixelsDown >> 1;
-	_bCursorOn = !!(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED);
-
-#if FANG_PLATFORM_WIN
-	// disable the screensaver from kicking on
-	SystemParametersInfo( SPI_SETSCREENSAVEACTIVE, FALSE, 0, 0 );
-
-	fdx8vid_SetCursor( GetCursor() );
-#endif
 
 	// Clear back color, depth, and stencil buffers...
 	nClearFlags = D3DCLEAR_TARGET;
@@ -2884,10 +1581,9 @@ static void _DestroyWindow( void )
 #if FANG_PLATFORM_WIN
 	// restore the WndProc:
 	if (_D3DSubclassedWndProc)
-		SetWindowLongPtr(_hWnd, GWLP_WNDPROC,(LONG_PTR) _D3DSubclassedWndProc);
+		SetWindowLongPtr((HWND)fwindow_GetHandle(), GWLP_WNDPROC,(LONG_PTR) _D3DSubclassedWndProc);
 #endif 
 
-	_bReady = FALSE;
 	FVid_bOnline = FALSE;
 
 	_ReleaseOffscreenSurfaces();
@@ -2913,89 +1609,10 @@ static void _DestroyWindow( void )
 	//FDX8_SAFE_RELEASE( FDX8_pDev );
     //FDX8_SAFE_RELEASE( FDX8_pD3D );
 
-#if FANG_PLATFORM_WIN
-	// enable the screensaver 
-	SystemParametersInfo( SPI_SETSCREENSAVEACTIVE, TRUE, 0, 0 );
-
-	if( _bWeCreatedTheWindow ) 
-	{
-		DestroyWindow( _hWnd );
-	}
-#endif
+	fwindow_Destroy();
 
 	_ClearVideoData();
 }
-
-
-#if FANG_PLATFORM_WIN
-//
-//
-//
-static void _SetClientSize( int nClientWidth, int nClientHeight ) 
-{
-	// Steve's old code.
-/*	RECT WindowRect, ClientRect;
-
-	GetWindowRect( _hWnd, &WindowRect );
-	GetClientRect( _hWnd, &ClientRect );
-
-	MoveWindow(
-		_hWnd,
-		WindowRect.left,
-		WindowRect.top,
-		WindowRect.right - WindowRect.left + (nClientWidth - ClientRect.right),
-		WindowRect.bottom - WindowRect.top + (nClientHeight - ClientRect.bottom),
-		TRUE
-	);*/
-
-	////////////////////////////////////////////
-
-	// Justin's code.  Neither of these are quite right but it doesn't matter, as it doesn't
-	//   seem there is any good reason to call this function.
-	RECT DestWndRect;
-	POINT ClientPt;
-
-	GetWindowRect( _hWnd, &DestWndRect );
-	ClientPt.x = DestWndRect.left;
-	ClientPt.y = DestWndRect.top;
-	ScreenToClient( GetParent( _hWnd ), &ClientPt );
-
-	MoveWindow(
-		_hWnd,
-		ClientPt.x,
-		ClientPt.y,
-		nClientWidth,
-		nClientHeight,
-		TRUE
-	);
-}
-
-
-//
-//
-//
-static void _RegisterWindowsClass( void ) 
-{
-	WNDCLASS WinClass;
-
-	// Register our new class...
-
-	FANG_ZEROSTRUCT( WinClass );
-
-	WinClass.style = 0;
-	WinClass.lpfnWndProc = _WndProc;
-	WinClass.cbClsExtra = 0;
-	WinClass.cbWndExtra = 0;
-	WinClass.hInstance = FVid_Win.hInstance;
-	WinClass.hIcon = (FVid_Win.nIconIDI == NULL) ? LoadIcon( NULL, IDI_APPLICATION ) : LoadIcon( FVid_Win.hInstance, MAKEINTRESOURCE(FVid_Win.nIconIDI) );
-	WinClass.hCursor = LoadCursor( NULL, IDC_ARROW );
-	WinClass.hbrBackground = (HBRUSH)GetStockObject( BLACK_BRUSH );
-	WinClass.lpszMenuName = NULL;
-	WinClass.lpszClassName = _WINDOW_CLASS_NAME;
-
-	RegisterClass( &WinClass );
-}
-#endif
 
 
 //
@@ -3098,243 +1715,4 @@ static LRESULT CALLBACK _UnSubclassD3DsWndProc( HWND hWnd, UINT nMsg, WPARAM wPa
 	}
 }
 
-static LRESULT CALLBACK _WndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam ) 
-{
-	switch( nMsg ) 
-	{
-	case WM_PAINT:
-		// Handle paint messages when the app is not ready...
-		if( FDX8_pDev && !_bReady && !_bResetFailed ) 
-		{
-			if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
-			{
-				FDX8_pDev->Present( NULL, NULL, NULL, NULL );
-			}
-		}
-		break;
-
-	case WM_CHAR:
-		fkbm_OnWindowChar( (u32)wParam );	// PC port: typed text (fkbm_UseTextEntry)
-		break;
-
-	case WM_SETFOCUS:
-		_bHaveFocus = TRUE;
-		break;
-
-	case WM_KILLFOCUS:
-		_bHaveFocus = FALSE;
-		break;
-
-	case WM_NCACTIVATE:
-		if( !wParam ) 
-		{
-			_bMinimized = TRUE;
-		} 
-		else 
-		{
-			_bMinimized = FALSE;
-		}
-		break;
-
-	case WM_SIZE:
-		// Handle minimize flag...
-		if( wParam == SIZE_MINIMIZED ) 
-		{
-			_bMinimized = TRUE;
-		} 
-		else 
-		{
-			_bMinimized = FALSE;
-		}
-		break;
-
-	case WM_SETCURSOR:
-		// Turn off Windows cursor in fullscreen mode...
-		if( _bReady ) 
-		{
-			if( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) 
-			{
-				if( !_bCursorOn ) 
-				{
-					SetCursor( NULL );
-					return TRUE;
-				}
-			} 
-			else 
-			{
-				SetCursor( NULL );
-				FDX8_pDev->ShowCursor( _bCursorOn );
-				return TRUE;
-			}
-		}
-		break;
-
-	case WM_MOUSEMOVE:
-		if( _bReady ) 
-		{
-			POINT CursorPoint;
-			GetCursorPos( &CursorPoint );
-			ScreenToClient( _hWnd, &CursorPoint );
-
-			_MouseActivity( &CursorPoint, 0 );
-
-			if( _bCursorOn ) 
-			{
-				FDX8_pDev->SetCursorPosition( _nCursorX, _nCursorY, 0 );
-			}
-		}
-		break;
-
-	case WM_MOUSEWHEEL:
-		if( _bReady ) 
-		{
-			POINT CursorPoint;
-			CursorPoint.x = LOWORD(lParam);
-			CursorPoint.y = HIWORD(lParam);
-
-			_MouseActivity( &CursorPoint, (short)HIWORD(wParam) );
-		}
-		break;
-
-	case WM_LBUTTONDOWN:
-		if( _bReady ) 
-		{
-			POINT CursorPoint;
-			CursorPoint.x = LOWORD(lParam);
-			CursorPoint.y = HIWORD(lParam);
-
-			_bLeftMouseButton = TRUE;
-			_MouseActivity( &CursorPoint, 0 );
-
-			SetCapture( _hWnd );
-		}
-		break;
-
-	case WM_LBUTTONUP:
-		if( _bReady ) 
-		{
-			POINT CursorPoint;
-			CursorPoint.x = LOWORD(lParam);
-			CursorPoint.y = HIWORD(lParam);
-
-			_bLeftMouseButton = FALSE;
-			_MouseActivity( &CursorPoint, 0 );
-
-			ReleaseCapture();
-		}
-		break;
-
-	case WM_RBUTTONDOWN:
-		if( _bReady ) 
-		{
-			POINT CursorPoint;
-			CursorPoint.x = LOWORD(lParam);
-			CursorPoint.y = HIWORD(lParam);
-
-			_bRightMouseButton = TRUE;
-			_MouseActivity( &CursorPoint, 0 );
-
-			SetCapture( _hWnd );
-		}
-		break;
-
-	case WM_RBUTTONUP:
-		if( _bReady ) 
-		{
-			POINT CursorPoint;
-			CursorPoint.x = LOWORD(lParam);
-			CursorPoint.y = HIWORD(lParam);
-
-			_bRightMouseButton = FALSE;
-			_MouseActivity( &CursorPoint, 0 );
-
-			ReleaseCapture();
-		}
-		break;
-
-	case WM_NCHITTEST:
-		// Prevent the user from selecting the menu in fullscreen mode...
-		if( !(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED) ) 
-		{
-			return HTCLIENT;
-		}
-		break;
-
-	case WM_POWERBROADCAST:
-		switch( wParam ) 
-		{
-		case PBT_APMQUERYSUSPEND:
-			// Windows is requesting permission to enter power suspend mode...
-			if( FVid_Win.bAllowPowerSuspend ) 
-			{
-				if( !FVid_Win.pFcnSuspend || FVid_Win.pFcnSuspend(TRUE) ) 
-				{
-					return TRUE;
-				}
-			}
-			return FALSE;
-
-		case PBT_APMRESUMESUSPEND:
-			// Windows is notifying us that it is exiting power suspend mode...
-			if( FVid_Win.bAllowPowerSuspend ) 
-			{
-				if( FVid_Win.pFcnSuspend ) 
-				{
-					FVid_Win.pFcnSuspend( FALSE );
-				}
-			}
-			return TRUE;
-		}
-		break;
-
-	case WM_SYSCOMMAND:
-		// Prevent moving/sizing and power loss in fullscreen mode...
-		switch( wParam ) 
-		{
-			/*
-		case SC_SCREENSAVE:
-			// if the render window has focus, never go into screen saver mode
-			if( fdx8vid_HaveFocus() ) {
-				return 1;
-			}
-			return 1;
-			break;
-			*/
-		case SC_MOVE:
-		case SC_SIZE:
-		case SC_MAXIMIZE:
-		case SC_KEYMENU:
-		case SC_MONITORPOWER:
-			if( !(FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED) ) 
-			{
-				return 1;
-			}
-			break;
-		}
-		break;
-
-	case WM_CLOSE:
-		// User requested to close the window...
-		_bUserClickedClose = TRUE;
-		floop_PauseGameloop( FALSE );
-		return 0;
-	}
-
-	return DefWindowProc( hWnd, nMsg, wParam, lParam );
-}
-
-
-//
-//
-//
-static void _MouseActivity( POINT *pCursorPoint, short nDeltaWheel ) 
-{
-	_nCursorX = pCursorPoint->x;
-	_nCursorY = pCursorPoint->y;
-
-	if( _pMouseCallback && !_bMinimized ) 
-	{
-		_pMouseCallback( _nCursorX, _nCursorY, (s32)nDeltaWheel, _bLeftMouseButton, _bRightMouseButton, _pMouseCallbackParm );
-	}
-}
 #endif

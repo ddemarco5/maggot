@@ -286,7 +286,7 @@ of it is in `Lib/Fang2/dx/`: about 26,000 lines in a dozen files.
 |---|---|---|
 | `fdx8sh.cpp` | 7,045 | Materials, lights, fog pass, reflections, liquids |
 | `fdx8tex.cpp` | 5,368 | Textures and render targets |
-| `fdx8vid.cpp` | 3,317 | The device, and also the Win32 window, mouse and focus |
+| `fdx8vid.cpp` | 1,716 | The device. It had 3,317 lines before the window left in [5c](#step-5c) |
 | `fdx8mesh.cpp`, `fdx8vb.cpp` | 3,020 | Meshes and vertex buffers |
 | `fdx8draw.cpp`, `fdx8text.cpp` | 2,499 | Simple shapes and text, without shaders |
 | `fdx8shadow.cpp` | 1,542 | Shadows |
@@ -471,9 +471,9 @@ can bring in another.
 
 <a id="step-5c"></a>
 
-**5c: the window.** The window, mouse, focus and list of display modes leave `fdx8vid.cpp` for
-`Lib/Canine/window/`, in a file for Windows only. Both renderers use it. The game asks it for the window handle
-and the focus, instead of `fdx8vid_*`.
+**5c: the window.** **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5c). The window, mouse, focus and list of
+display modes leave `fdx8vid.cpp` for `Lib/Canine/window/`, in files for Windows only. Both renderers use it. The game
+asks it for the window handle and the focus, instead of `fdx8vid_*`.
 *Test:* windowed, borderless and full screen; switching away and back; the mouse in menus and in play; sound
 and controllers, which need the window handle.
 

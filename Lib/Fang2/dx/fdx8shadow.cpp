@@ -1491,6 +1491,12 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 		break;
 
 	case FDX8VID_EVENT_PRE_RESET:
+		// PC port: fdx8tex.cpp releases them
+		{
+			s32 i;
+			for( i=0; i<NUM_SHADOW_BUFFERS; i++ ) _pDXTexResource[i] = NULL;
+			for( i=0; i<3; i++ ) _pDXSurfResource[i] = NULL;
+		}
 		break;
 
 	case FDX8VID_EVENT_POST_RESET:
@@ -1502,10 +1508,9 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent ) {
 }
 
 // PC port: ftex has just re-created every render target (see
-// _RebuildAllRenderTargets in fdx8tex.cpp), each with a depth surface of its
-// own. Put the shadow maps back the way fshadow_CreateShadowBuffers() made
-// them - one depth surface shared per size group - and refresh the D3D
-// pointers kept for fshadow_DeleteShadowBuffers(), which were freed by Reset().
+// _RebuildAllRenderTargets in fdx8tex.cpp). Refresh the D3D pointers kept for
+// fshadow_DeleteShadowBuffers(): each map, and the one depth surface that all
+// maps of a size group share.
 static void _RelinkShadowBuffersAfterReset( void )
 {
 	static const s32 anGroupFirst[3] = { 0, NUM_512, NUM_512 + NUM_256 };

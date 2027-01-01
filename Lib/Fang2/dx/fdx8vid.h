@@ -35,9 +35,6 @@ typedef enum {
 } FDX8VidEvent_e;
 
 
-typedef void FDX8VidMouseCallback_t( u32 nX, u32 nY, s32 nDeltaWheel, BOOL bLeftButton, BOOL bRightButton, void *pParm );
-
-
 // Modules may register a window creation/destruction callback function with the
 // video system. When the window is created, the video system calls, in order of
 // registration, each registered callback function passing bCreated=TRUE. The
@@ -58,30 +55,11 @@ extern void fdx8vid_RegisterWindowCallbackFunction( FDX8VidWindowCallback_t *pFc
 extern void fdx8vid_UnregisterWindowCallbackFunction( FDX8VidWindowCallback_t *pFcnWindowCallback );
 extern BOOL fdx8vid_IsWindowCallbackFunctionRegistered( FDX8VidWindowCallback_t *pFcnWindowCallback );
 
-extern void fdx8vid_RegisterMouseCallback( FDX8VidMouseCallback_t *pMouseCallback, void *pParam );
-extern FDX8VidMouseCallback_t *fdx8vid_GetMouseCallback( void );
-extern void *fdx8vid_GetMouseCallbackParm( void );
-
 extern BOOL fdx8vid_CheckDeviceFormat( DWORD nUsageFlags, D3DRESOURCETYPE nResourceType, D3DFORMAT nFormatToCheck );
 extern BOOL fdx8vid_CheckDepthStencilMatch( D3DFORMAT nColorFormat, D3DFORMAT nDepthStencilFormat );
 
-extern HWND fdx8vid_GetWindowHandle( void );
-extern void fdx8vid_MinimizeWindow( void );
-extern void fdx8vid_RestoreWindow( void );
-
+// PC port: the window itself is in Canine (fwindow.h)
 extern BOOL fdx8vid_IsDeviceLost( void );
-extern BOOL fdx8vid_HaveFocus( void );
-
-extern void fdx8vid_EnableCursor( BOOL bEnable );
-extern BOOL fdx8vid_SetCursor( HCURSOR hCursor );
-extern void fdx8vid_SetCursorPosition( u32 nScreenspaceX, u32 nScreenspaceY );
-extern void fdx8vid_GetCursorPosition( u32 *pnScreenspaceX, u32 *pnScreenspaceY );
-
-// PC port: maps a point in the game window's client area to the pixels the
-// scene is rendered at (FVid_Mode, the default viewports), through the back
-// buffer and any supersampling / letterbox scaling. FALSE if the window isn't up.
-extern BOOL fdx8vid_ClientToRenderPixels( s32 nClientX, s32 nClientY, f32 *pfX, f32 *pfY );
-
 
 #endif
 

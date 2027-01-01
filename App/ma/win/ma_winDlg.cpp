@@ -503,11 +503,8 @@ BOOL CMa_winDlg::OnInitDialog()
 		m_bValidVideoMode = TRUE;
 		((CButton *)GetDlgItem( IDC_BUTTON_RUN ))->EnableWindow( TRUE );
 	}
-	m_VidWin.bAllowPowerSuspend = TRUE;
 	m_VidWin.hInstance = theApp.m_hInstance;
-	m_VidWin.hWnd = 0;
 	m_VidWin.nIconIDI = IDR_MAINFRAME;
-	m_VidWin.pFcnSuspend = NULL;
 	strcpy( m_VidWin.szWindowTitle, "Metal Arms: Glitch in the System" );	// PC port: was "Mettle Arms Render Window"
 
 	{

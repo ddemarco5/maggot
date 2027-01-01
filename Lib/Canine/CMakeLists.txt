@@ -43,6 +43,10 @@ set(CANINE_SOURCES
     script/fscripthandle.cpp
     script/fscriptvm.cpp
 
+    # The game's window, its focus and mouse cursor, and the list of display modes. For Windows only
+    window/fvidmode_win.cpp
+    window/fwindow_win.cpp
+
     # Movies. What draws them is in the renderer: fmoviedraw_dx9.cpp is built with render_dx9
     # (Lib/Fang2/CMakeLists.txt).
     movie/fmovie2.cpp

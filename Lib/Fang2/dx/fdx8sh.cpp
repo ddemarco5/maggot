@@ -1459,12 +1459,10 @@ void fdx8sh_ToggleExternalColorStream(BOOL bExtStream)
 	fsh_bUseExtColorStream = bExtStream;
 }
 
-//create dynamic reflection texture used by liquids.
-void fsh_CreateFullScreenTarget()
+// PC port: the D3D pointers kept for releasing the target when the window goes. Also needed
+// again after a reset, which makes the target anew. Was in fsh_CreateFullScreenTarget().
+static void _GetFullScrTargetResources( void )
 {
-	char szName[16];
-	sprintf(szName, "FullScr");
-	_pFullScrTarget = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C24_A8_D24_S8, szName, FALSE, FRES_NULLHANDLE, NULL, 128, 128, FTEX_CUBE);
 	_pFullScrTarget_D3DTex = NULL;
 	_pFullScrTarget_D3DSurf = NULL;
 	if (_pFullScrTarget)
@@ -1478,6 +1476,15 @@ void fsh_CreateFullScreenTarget()
 			}
 		}
 	}
+}
+
+//create dynamic reflection texture used by liquids.
+void fsh_CreateFullScreenTarget()
+{
+	char szName[16];
+	sprintf(szName, "FullScr");
+	_pFullScrTarget = ftex_CreateRenderTarget_FullScreen(FTEX_RENDERTARGET_FMT_C24_A8_D24_S8, szName, FALSE, FRES_NULLHANDLE, NULL, 128, 128, FTEX_CUBE);
+	_GetFullScrTargetResources();
 	_pFullScrTarget->SetFlag(CFTexInst::FLAG_NORELEASE);
 }
 
@@ -6105,9 +6112,13 @@ FSTATIC BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent )
 			break;
 
 		case FDX8VID_EVENT_PRE_RESET:
+			// PC port: fdx8tex.cpp releases them
+			_pFullScrTarget_D3DTex = NULL;
+			_pFullScrTarget_D3DSurf = NULL;
 			break;
 
 		case FDX8VID_EVENT_POST_RESET:
+			_GetFullScrTargetResources();	// PC port
 			break;
 	}
 

@@ -32,12 +32,6 @@
 #define FVID_WINTITLE_LEN		63
 
 
-// When bSuspend is TRUE, the OS is requesting permission to place the computer into a suspended state.
-// In this case, if the app wishes to grant the request, it must take appropriate action (save data, etc.)
-// and then return TRUE. To deny, return FALSE. If bSuspend is FALSE, the computer is coming out of
-// suspend mode and the app should restore its data. In this case, the return value is ignored.
-typedef BOOL FVidSuspendFcn_t( BOOL bSuspend );
-
 typedef void FVidDrawOverlayFcn_t( void );
 
 
@@ -95,14 +89,8 @@ typedef struct {
 	char szWindowTitle[FVID_WINTITLE_LEN+1];// ASCIIZ string to be displayed on windowed-mode titlebar
 											//   (set first char to NULL for no title)
 
-	HWND hWnd;							// Optional Window handle. If the game has already created a rendering
-										//   window, place that window's HWND into this field. Otherwise,
-										//   place NULL into this field and Fang will create a window.
-
 	DWORD nIconIDI;						// Optional icon for PC windowed mode (NULL: use standard app icon)
-
-	BOOL bAllowPowerSuspend;			// TRUE=allow Windows to put the computer into a suspended state
-	FVidSuspendFcn_t *pFcnSuspend;		// Pointer to app's suspend callback function (NULL=none)
+										// PC port: hWnd, bAllowPowerSuspend and pFcnSuspend are gone. Nothing used them.
 #endif
 } FVidWin_t;
 
@@ -233,17 +221,6 @@ extern const FVidMode_t *fvid_GetModeInfo( u32 nDevIndex, u32 nModeIndex );
 //
 // On PC, szWindowTitle holds a string that is displayed in the title bar of a windowed
 // window. For no title, set the first character in szWindowTitle to NULL.
-//
-// On PC, bAllowPowerSuspend and pFcnSuspend describe how the game wishes to handle
-// power-suspension by Windows. If bAllowPowerSuspend is FALSE, pFcnSuspend is ignored
-// and Windows will not be permitted to enter a power-suspension state. If bAllowPowerSuspend
-// is TRUE, then pFcnSuspend is checked. If pFcnSuspend is NULL, Windows will be permitted
-// to enter a suspended state. If pFcnSuspend is not NULL, it must point to a function
-// in the game. This function accepts a parameter: TRUE=Windows entering suspend mode, FALSE=
-// Windows exiting suspend mode. When FALSE, the function's return value is ignored. But,
-// when the parameter is TRUE, the function may return TRUE to allow Windows to enter
-// the suspend mode, or FALSE to deny it. The function is also used by the application
-// to save and restore its state.
 //
 // On a PC, it is possible to create a windowed graphics context. Once created, the size
 // may not be changed via the GUI. However, the window may be moved, minimized and restored.

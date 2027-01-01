@@ -47,6 +47,7 @@
 
 #define FTEX_HANDLE_RENDERTARGETS	1
 #define MAX_RENDERTARGETS			30
+#define _MAX_RESET_TARGETS			64
 
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -133,6 +134,14 @@ typedef struct
 	BOOL bStateCached;
 } _SetTexState_t;
 
+// PC port: see _aResetTargets
+typedef struct 
+{
+	FTexData_t *pTexData;
+	BOOL bCube;
+	u32 nDepthOwner;		// Which target has the reference to the depth surface. Set by _ReleaseAllRenderTargets
+} _ResetTarget_t;
+
 
 //////////////////////////////////////////////////////////////////////////////////////
 // Local Variables:
@@ -141,6 +150,11 @@ typedef struct
 static FTEX_RENDERTARGET _aRenderTargets[MAX_RENDERTARGETS];
 static u32 _nNumRenderTargets;
 static BOOL _bRenderWorld=TRUE;
+
+// PC port: every render target there is, active or not. Direct3D can't reset its device (after
+// alt-tab from full screen) until all of them are released.
+static _ResetTarget_t _aResetTargets[_MAX_RESET_TARGETS];
+static u32 _nNumResetTargets;
 
 static BOOL _bModuleInitialized;
 static BOOL _bWindowCreated;
@@ -1679,6 +1693,8 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 static void _ResLoadDestroy( void *pBase );
 static void _ReleaseAllRenderTargets( void );
 static void _RebuildAllRenderTargets( void );
+static void _AddResetTarget( FTexData_t *pTexData, BOOL bCube );
+static void _RemoveResetTarget( void *pTexData );
 static void _RestoreTextureStateForStage( u32 nStageNum );
 static void _RestoreTextureState( void );
 static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent );
@@ -2709,9 +2725,9 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 	{
 		// Resource handle not provided...
 
-		pTexData[0] = (FTexData_t *)fres_CreateAndAlloc( FTEX_RESNAME, pszName, NULL, sizeof(FTexData_t), &hRes );
+		pTexData[0] = (FTexData_t *)fres_CreateAndAlloc( FTEX_RESNAME, pszName, _RemoveResetTarget, sizeof(FTexData_t), &hRes );	// PC port: was NULL
 		sprintf(szName2, "%s_2", pszName);
-		pTexData[1] = (FTexData_t *)fres_CreateAndAlloc( FTEX_RESNAME, szName2, NULL, sizeof(FTexData_t), &hRes );
+		pTexData[1] = (FTexData_t *)fres_CreateAndAlloc( FTEX_RESNAME, szName2, _RemoveResetTarget, sizeof(FTexData_t), &hRes );	// PC port: was NULL
 		if( pTexData[0] == NULL || pTexData[1] == NULL ) 
 		{
 			// Could not create resource...
@@ -2721,6 +2737,8 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 	else 
 	{
 		// Resource handle provided...
+		// PC port: nobody does this. The caller's resource would have to call _RemoveResetTarget.
+		FASSERT_NOW;
 
 		pTexData[0] = (FTexData_t *)fres_Alloc( sizeof(FTexData_t) );
 		pTexData[1] = (FTexData_t *)fres_Alloc( sizeof(FTexData_t) );
@@ -2841,8 +2859,6 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 		}
 	}
 
-	//flinklist_AddTail( &_RootList, pTexData[0] );
-
 	if (nType != FTEX_CUBE && bDoubleBuffer)
 	{
 		pTexDef = &pTexData[1]->TexDef;
@@ -2913,8 +2929,6 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 	}
 
 
-	//flinklist_AddTail( &_RootList, pTexData[1] );
-
 	if( phRes ) 
 	{
 		*phRes = hRes;
@@ -2932,6 +2946,13 @@ CFTexInst *ftex_CreateRenderTarget( u32 nTexelsAcross, u32 nTexelsDown, FTexRend
 		goto _CreateRenderTargetFailure;
 	}
 	
+	// PC port
+	_AddResetTarget( pTexData[0], nType == FTEX_CUBE );
+	if( nType != FTEX_CUBE && bDoubleBuffer )
+	{
+		_AddResetTarget( pTexData[1], FALSE );
+	}
+
 	pCFTex->SetTexDef( pTexDef );
 #if 1
 	pCFTex->SetTexBufferData(pTexData[0], pTexData[1]);
@@ -3535,37 +3556,32 @@ static void _ResLoadDestroy( void *pBase )
 //
 static void _ReleaseAllRenderTargets( void ) 
 {
-	FTexData_t *pTexData;
+	u32 i, j;
 
 	FASSERT( _bWindowCreated );
 
 	// The video system is about to reset the device. For the reset to be successful,
 	// we must Release all non-managed textures. Currently, these are only render
 	// targets, all of which have been created in D3DPOOL_DEFAULT.
+	// PC port: this went through _RootList, which never had a render target in it.
 
-	for( pTexData=(FTexData_t *)flinklist_GetTail(&_RootList); pTexData; pTexData=(FTexData_t *)flinklist_GetPrev( &_RootList, pTexData ) ) 
+	// Targets can share a depth surface, without a reference for each
+	for( i=0; i<_nNumResetTargets; i++ ) 
 	{
-		if( pTexData->TexDef.TexInfo.nFlags & FTEX_FLAG_RENDERTARGET ) 
+		for( j=0; _aResetTargets[j].pTexData->pD3DDepthStencil != _aResetTargets[i].pTexData->pD3DDepthStencil; j++ ) {}
+		_aResetTargets[i].nDepthOwner = j;
+	}
+
+	for( i=0; i<_nNumResetTargets; i++ ) 
+	{
+		FTexData_t *pTexData = _aResetTargets[i].pTexData;
+
+		FDX8_SAFE_RELEASE( pTexData->pD3DTexture );
+		if( _aResetTargets[i].nDepthOwner == i ) 
 		{
-			// We found a render target. Release the texture...
-
-			FASSERT( pTexData->pD3DTexture );
-
-			// PC port: render targets made while a shared depth buffer was set
-			// (ftex_CreateSharedDepthBuffer - the shadow maps) all point at one
-			// surface without holding a reference each. Release it once and
-			// clear the other holders, or Reset() would crash on a freed surface.
-			if( pTexData->pD3DDepthStencil ) {
-				for( FTexData_t *pOther=(FTexData_t *)flinklist_GetTail(&_RootList); pOther; pOther=(FTexData_t *)flinklist_GetPrev( &_RootList, pOther ) ) {
-					if( pOther != pTexData && pOther->pD3DDepthStencil == pTexData->pD3DDepthStencil ) {
-						pOther->pD3DDepthStencil = NULL;
-					}
-				}
-			}
-
-			FDX8_SAFE_RELEASE( pTexData->pD3DTexture );
 			FDX8_SAFE_RELEASE( pTexData->pD3DDepthStencil );
 		}
+		pTexData->pD3DDepthStencil = NULL;
 	}
 }
 
@@ -3575,20 +3591,33 @@ static void _ReleaseAllRenderTargets( void )
 //
 static void _RebuildAllRenderTargets( void ) 
 {
-	FTexData_t *pTexData;
+	HRESULT hr;
+	u32 i;
 
 	FASSERT( _bWindowCreated );
 
-	for( pTexData=(FTexData_t *)flinklist_GetTail(&_RootList); pTexData; pTexData=(FTexData_t *)flinklist_GetPrev( &_RootList, pTexData ) ) 
+	for( i=0; i<_nNumResetTargets; i++ ) 
 	{
-		if( pTexData->TexDef.TexInfo.nFlags & FTEX_FLAG_RENDERTARGET ) 
+		const _ResetTarget_t *pTarget = &_aResetTargets[i];
+		FTexData_t *pTexData = pTarget->pTexData;
+
+		FASSERT( !pTexData->pD3DTexture );
+
+		// Re-create the render target...
+		if( pTarget->bCube ) 
 		{
-			// We found a render target...
-
-			FASSERT( !pTexData->pD3DTexture );
-
-			// Re-create the render target...
-			FDX8_pDev->CreateTexture(
+			hr = FDX8_pDev->CreateCubeTexture(
+							pTexData->nD3DWidth,
+							pTexData->nD3DLodCount,
+							D3DUSAGE_RENDERTARGET,
+							pTexData->nD3DFormatColor,
+							D3DPOOL_DEFAULT,
+							(IDirect3DCubeTexture8 **)&pTexData->pD3DTexture
+						);
+		} 
+		else 
+		{
+			hr = FDX8_pDev->CreateTexture(
 							pTexData->nD3DWidth,
 							pTexData->nD3DHeight,
 							pTexData->nD3DLodCount,
@@ -3597,16 +3626,59 @@ static void _RebuildAllRenderTargets( void )
 							D3DPOOL_DEFAULT,
 							&pTexData->pD3DTexture
 						);
+		}
 
-			if( pTexData->nD3DFormatDepth != D3DFMT_UNKNOWN ) {
-				FDX8_pDev->CreateDepthStencilSurface(
-								pTexData->nD3DWidth,
-								pTexData->nD3DHeight,
-								pTexData->nD3DFormatDepth,
-								D3DMULTISAMPLE_NONE,
-								&pTexData->pD3DDepthStencil
-							);
-			}
+		if( pTarget->nDepthOwner != i ) 
+		{
+			pTexData->pD3DDepthStencil = _aResetTargets[ pTarget->nDepthOwner ].pTexData->pD3DDepthStencil;
+		} 
+		else if( SUCCEEDED( hr ) && pTexData->nD3DFormatDepth != D3DFMT_UNKNOWN ) 
+		{
+			hr = FDX8_pDev->CreateDepthStencilSurface(
+							pTexData->nD3DWidth,
+							pTexData->nD3DHeight,
+							pTexData->nD3DFormatDepth,
+							D3DMULTISAMPLE_NONE,
+							&pTexData->pD3DDepthStencil
+						);
+		}
+
+		if( FAILED( hr ) ) 
+		{
+			DEVPRINTF( "ftex: could not make render target '%s' again after a reset (%08x).\n", pTexData->TexDef.TexInfo.szName, (u32)hr );
+		}
+	}
+}
+
+
+// PC port: see _aResetTargets
+static void _AddResetTarget( FTexData_t *pTexData, BOOL bCube ) 
+{
+	if( _nNumResetTargets >= _MAX_RESET_TARGETS ) 
+	{
+		FASSERT_NOW;
+		DEVPRINTF( "ftex: too many render targets. The game can't come back from a reset.\n" );
+		return;
+	}
+
+	_aResetTargets[_nNumResetTargets].pTexData = pTexData;
+	_aResetTargets[_nNumResetTargets].bCube = bCube;
+	_nNumResetTargets++;
+}
+
+
+// Also what the resource system calls before it frees a render target's memory.
+// The target may not be in the list.
+static void _RemoveResetTarget( void *pTexData ) 
+{
+	u32 i;
+
+	for( i=0; i<_nNumResetTargets; i++ ) 
+	{
+		if( _aResetTargets[i].pTexData == pTexData ) 
+		{
+			_aResetTargets[i] = _aResetTargets[--_nNumResetTargets];
+			return;
 		}
 	}
 }
@@ -3732,6 +3804,7 @@ static BOOL _WindowCreatedCallback( FDX8VidEvent_e nEvent )
 
 		case FDX8VID_EVENT_WINDOW_DESTROYED:
 			_ClearData();
+			_nNumResetTargets = 0;	// PC port: their owners have released them
 			_bWindowCreated = FALSE;
 			
 			fworld_UnregisterWorldCallbackFunction( FTex_WorldCallbackFunc );
@@ -5340,6 +5413,7 @@ void ftex_ClearRenderTargets( void )
 			pTexDef = _aRenderTargets[i].pTexInst->GetTexBuffer(0);
 			if (pTexDef)
 			{
+				_RemoveResetTarget( pTexDef );	// PC port
 				if (pTexDef->pD3DTexture) 
 				{
 					pTexDef->pD3DTexture->Release();
@@ -5355,6 +5429,7 @@ void ftex_ClearRenderTargets( void )
 				pTexDef = _aRenderTargets[i].pTexInst->GetTexBuffer(1);
 				if (pTexDef)
 				{
+					_RemoveResetTarget( pTexDef );	// PC port
 					if (pTexDef->pD3DTexture) 
 					{
 						pTexDef->pD3DTexture->Release();

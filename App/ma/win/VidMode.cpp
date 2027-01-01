@@ -305,7 +305,6 @@ BOOL CVidMode::GetVidMode( FVidWin_t *pDestVidWin ) {
 
 	pDestVidWin->VidDev = m_CurrentVidWin.VidDev;
 	pDestVidWin->VidMode = m_CurrentVidWin.VidMode;
-	pDestVidWin->bAllowPowerSuspend = TRUE;
 	pDestVidWin->fUnitFSAA = m_CurrentVidWin.fUnitFSAA;			// PC port: was forced to 0 (no AA)
 	pDestVidWin->nSwapInterval = m_CurrentVidWin.nSwapInterval;	// PC port: was forced to 0 (no vsync)
 
@@ -547,7 +546,6 @@ void CVidMode::OnOK() {
 	ZeroMemory( &m_CurrentVidWin, sizeof(m_CurrentVidWin) );
 	m_CurrentVidWin.VidDev = m_HighlightedVidDev;
 	m_CurrentVidWin.VidMode = m_HighlightedVidMode;
-	m_CurrentVidWin.bAllowPowerSuspend = TRUE;
 	ReadQualityControls();	// PC port: fUnitFSAA, nSwapInterval and the shadow scale
 
 	m_bModeSelected = TRUE;
