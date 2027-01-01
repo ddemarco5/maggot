@@ -2,32 +2,39 @@
 
 Audio output for the game: stereo, 5.1/7.1 surround and HRTF for headphones,
 with EFX reverb available for later. This is the backend maggot keeps. The
-DirectSound path is still there as the fallback and the "Classic" option, but
-it is part of the legacy backend this fork is moving away from.
+DirectSound path is still there as the fallback and the "Classic" option, until
+[piece 4d](../../docs/PORT_PLAN.md#step-4) of the plan removes it.
 
-**64-bit:** the DLL here is the 32-bit build, which a 64-bit `ma_win.exe` cannot
-load. [Step 4](../../docs/PORT_PLAN.md#step-4) of the plan replaces it with our own build for
-32-bit and 64-bit, and then removes DirectSound. Until then a 64-bit build falls back to it.
+**We build it ourselves,** in 32-bit and 64-bit, from the unmodified source in
+`dep_src/openal-soft-1.25.2`, beside the repository. Run this once, before configuring the game:
 
-1.25.2 was still the latest stable release when last checked, on 2026-12-31.
+```powershell
+cmake -P port/openal/build.cmake
+```
+
+It installs the headers, the library and the DLL in `shared_libs/x86` and `shared_libs/x64`, and the
+game's build finds them with `find_package(OpenAL)`. That also looks in the usual places, and in
+`CMAKE_PREFIX_PATH` first, so another build of OpenAL Soft can be used instead. This folder only has the
+script and the licences.
 
 | | |
 |---|---|
-| Version | 1.25.2 (2026-05-12) |
-| Source | https://github.com/kcat/openal-soft/releases/tag/1.25.2, `openal-soft-1.25.2-bin.zip` |
-| Zip SHA-256 | `67a0c4b800bd860c93c04f38caf8cbe4875f9c84700ac430efc451f70e265434` |
-| `bin/Win32/soft_oal.dll` SHA-256 | `606cf8b4c22c7ae00813585279ac045115907bc66d1483eb26355907021ea4b0` |
+| Version | 1.25.2 (2026-05-12), the latest stable release on 2026-12-31 |
+| Source | https://github.com/kcat/openal-soft/releases/tag/1.25.2 |
+| Compiler | The v143 build tools. 1.25.2 doesn't compile with v145: `alc.cpp` takes the address of `std::unique_ptr`'s `operator*`, which v145 rejects |
 | Licence | LGPL 2 (`COPYING`); pffft (`LICENSE-pffft`) |
 
-Only what the game uses is kept: the public headers (`include/AL`), the 32-bit
-DLL, and the licences. The DLL is used unmodified and loaded at run time
-(`LoadLibrary("soft_oal.dll")` in `Lib/Fang2/dx/fdx8openal.cpp`), so there is
-nothing to link against, a missing DLL falls back to DirectSound instead of
-stopping the game, and a player can drop in a newer OpenAL Soft build. The
-post-build step copies the DLL beside `ma_win.exe`. HRTF data is built into the
-DLL (the default MIT KEMAR set).
+- **Settings:** it can play through WASAPI, DirectSound and WinMM, or write to a file. The official DLL
+  can do that too, and also use JACK, which ours leaves out. The HRTF data is inside, and it needs no
+  Visual C++ runtime.
+- **A newer version:** put its source in `dep_src`, and run the script with `-D SOURCE_DIR=<folder>`
+  before the `-P`. Try `-D TOOLSET=v145` too. Use normal releases, not the rolling pre-releases.
 
-Loading `soft_oal.dll` by name rather than `OpenAL32.dll` is deliberate: an
+The game still loads the DLL at run time (`LoadLibrary("soft_oal.dll")` in
+`Lib/Fang2/dx/fdx8openal.cpp`), so a missing DLL falls back to DirectSound instead of stopping the
+game, and a player can drop in a newer OpenAL Soft build.
+
+The build copies `OpenAL32.dll` beside the game as `soft_oal.dll`. That name is deliberate: an
 installed OpenAL router (Creative's, for one) could otherwise hand us a driver
 without the ALC_SOFT_output_mode / HRTF / direct-channel extensions this port
 relies on.

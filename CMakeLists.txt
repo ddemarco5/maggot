@@ -78,6 +78,29 @@ endif()
 # C++14 is what the 2003 code has been built as so far (MSVC's default).
 
 # ---------------------------------------------------------------------------
+# Libraries
+# ---------------------------------------------------------------------------
+
+# These are found in the usual places: CMAKE_PREFIX_PATH, a package manager's toolchain file, or
+# the system. Our own builds of them are in shared_libs, which is searched as well.
+set(MAGGOT_SHARED_LIBS_DIR ${PROJECT_SOURCE_DIR}/../shared_libs CACHE PATH
+    "Folder with our builds of other projects' libraries, in an x86 and an x64 folder")
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(shared_libs_dir ${MAGGOT_SHARED_LIBS_DIR}/x86)
+else()
+    set(shared_libs_dir ${MAGGOT_SHARED_LIBS_DIR}/x64)
+endif()
+cmake_path(ABSOLUTE_PATH shared_libs_dir BASE_DIRECTORY ${PROJECT_SOURCE_DIR} NORMALIZE)
+list(APPEND CMAKE_PREFIX_PATH ${shared_libs_dir})
+
+find_package(OpenAL CONFIG)
+if(NOT OpenAL_FOUND)
+    message(FATAL_ERROR "OpenAL Soft isn't in ${shared_libs_dir} or anywhere else CMake looks. "
+        "Build it once with\n  cmake -P port/openal/build.cmake\nand configure again. See "
+        "docs/BUILD.md.")
+endif()
+
+# ---------------------------------------------------------------------------
 
 add_subdirectory(port/shasm)        # shader assembler, runs during the build
 add_subdirectory(port/scriptconv)   # script converter, runs during the build

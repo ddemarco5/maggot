@@ -326,16 +326,24 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     target_link_options(ma_win PRIVATE /SAFESEH:NO)
 endif()
 
-# Runtime files that go beside the executable: Bink (movies), OpenAL Soft
-# (sound) and the port's own art. Both DLLs are 32-bit. There is no 64-bit Bink,
-# and no 64-bit OpenAL Soft in the tree yet.
+# Runtime files that go beside the executable: OpenAL Soft (sound), Bink (movies, 32-bit
+# only) and the port's own art.
+#
+# fdx8openal.cpp loads OpenAL at run time, as soft_oal.dll. Under its usual name, OpenAL32.dll,
+# it could get another one that is installed in Windows.
+set_property(TARGET ma_win APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:OpenAL::OpenAL>)
+add_custom_command(TARGET ma_win POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:OpenAL::OpenAL>
+        $<TARGET_FILE_DIR:ma_win>/soft_oal.dll
+    COMMENT "Staging soft_oal.dll"
+    VERBATIM)
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     add_custom_command(TARGET ma_win POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${PROJECT_SOURCE_DIR}/App/pasm2/binkw32.dll
-            ${PROJECT_SOURCE_DIR}/port/openal/bin/Win32/soft_oal.dll
             $<TARGET_FILE_DIR:ma_win>
-        COMMENT "Staging binkw32.dll and soft_oal.dll"
+        COMMENT "Staging binkw32.dll"
         VERBATIM)
 endif()
 add_custom_command(TARGET ma_win POST_BUILD

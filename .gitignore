@@ -7,8 +7,6 @@ QA/
 [Bb]uild/
 x64/
 Win32/
-# ...except the OpenAL Soft DLL the build ships beside the exe
-!port/openal/bin/Win32/
 *.obj
 *.pch
 *.pdb

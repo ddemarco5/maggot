@@ -160,14 +160,13 @@ if(WIN32)
     target_sources(fang2win PRIVATE ${FANG2_WIN_SOURCES})
     target_include_directories(fang2win
         PUBLIC  ${PROJECT_SOURCE_DIR}/port/dx9shim      # stands in for the DX8 SDK headers
-        PRIVATE ${PROJECT_SOURCE_DIR}/Lib/Bink
-                ${PROJECT_SOURCE_DIR}/port/openal/include)
+        PRIVATE ${PROJECT_SOURCE_DIR}/Lib/Bink)
 
     # fdx8loop.cpp and fdx8padio.cpp include MFC headers.
     target_compile_definitions(fang2win PRIVATE _AFXDLL)
 
-    # OpenAL Soft is loaded at run time, so it is not here.
     target_link_libraries(fang2win PRIVATE
+        OpenAL::OpenAL
         d3d9 dinput8 dxguid winmm dsound msacm32 ws2_32)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_link_libraries(fang2win PRIVATE ${PROJECT_SOURCE_DIR}/Lib/Bink/binkw32.lib)

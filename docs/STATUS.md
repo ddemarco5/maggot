@@ -15,7 +15,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
-| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Not started |
+| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Started. [4a, OpenAL Soft](#step-4a), is done (2026-12-31) |
 | 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | Not started |
 
 <a id="step-1-cmake"></a>
@@ -67,7 +67,7 @@ What changed, apart from the maths:
 | Crash logger | Walks 64-bit stacks as well |
 | Movies | The 64-bit build plays none (`dx/fdx8movie2_none.cpp`), because Bink is 32-bit only. The game's own handling of missing movies skips them |
 | Screenshots | The 64-bit build saves TGA, because Intel JPEG is 32-bit only |
-| Sound | The 64-bit build has no OpenAL Soft DLL yet, so it would use DirectSound |
+| Sound | The 64-bit build had no OpenAL Soft DLL, so it used DirectSound until [4a](#step-4a) |
 
 - **The 32-bit build is unchanged where it should be.** Its object files were
   compared with ones built from commit `8533617`. In Release only `gameloop` and
@@ -578,6 +578,38 @@ Only the link options changed. The 32-bit build is the same as before.
   the checkpoint size are the same as before. All four builds have 0 errors.
 - **Not checked:** other levels, driving, the Coliseum, movies started by scripts, and a long play
   session. If the 64-bit build crashes somewhere and the 32-bit one doesn't, suspect a cut pointer.
+
+<a id="step-4a"></a>
+
+### Step 4a: our own OpenAL Soft (2026-12-31)
+
+**Both builds play sound through an OpenAL Soft that we build ourselves.** For the 64-bit build it is
+the first time that it uses OpenAL at all. The ready-made 32-bit DLL is gone from the repository.
+
+| Where | What |
+|---|---|
+| `port/openal/build.cmake` | Builds OpenAL Soft from the unmodified source in `dep_src`. Run once. The [README](../port/openal/README.md) has the details |
+| `shared_libs/x86`, `shared_libs/x64` | Where it installs the headers, the library and the DLL |
+| `CMakeLists.txt` | Finds it with `find_package(OpenAL)`. `shared_libs` is added to the normal search path, after `CMAKE_PREFIX_PATH` |
+| The old headers in `port/openal/` | Gone. They were the same as the ones in `dep_src` |
+
+It is built with the older v143 compiler, because 1.25.2 doesn't compile with v145. No code in the
+game or the engine changed.
+
+- **The DLLs alone:** a test program played the same scene through the old DLL and both new ones, with 24
+  sounds that move, loop, change pitch, pause and stream. In stereo, headphones, 5.1 and 7.1, the 32-bit
+  one gives exactly the same samples as the old one. The 64-bit one differs by at most 0.002 of
+  a 16-bit step.
+- **Same extensions and exported functions** in all three. The new ones need only Windows' own DLLs.
+- **Speed:** up to 50% slower than the old one, which GCC compiled. That is still little: 10 seconds of
+  the slowest mode, headphones, take under 0.4 seconds of one core.
+- **Mines 1:** all four builds start OpenAL and run it with no crash.
+- **The game's sound:** recorded to a file while test copies played the same events, with the old DLL
+  and both new ones. Loudness, balance and pitch match second by second.
+- **Listening:** the maintainer played mines 1 in 64-bit, and it sounds right.
+- **The build:** finds our OpenAL for each width, and another one if `CMAKE_PREFIX_PATH` has it. Without
+  any, or without the source or the toolset, it stops with a message that says what to do.
+- **Not checked:** 5.1, 7.1 and headphones in the game.
 
 <a id="canine-modules"></a>
 

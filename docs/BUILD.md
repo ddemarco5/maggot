@@ -17,6 +17,9 @@ Bink for movies.
 - The source of Pawn 4.2, the script VM. The build looks for it in
   `..\dep_src\pawn-4.2.7707\`, or in the folder that you set `MAGGOT_PAWN_DIR` to.
   Don't change it: [its licence](PORT_PLAN.md#libraries) is more permissive for an unmodified copy.
+- The source of OpenAL Soft 1.25.2, for sound, in `..\dep_src\openal-soft-1.25.2\`. Building
+  it needs **MSVC v143 - VS 2022 C++ x64/x86 build tools** from the
+  Visual Studio Installer, because [it doesn't compile with v145](../port/openal/README.md).
 - Windows 10/11 SDK (d3d9, dsound, dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -33,7 +36,8 @@ any name:
 <parent>\
   maggot\    <- this repository
   assets\    <- mettlearms_xb.mst and the rest of the Xbox files
-  dep_src\   <- source of other projects: pawn-4.2.7707\
+  dep_src\   <- source of other projects: pawn-4.2.7707\, openal-soft-1.25.2\
+  shared_libs\  <- libraries built from them, in x86\ and x64\
   build\     <- created by the build
 ```
 
@@ -45,7 +49,17 @@ has to be unpacked first, for example with extract-xiso.
 Run these from the repository root. Any terminal with `cmake` on the path will
 do.
 
-1. Configure (once; later builds redo it by themselves when needed):
+1. Build OpenAL Soft (once; takes two or three minutes). This installs it for 32-bit and 64-bit in
+   `..\shared_libs\`:
+
+   ```powershell
+   cmake -P port/openal/build.cmake
+   ```
+
+   CMake finds it there as the package `OpenAL`. To use another build of it, set
+   `CMAKE_PREFIX_PATH`, which is searched first.
+
+2. Configure (once; later builds redo it by themselves when needed):
 
    ```powershell
    cmake --preset win32
@@ -54,7 +68,7 @@ do.
    This also writes a solution, `..\build\maggot.slnx`, for working in Visual
    Studio. Don't edit it or its projects: change the `CMakeLists.txt` files.
 
-2. Build (Release to play, Debug to diagnose - FASSERTs and /RTC1 are Debug-only):
+3. Build (Release to play, Debug to diagnose - FASSERTs and /RTC1 are Debug-only):
 
    ```powershell
    cmake --build --preset release
@@ -86,7 +100,7 @@ do.
    `MAGGOT_ASSETS_DIR` to. Without one, it warns and leaves the scripts out, and levels
    then run without them. Once the file is there, run the `cmake --preset` command again.
 
-3. After editing a shader, also run it past the real Direct3D 9 runtime - the
+4. After editing a shader, also run it past the real Direct3D 9 runtime - the
    game creates shaders at startup and a rejected one fails silently:
 
    ```powershell
@@ -96,7 +110,7 @@ do.
    It should report `0/123 shaders failed validation`; a failing vertex shader
    is narrowed to its first rejected instruction.
 
-4. Runtime: `ma_win.exe` finds `..\..\assets\mettlearms_xb.mst` by itself.
+5. Runtime: `ma_win.exe` finds `..\..\assets\mettlearms_xb.mst` by itself.
    Loose `.wvs` streams and movies are read from the master file's directory.
    `ma_win.ini` sits beside the exe; the log is teed to `ma_win.log` (previous
    run kept as `ma_win.prev.log`); crash and hang reports go to `crash.log` /
@@ -122,9 +136,8 @@ cmake --build --preset x64-release
 cmake --build --preset x64-debug
 ```
 
-Output lands in `..\build-x64\<Configuration>\`. No DLLs are copied beside the exe,
-because Bink and the OpenAL Soft in the tree are 32-bit. The build plays no movies,
-uses DirectSound for sound, and saves screenshots as TGA.
+Output lands in `..\build-x64\<Configuration>\`. `soft_oal.dll` is copied beside the exe.
+Bink is 32-bit only, so the build plays no movies, and it saves screenshots as TGA.
 
 Expect about 3,000 warnings here too. C4302, C4311 and C4312 are errors: they mark a
 place that cuts a pointer to 32 bits. If a script needs the object,
@@ -147,6 +160,6 @@ place that cuts a pointer to 32 bits. If a script needs the object,
 - `port\menuart\` - the menu's "Quit Game" art and the script that builds it
 - `port\xbevocab\` - retail-data tools (see [`retail-data-audit.md`](retail-data-audit.md))
 - `port\audio\` - `xbadpcm2wav.pl`, retail audio to .wav
-- `port\openal\` - OpenAL Soft 1.25.2 headers and DLL (see its README)
+- `port\openal\` - builds OpenAL Soft from `dep_src` (see its README)
 - `make_ma.bat` and the `.dsp`/`.vcproj` files under `App\` and `Lib\` are the
   studio's originals and are not used
