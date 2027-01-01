@@ -32,6 +32,7 @@
 #include "wpr_system.h"
 #include "e3menu.h"
 #include "wpr_languageselect.h"
+#include "picturerun.h"	// PC port
 
 //====================
 // private definitions
@@ -451,6 +452,7 @@ static BOOL _BootupWork( void ) {
 			fmath_SetRandomSeed( Timer.SampleTicks() );
 			fmath_RandomFloat();
 		}
+		picturerun_ResetRandom();	// PC port
 #if !FANG_PRODUCTION_BUILD
 		// apply the codes now
 		if( _bNoHudCodeEntered ) {

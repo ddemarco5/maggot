@@ -161,18 +161,63 @@ Expect about 3,000 warnings here too. C4302, C4311 and C4312 are errors: they ma
 place that cuts a pointer to 32 bits. If a script needs the object,
 [give it a handle](STATUS.md#step-3c).
 
+<a id="comparing-pictures"></a>
+
+## Comparing pictures
+
+To see whether a change to the renderer changes what it draws, save pictures before and after, and compare them.
+[`STATUS.md`](STATUS.md#step-5a) has the background. The two tools aren't part of a normal build:
+
+```powershell
+cmake --build --preset x64-release --target rendertest picdiff
+```
+
+They land beside the exe, in `..\build-x64\Release\`, and the commands below are run from there.
+A program makes the folder it saves to, but not the ones above it, so `C:\pictures` has to exist here.
+
+**Test scenes.** Draws each one in a window, and saves it in the folder. `scene=NAME` draws only one.
+
+```powershell
+.\rendertest.exe C:\pictures\scenes1
+```
+
+**The game.** Plays a level without sound and without anyone at the controls, saves pictures, and quits. Mines 1
+takes about 10 seconds.
+
+```powershell
+.\ma_win.exe pictures world=wedmmines01 folder=C:\pictures\mines1 frames=60,300,600
+```
+
+- `world=` is the level's world file, and `folder=` is where the pictures go.
+- `frames=` counts from the level's start, 60 for each second.
+- `camera=X,Y,Z,YAW,PITCH` keeps the camera in one place. `pictures.txt` in the folder has the camera of each
+  picture in this form.
+- The size and the other video settings come from `ma_win.ini`, so they have to be the same for both runs.
+- Compare Release with Release. Debug [lights some things differently](STATUS.md#step-5a).
+
+**Comparing.** Prints how much each picture differs. In the third folder, it puts a PNG for each one that does,
+with both pictures and their difference side by side.
+
+```powershell
+.\picdiff.exe C:\pictures\mines1 C:\pictures\mines2 C:\pictures\difference
+```
+
+`limit=N` ignores differences of up to N out of 255, and `share=N` allows N percent of the pixels to differ. All
+three programs return 0 if all is well, so a script can use them.
+
 ## Project structure
 
 - `CMakeLists.txt` - compiler settings shared by the engine and the game, with
   the reason for each
 - `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\pawn\`, `port\shasm\`,
-  `port\scriptconv\` - one `CMakeLists.txt` each. To add or remove a source
+  `port\scriptconv\`, `port\picdiff\`, `port\rendertest\` - one `CMakeLists.txt` each. To add or remove a source
   file, edit the list in the one it belongs to.
   Windows-only sources are in a list of their own
 - `CMakePresets.json` - the commands above
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until [step 5](PORT_PLAN.md#step-5)
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)
 - `port\scriptconv\` - script converter
+- `port\rendertest\` and `port\picdiff\` - test scenes, and [comparing pictures](#comparing-pictures)
 - `port\pawn\` - builds Pawn from `dep_src`
 - `port\crashlog\` - crash/hang capture
 - `port\menuart\` - the menu's "Quit Game" art and the script that builds it

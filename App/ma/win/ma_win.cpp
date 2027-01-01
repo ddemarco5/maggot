@@ -5,6 +5,7 @@
 #include "ma_win.h"
 #include "ma_winDlg.h"
 #include "fmovie2.h"
+#include "picturerun.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -85,9 +86,22 @@ BOOL CMa_winApp::InitInstance()
 		}
 	}
 
+	// PC port: "pictures" plays a level by itself and saves pictures (picturerun.h)
+	cchar *pszPictureProblem;
+	if( !picturerun_ReadCommandLine( __argc, __argv, &pszPictureProblem ) ) {
+		::MessageBox( NULL, pszPictureProblem, "Picture run", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND );
+		return FALSE;
+	}
+	if( picturerun_IsActive() ) {
+		Mawin_bAutoRun = TRUE;
+		Mawin_bAutoPlay = FALSE;
+		Mawin_bPlayerMode = FALSE;
+	}
+
 	// limit this app to 1 instance, if it is already running bring it forward
+	// PC port: but a picture run can go on beside the game, or beside another run
 	m_hMutex = ::CreateMutex( NULL, TRUE, Mawin_pszExeName );
-	if( GetLastError() == ERROR_ALREADY_EXISTS ) {
+	if( GetLastError() == ERROR_ALREADY_EXISTS && !picturerun_IsActive() ) {
 		CWnd *pPrevWnd = CWnd::GetDesktopWindow()->GetWindow( GW_CHILD );
 		while( pPrevWnd ) {
 			if( ::GetProp( pPrevWnd->GetSafeHwnd(), Mawin_pszExeName )) {
@@ -105,7 +119,8 @@ BOOL CMa_winApp::InitInstance()
 	}
 
 	// PC port: the movies need FFmpeg, which the game doesn't come with.
-	if( cchar *pszProblem = fmovie2_GetProblem() ) {
+	cchar *pszProblem = fmovie2_GetProblem();
+	if( pszProblem && !picturerun_IsActive() ) {
 		::MessageBox( NULL, CString( pszProblem ) + "\n\nThe game will run without movies.", "Movies", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND );
 	}
 
@@ -126,5 +141,6 @@ BOOL CMa_winApp::InitInstance()
 
 int CMa_winApp::ExitInstance() {
 	CloseHandle( m_hMutex );
-	return CWinApp::ExitInstance();
+	const int nExitCode = CWinApp::ExitInstance();
+	return picturerun_IsActive() ? !picturerun_IsDone() : nExitCode;	// PC port
 }

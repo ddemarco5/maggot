@@ -202,6 +202,7 @@ void fang_Init( void ) {
 	Fang_ConfigDefs.fLoop_FrameRateCap = 0.0f;
 	Fang_ConfigDefs.fLoop_FixedTickHz = 60.0f;
 	Fang_ConfigDefs.bLoop_InterpolateTicks = FALSE;
+	Fang_ConfigDefs.bPadio_IgnoreDevices = FALSE;
 	Fang_ConfigDefs.nTex_MaxAnisotropy = 1;
 	Fang_ConfigDefs.fVid_UnitGamma = 0.5f;
 	

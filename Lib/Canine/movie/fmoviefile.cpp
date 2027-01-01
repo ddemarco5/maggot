@@ -190,11 +190,14 @@ void CFMovieFile::Close() {
 	m_Samples.clear();
 	m_nSamplesUsed = 0;
 
-	av_frame_free( &m_pSoundFrame );
-	av_frame_free( &m_pFrame );
-	avcodec_free_context( &m_pSound );
-	avcodec_free_context( &m_pVideo );
-	avformat_close_input( &m_pFormat );
+	// Nothing else is there without this. FFmpeg may be missing then, and calling it would crash.
+	if( m_pFormat ) {
+		av_frame_free( &m_pSoundFrame );
+		av_frame_free( &m_pFrame );
+		avcodec_free_context( &m_pSound );
+		avcodec_free_context( &m_pVideo );
+		avformat_close_input( &m_pFormat );
+	}
 
 	m_nVideoStream = m_nSoundStream = -1;
 	m_nWidth = m_nHeight = m_nChannels = m_nSoundRate = 0;

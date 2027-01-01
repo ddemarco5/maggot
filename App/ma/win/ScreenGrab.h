@@ -36,6 +36,9 @@ extern BOOL screengrab_Init( cchar *pszDirectory );
 extern void screengrab_Shutdown();
 extern BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputType=SCREEN_GRAB_OUTPUT_TYPE_TGA );
 
+// PC port: saves the picture to this file, as TGA.
+extern BOOL screengrab_SaveTga( cchar *pszFullPathName );
+
 #if defined(__cplusplus)
 }
 #endif

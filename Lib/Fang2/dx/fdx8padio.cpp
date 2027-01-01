@@ -1300,7 +1300,7 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 		uSlot = 0;
 
 		// PC port: connected XInput pads take the first port slots.
-		if( _pFcnXInputGetState ) {
+		if( _pFcnXInputGetState && !Fang_ConfigDefs.bPadio_IgnoreDevices ) {
 			DWORD dwNow = GetTickCount();
 			XINPUT_STATE oState;
 
@@ -1337,7 +1337,7 @@ DWORD WINAPI _fpadio_SamplingThread( LPVOID pParam ) {
 
 		// Then DirectInput devices, in enumeration order.
 		for( uIndex = 0; ( uIndex < FPADIO_MAX_DEVICES ) && ( uSlot < FPADIO_MAX_DEVICES ); ++uIndex ) {
-			if( !_aoDevices[ uIndex ].bAcquired ) {
+			if( !_aoDevices[ uIndex ].bAcquired || Fang_ConfigDefs.bPadio_IgnoreDevices ) {
 				continue;
 			}
 

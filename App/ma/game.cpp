@@ -130,6 +130,7 @@
 #include "AI/AiApi.h"
 #include "buttonprompts.h"	// PC port
 #include "pctext.h"	// PC port
+#include "picturerun.h"	// PC port
 
 #define _USE_FDRAW_IN_SCENE_RENDER 1
 
@@ -592,7 +593,7 @@ void game_ControlModeWork() {
 	{
 		static BOOL _bHadFocus = FALSE;	// only a loss after focus was seen counts
 		BOOL bHaveFocus = fdx8vid_HaveFocus();
-		bFocusLost = _bHadFocus && !bHaveFocus;
+		bFocusLost = _bHadFocus && !bHaveFocus && !picturerun_IsActive();
 		_bHadFocus = bHaveFocus;
 	}
 #endif
@@ -978,6 +979,7 @@ BOOL game_Work( void ) {
 	PROTRACK_ENDBLOCK();//  "BarterSysWork"
 
 	PROTRACK_BEGINBLOCK("Camera");
+		picturerun_HoldCamera();	// PC port
 		gamecam_Work();
 	PROTRACK_ENDBLOCK();// "Camera"
 

@@ -96,6 +96,8 @@ static void _Reset();
 static cchar *_CreateFullFileName( BOOL bSingle );
 static BOOL _SaveAsJPEG( cchar *pszPathName, u8 *pn24BitImageData );
 static void _ConvertToJpegFilename( void );
+static void _MakeDiskImage( void );
+static BOOL _SaveAsTGA( cchar *pszPathName );
 
 //=================
 // public functions
@@ -202,9 +204,6 @@ void screengrab_Shutdown() {
 }
 
 BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputType/*=SCREEN_GRAB_OUTPUT_TYPE_TGA*/ ) {
-	FILE *pFile;
-	u32 i;
-	char *pSrc, *pDest;
 	BOOL bReturnVal;
 	
 	if( !_bSystemReady ) {
@@ -237,6 +236,42 @@ BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputTy
 		_nSFileNum++;
 	}
 	// create our memory image
+	_MakeDiskImage();
+	
+	switch( nOutputType ) {
+
+	case SCREEN_GRAB_OUTPUT_TYPE_TGA:
+		// write out a tga file
+		bReturnVal = _SaveAsTGA( _pszFullFileName );
+		break;
+
+	case SCREEN_GRAB_OUTPUT_TYPE_JPEG:
+		// write out a jpeg file
+		_ConvertToJpegFilename();
+		bReturnVal = _SaveAsJPEG( _pszFullFileName, (u8 *)_pDiskImage );
+		break;
+	}
+
+	return bReturnVal;
+}
+
+// PC port: for picture runs (picturerun.h)
+BOOL screengrab_SaveTga( cchar *pszFullPathName ) {
+	if( !_bSystemReady || !fvid_ScreenGrab( _pImageBuffer, _nImageBufferBytes ) ) {
+		return FALSE;
+	}
+	_MakeDiskImage();
+	return _SaveAsTGA( pszFullPathName );
+}
+
+//==================
+// private functions
+
+// Turns the 32-bit _pImageBuffer into the 24-bit _pDiskImage.
+static void _MakeDiskImage( void ) {
+	u32 i;
+	char *pSrc, *pDest;
+
 	pDest = _pDiskImage;
 	pSrc = _pImageBuffer;
 	for( i=0; i < _nImageBufferBytes; i+=4 ) {
@@ -253,37 +288,22 @@ BOOL screengrab_CaptureTheScreen( BOOL bSingle, ScreenGrabOutputType_e nOutputTy
 		pDest++;
 		pSrc += 2;// advance past alpha as well		
 	}
-	
-	switch( nOutputType ) {
-
-	case SCREEN_GRAB_OUTPUT_TYPE_TGA:
-		// write out a tga file
-		pFile = fopen( _pszFullFileName, "wb" );
-		if( !pFile ) {
-			return FALSE;
-		}
-		// write out our file to disk
-		fwrite( &_TGAHeader, _TGA_HEADER_SIZE_IN_BYTES, 1, pFile );
-		fwrite( _pDiskImage, _nNumPixelBytes, 1, pFile );
-		fwrite( &_TGAFooter, _TGA_FOOTER_SIZE_IN_BYTES, 1, pFile );
-
-		fclose( pFile );
-
-		bReturnVal = TRUE;
-		break;
-
-	case SCREEN_GRAB_OUTPUT_TYPE_JPEG:
-		// write out a jpeg file
-		_ConvertToJpegFilename();
-		bReturnVal = _SaveAsJPEG( _pszFullFileName, (u8 *)_pDiskImage );
-		break;
-	}
-
-	return bReturnVal;
 }
 
-//==================
-// private functions
+static BOOL _SaveAsTGA( cchar *pszPathName ) {
+	FILE *pFile;
+	BOOL bOK;
+
+	pFile = fopen( pszPathName, "wb" );
+	if( !pFile ) {
+		return FALSE;
+	}
+	// write out our file to disk
+	bOK = fwrite( &_TGAHeader, _TGA_HEADER_SIZE_IN_BYTES, 1, pFile ) == 1;
+	bOK = fwrite( _pDiskImage, _nNumPixelBytes, 1, pFile ) == 1 && bOK;
+	bOK = fwrite( &_TGAFooter, _TGA_FOOTER_SIZE_IN_BYTES, 1, pFile ) == 1 && bOK;
+	return fclose( pFile ) == 0 && bOK;
+}
 
 static void _Reset() {
 	_bSystemReady = FALSE;

@@ -185,6 +185,7 @@ set(MA_SOURCES
     MuzzleFlash.cpp
     PauseScreen.cpp
     PickLevel.cpp
+    picturerun.cpp
     player.cpp
     potmark.cpp
     ProTrack.cpp

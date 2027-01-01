@@ -519,6 +519,7 @@ typedef struct {
 	u32 nText_MaxCharsPerPrintf;			// The character buffer size used when processing ftext_printf()'s
 
 	u32 nPadio_MaxSamplesPerSec;			// The maximum number of samples polled from the input devices per second
+	BOOL bPadio_IgnoreDevices;				// PC port: TRUE = nobody touches the controls, whatever the devices say (picture runs)
 
 	u32 nShadow_ResolutionScale;			// PC port: shadow map size multiplier (1 = Xbox sizes, 2, 4, 8 or 16)
 	f32 fShadow_DistanceScale;				// PC port: how far shadows are kept, times the Xbox distances (1 = Xbox)

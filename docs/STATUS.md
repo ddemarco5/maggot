@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | Not started |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a). Next: [5b](PORT_PLAN.md#step-5b) |
 
 <a id="step-1-cmake"></a>
 
@@ -716,6 +716,47 @@ What was checked:
 - **The exe** no longer loads `dsound.dll` or `msacm32.dll`, in both widths.
 - **Listening:** the maintainer played mines 1 in 64-bit, and it sounds good.
 - **Not checked:** headphones, 5.1 and 7.1, and other levels without sound.
+
+<a id="step-5a"></a>
+
+### Step 5a: pictures to compare (2026-12-31)
+
+**Direct3D 9 draws the same pictures each time, to the last pixel.** That holds for 13 test scenes and for mines
+1, and also between the 32-bit and the 64-bit build. So any difference that Vulkan shows later comes from Vulkan.
+
+[BUILD.md](BUILD.md#comparing-pictures) says how to use the three tools:
+
+| Tool | What it does |
+|---|---|
+| `port/rendertest` | Draws fixed scenes with the engine alone, without the game. Nine need no retail data. Four have retail text and meshes, and are skipped without it |
+| `ma_win.exe pictures` (`App/ma/picturerun.cpp`) | Plays a level by itself, saves pictures of it, and quits |
+| `port/picdiff` | Compares two folders of pictures |
+
+**A picture run is the same each time** because the time step is 1/60 second whatever the clock says, the random
+numbers start over when the level does, and the pads, keyboard and mouse are ignored. Sound is off. It reads the
+settings in `ma_win.ini`, and doesn't change them.
+
+Found on the way, and fixed:
+
+- **Without FFmpeg, the game crashed when it quit.** It closed a movie that was never opened, with a function in a
+  DLL that isn't there.
+- **Stencil operations in `fdraw` did something else than their names say**, such as zero instead of replace: the
+  wrong table was used. It is a bug of the original engine. Nothing in the game uses them, only the test scene.
+
+What was checked:
+
+- **Mines 1, twice in each width:** frames 1, 2, 60, 300, 600 and 1800 are identical, and the same in 32-bit as in
+  64-bit. So are two 64-bit runs with the camera in another place.
+- **The scenes, twice in 64-bit and once in 32-bit:** all 13 are identical.
+- **One blend mode changed on purpose** (`LERP_WITH_ALPHA_OPAQUE`): `picdiff` reported the scenes that use it, and
+  mines 1, where only the HUD changed. The text scene missed it at first, because its background was black. It now
+  has stripes behind it, and reports it too. The blend mode is back as it was.
+- **A normal start** of the 64-bit game still gets to mines 1.
+- **64-bit Debug:** the scenes are the same as in Release. Mines 1 is the same in each Debug run, but **not the
+  same as in Release**: a pile of rocks and a fence get less light, by up to 62 out of 255. The cause isn't known.
+  Until it is, compare Debug only with Debug.
+- **Not checked:** other levels, MSAA, and another graphics card. The player stands still in a picture run, so
+  nobody shoots. The scenes have no liquids, shadows, fog or lightmaps yet: the pieces that need them add them.
 
 <a id="screenshots"></a>
 

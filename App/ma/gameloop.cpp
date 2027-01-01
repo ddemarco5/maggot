@@ -151,6 +151,7 @@ extern "C" void crashlog_Pet( void );	// PC port: hang watchdog (port/crashlog)
 #include "botsnarq.h"
 #include "edebris.h"
 #include "difficulty.h"
+#include "picturerun.h"	// PC port
 
 
 //====================
@@ -1060,6 +1061,8 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 
 	PROTRACK_WORK();
 
+	picturerun_BeginFrame();	// PC port
+
 	// PC port: game work runs once per fixed tick (floop.h), so it always steps
 	// 1/60 s as on the Xbox however fast frames are drawn; drawing follows once.
 	u32 nTick;
@@ -1163,7 +1166,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 
 	fperf_ModuleUpdate();
  
-	return TRUE;
+	return picturerun_EndFrame();	// PC port
 }
 
 #if FANG_PLATFORM_WIN

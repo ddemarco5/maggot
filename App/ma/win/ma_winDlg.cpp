@@ -24,6 +24,7 @@
 #include "fRenderSort.h"
 #include "flight.h"
 #include "Game.h"
+#include "picturerun.h"	// PC port
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -461,6 +462,10 @@ BOOL CMa_winDlg::OnInitDialog()
 	Fang_ConfigDefs.fVid_UnitGamma = CSettings::GetCurrent().GetUnitGamma();	// PC port: [VIDEO] BRIGHTNESS
 	Fang_ConfigDefs.fLoop_FixedTickHz = ( CSettings::GetCurrent().GetGameTiming() == 2 ) ? 0.0f : 60.0f;	// PC port: [VIDEO] GAME TIMING
 	Fang_ConfigDefs.bLoop_InterpolateTicks = ( CSettings::GetCurrent().GetGameTiming() == 0 );
+	Fang_ConfigDefs.bPadio_IgnoreDevices = picturerun_IsActive();	// PC port
+	if( picturerun_IsActive() ) {
+		Fang_ConfigDefs.fLoop_FrameRateCap = 0.0f;	// the time step is fixed, so it can go as fast as it likes
+	}
 	Fang_ConfigDefs.nAMem_FastAuxiliaryMemoryBytes = 4048000;
 	Fang_ConfigDefs.bCheckPoint_StartupSystem = TRUE;
 	Fang_ConfigDefs.nText_MaxCharsPerFrame = 550;
@@ -794,7 +799,7 @@ void CMa_winDlg::OnButtonRun() {
 
 	if( !m_bRunning ) {
 		// Start up...
-		if( m_sInputFilename.IsEmpty() && !Mawin_bAutoPlay ) {	// PC port: the retail front end needs no world file
+		if( m_sInputFilename.IsEmpty() && !Mawin_bAutoPlay && !picturerun_IsActive() ) {	// PC port: the retail front end needs no world file
 			// no file selected, bring the window forward and then warn
 			WINDOWPLACEMENT WinPlacement;
 			GetWindowPlacement( &WinPlacement );
@@ -855,6 +860,19 @@ void CMa_winDlg::OnButtonRun() {
 		GameloopParms.bShowEntityInfo = m_bShowEntityInfo;
 		GameloopParms.bDemoLaunched = FALSE;
 		GameloopParms.uTimeoutInterval = 0;
+
+		// PC port: a picture run is the same each time, and leaves the settings alone (picturerun.h)
+		if( picturerun_IsActive() ) {
+			GameloopParms.bSkipLevelSelect = TRUE;
+			GameloopParms.pszInputFilename = picturerun_GetWorldName();
+			GameloopParms.nAnimPlaybackRate = GAMELOOP_ANIM_PLAYBACK_60FPS;
+			GameloopParms.bInstallAudio = FALSE;
+			GameloopParms.bViewBounds = FALSE;
+			GameloopParms.bShowFPS = FALSE;
+			GameloopParms.bDrawScreenSafeArea = FALSE;
+			GameloopParms.bShowEntityInfo = FALSE;
+			GameloopParms.bDebugAI = FALSE;
+		}
 		//
 		///////////////////////////////////////////////
 

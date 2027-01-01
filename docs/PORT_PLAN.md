@@ -440,7 +440,11 @@ They are in order, with some room: 5f can come any time after 5e, and 5k to 5n i
 
 <a id="step-5a"></a>
 
-**5a: pictures to compare.** The three tools [above](#step-5-testing), with the Direct3D 9 renderer only. The
+**5a: pictures to compare. Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5a). Two runs of Direct3D 9 are
+identical, so there is no noise, and every difference that Vulkan shows is a real one. Compare Release builds:
+Debug lights two things in mines 1 differently, and the cause isn't known yet.
+
+The three tools [above](#step-5-testing), with the Direct3D 9 renderer only. The
 launcher seeds the random numbers from the clock, and there is a fixed time step in the engine that the picture
 run can use.
 *Test:* two runs of the scenes and of mines 1 give the same pictures. If mines 1 doesn't, find out why, or limit
@@ -596,7 +600,7 @@ Xbox versions of the shaders, about 76 of which differ from the PC ones.
 
 | Risk | What we do about it |
 |---|---|
-| The game isn't repeatable enough to compare pictures | 5a finds out first. The test scenes don't depend on it |
+| The game isn't repeatable enough to compare pictures | It is: 5a found mines 1 identical in each run. Other levels are found out as they are used |
 | Flicker or missing light where passes need equal depth | One shared position function. Tested in 5h, and again with MSAA in 5o |
 | The old pixel shaders clamp in ways that the documentation doesn't settle, such as before or after colours are interpolated | Scenes with values that are too bright, in 5g and 5l. The old picture decides |
 | It only works on NVIDIA | Validation layers in every piece, and another GPU in 5p. A short test on one after 5h would show trouble sooner |

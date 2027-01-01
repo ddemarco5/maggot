@@ -506,7 +506,7 @@ BOOL fkbm_SamplePad( f32 *pafInputValues ) {
 	for( i = 0; i < FPADIO_MAX_INPUTS; ++i ) {
 		pafInputValues[ i ] = 0.0f;
 	}
-	if( !_bInstalled ) {
+	if( !_bInstalled || Fang_ConfigDefs.bPadio_IgnoreDevices ) {
 		return FALSE;
 	}
 
@@ -588,7 +588,7 @@ void fkbm_BeginFrame( void ) {
 	LONG lDX = InterlockedExchange( &_lMouseDX, 0 );
 	LONG lDY = InterlockedExchange( &_lMouseDY, 0 );
 
-	if( !_bInstalled ) {
+	if( !_bInstalled || Fang_ConfigDefs.bPadio_IgnoreDevices ) {
 		_fFrameYawRads = _fFramePitchRads = 0.0f;
 		return;
 	}

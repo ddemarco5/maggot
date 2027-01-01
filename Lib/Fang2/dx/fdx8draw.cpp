@@ -674,9 +674,11 @@ void fdx8draw_Stencil_SetMode( FDrawStencilTest_e nStencilTest, u32 nReference, 
 		// Enable the stencil buffer...
 		fdx8_SetRenderState_STENCILENABLE( TRUE );
 		fdx8_SetRenderState_STENCILFUNC( (D3DCMPFUNC)_aMap_StencilTest_D3DSTENCILFUNC[nStencilTest].nD3DValue );
-		fdx8_SetRenderState_STENCILFAIL( (D3DSTENCILOP)_aMap_StencilTest_D3DSTENCILFUNC[nStencilFailOp].nD3DValue );
-		fdx8_SetRenderState_STENCILZFAIL( (D3DSTENCILOP)_aMap_StencilTest_D3DSTENCILFUNC[nDepthFailOp].nD3DValue );
-		fdx8_SetRenderState_STENCILPASS( (D3DSTENCILOP)_aMap_StencilTest_D3DSTENCILFUNC[nDepthPassOp].nD3DValue );
+		// PC port: these used the table of tests, so each operation was another one. The game has no
+		// stencil operations in fdraw, only port/rendertest does.
+		fdx8_SetRenderState_STENCILFAIL( (D3DSTENCILOP)_aMap_StencilTest_D3DSTENCILOP[nStencilFailOp].nD3DValue );
+		fdx8_SetRenderState_STENCILZFAIL( (D3DSTENCILOP)_aMap_StencilTest_D3DSTENCILOP[nDepthFailOp].nD3DValue );
+		fdx8_SetRenderState_STENCILPASS( (D3DSTENCILOP)_aMap_StencilTest_D3DSTENCILOP[nDepthPassOp].nD3DValue );
 		fdx8_SetRenderState_STENCILREF( nReference );
 		fdx8_SetRenderState_STENCILMASK( nTestMask );
 		fdx8_SetRenderState_STENCILWRITEMASK( nWriteMask );
