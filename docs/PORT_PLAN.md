@@ -148,7 +148,8 @@ DLL that is 32-bit only.
 
 What is left to do:
 
-1. **Add a 64-bit OpenAL Soft** in step 2. Look first in
+1. **Add a 64-bit OpenAL Soft.** Not scheduled yet; until then the 64-bit build
+   falls back to DirectSound. Look first in
    `openal-soft-1.25.2-bin.zip`, the release our 32-bit DLL came from; whether it
    also holds a 64-bit one has not been checked. If not, build it from source.
    Keep it as a separate DLL, which also suits its LGPL licence.
@@ -197,7 +198,7 @@ Which build to use:
   the [project's checklist](https://ffmpeg.org/legal.html) when distributing.
 - **Source:** FFmpeg ships source only, and links to third-party Windows builds.
   Our own build with just the Bink parts would be far smaller. Either way we need
-  32-bit as well as 64-bit if this swap is to be tested before the move to x64.
+  32-bit as well as 64-bit, to compare it with Bink, which is 32-bit only.
 
 ### Scripts: Pawn
 
@@ -208,157 +209,23 @@ linking. The plan for it is in [step 3](#pawn).
 
 ## Step 1: compile with CMake
 
-**State:** done on 2026-12-31. [`STATUS.md`](STATUS.md#step-1-cmake) has what was
-checked. The old projects and scripts named below have been removed.
-
-Reproduce the inherited 32-bit build first and change nothing else, so any difference
-is the build system's fault.
-
-**To carry over** (settings live in `port/projgen/genvcx.ps1` and
-`regen.ps1`):
-
-- Three targets: `smallamx` (3 sources, static), `fang2win` (136, static) and
-  `ma_win` (282, MFC executable). The `*_src.txt` lists in `port/projgen/` are
-  the source of truth for what is compiled; much of `App/` and `Lib/` is not.
-- Compiler settings the 2003 code relies on: conformance mode off,
-  `/Zc:wchar_t-`, multi-byte character set, exceptions off, MFC as a DLL
-  (`_AFXDLL`), and the `_FANGDEF_*` defines.
-- The language standard. The old projects set none, so they got MSVC's C++14
-  default. Set that explicitly, per target, so Canine can use C++23 later.
-- `/SAFESEH:NO`, because the bundled Bink and Intel JPEG libraries have no
-  SAFESEH data. It applies to 32-bit only.
-- Shader generation as a build step: compile `port/shasm/shasm.cpp` as a host
-  tool, then assemble 68 pixel and 55 vertex shaders. In the old build this is a
-  separate script with the VS2022 Community path written into it.
-- Staging `binkw32.dll`, `soft_oal.dll` and `data\quitword.tga` beside the
-  executable.
-
-**For cross-platform use later:** keep Windows-only sources, libraries and
-flags in clearly separated blocks. A non-Windows build cannot link until the
-pieces under [After step 4](#after-step-4) are replaced, so it is not part of
-this step.
-
-**Canine is not part of this step.** Its target is added with its first module,
-in step 2. Just don't build in anything that assumes one engine library.
-
-**Done when:** a clean checkout configures, builds and links Debug and Release
-through CMake alone, and the result runs like the old build. Then `msvc/` and
-`port/projgen/` can go.
+**Done** (2026-12-31). See [STATUS.md](STATUS.md#step-1-cmake).
 
 ## Step 2: compile as 64-bit
 
-Compiling is only half of it. Casting a pointer through `u32` is a warning
-(C4311, C4312), not an error, so code can build cleanly and then crash. Treat
-this as two milestones: **2a** it compiles and links, **2b** it runs.
+**Done** (2026-12-31). See STATUS.md:
 
-This step is only about getting the game running as a 64-bit program. The script VM
-keeps its 32-bit cells until [step 3](#pawn), which the [2 GB limit](#2gb-limit)
-should make possible.
-
-This is where Canine starts. For each blocker below, use the table in
-[When code moves to Canine](#when-code-moves-to-canine) to decide between a fix
-in place and a rewrite.
-
-**Swap modules while the build is still 32-bit.** Loaders that separate disc and
-memory layouts and maths without assembly both work in a 32-bit build too. Each
-swap can then be checked against the reference build on its own, before the switch
-to x64 changes everything at once.
-
-### In the way of compiling and linking (2a)
-
-**State:** done on 2026-12-31. [`STATUS.md`](STATUS.md#step-2a) has what changed and
-what was checked. The stand-ins below stay until their replacements arrive.
-
-| What | Where |
-|---|---|
-| Inline `__asm`, which MSVC does not support for x64 | Gone. The maths and CPU detection are in Canine, and the timer uses an intrinsic |
-| Crash logger read 32-bit registers | Fixed in `port/crashlog/crashlog.cpp` |
-| Bink, 32-bit only: movies | `Lib/Bink/binkw32.lib`, used by `fdx8movie2.cpp`. In 64-bit, `fdx8movie2_none.cpp` stands in and plays nothing, until [FFmpeg](#libraries) in Canine replaces both |
-| Intel JPEG, 32-bit only: screenshots | `App/ma/win/ijl15l.lib`, used by `ScreenGrab.cpp`. 64-bit saves TGA instead |
-| OpenAL Soft DLL is the Win32 build | `port/openal/`. Loaded at run time, so it does not block linking, but sound falls back to DirectSound until a [64-bit DLL](#libraries) is added |
-
-### In the way of running (2b)
-
-**Retail data files contain 32-bit pointers.** Compiled assets are the
-engine's in-memory structs, saved from a 32-bit build. The loaders cast the
-file onto a C++ struct and turn stored offsets into pointers in place. With
-8-byte pointers those structs change size and stop matching the disc. Seen so
-far in:
-
-- meshes (`fdx8load.cpp`), worlds (`Fworld.cpp`), shader registers
-  (`fshaders.cpp`)
-- animation and camera animation (`fanim.cpp`, `fcamanim.cpp`)
-- game data tables (`fgamedata.cpp`), sound effects (`fsndfx.cpp`)
-- visibility data (`fvis.cpp`), fonts (`ftext.cpp`)
-- the AI graph (`App/ma/Ai/AIGraph.cpp`)
-
-The engine loaders go to Canine. The AI graph is game code, so it is fixed
-where it is, in the same way. Canine only describes and checks its file.
-
-**Game data tables assumed structs have no gaps.** Fixed in
-[piece 2](STATUS.md#step-2b-2). 90 tables in the game describe a struct field by
-field, and `fgamedata.cpp` wrote the fields back to back. In 64-bit the compiler
-leaves gaps so that pointers sit on 8-byte addresses, and the copying code now leaves
-the same ones. A new table needs `sizeof` of the real type for each pointer, and
-`FGAMEDATA_FLAGS_STRUCT_END` on the last field of a struct inside the struct.
-
-**General pointer arithmetic through `u32`**, notably in `flinklist.cpp`,
-`fang.cpp`, `fheap.cpp` and the collision code. Many of these are simple fixes
-in place.
-
-**`long` is 64-bit on 64-bit Linux and macOS** but not on Windows.
-`fangtypes.h` defines `cu32` and `cs32` as `long`, which will be wrong there.
-
-<a id="2b-pieces"></a>
-
-#### The pieces
-
-2b is done in eight pieces, with the third split in two, roughly in the order the game
-needs them as it starts. Each is reviewed and committed on its own.
-
-| # | Piece | Main files | State |
-|---|---|---|---|
-| 1 | The [2 GB limit](#2gb-limit), the shared file reader in Canine, textures and fonts | `CMakeLists.txt`, `dx/fdx8tex.cpp`, `ftext.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-1) |
-| 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-2) |
-| 3a | Meshes, and the collision data in them | Canine's `mesh/fmeshload.cpp`, `dx/fdx8load.cpp`, `fshaders.cpp`, `fRenderSort.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-3a) |
-| 3b | Shader registers. They held pointers in 32-bit slots, so the slots had to widen. Also [moves to Canine](#3b-moves) | Canine's `mesh/fmeshreg.cpp`, `fsh.h`, `dx/fdx8sh.cpp`, `Fmesh.cpp` | Done after piece 7, awaiting review. See [STATUS.md](STATUS.md#step-2b-3b) |
-| 4 | Animations and camera animations | Canine's `anim/fanimload.cpp`, `fanim.cpp`, `fcamanim.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-4) |
-| 5 | World and visibility data | Canine's `world/fworldload.cpp`, `fresload.cpp`, `Fworld.cpp`, `fvis.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-5) |
-| 6 | Sound banks, sound effects and particles | Canine's `sound/fsndfxload.cpp` and `particle/fparticleload.cpp`, `dx/fdx8audio.cpp`, `fsndfx.cpp`, `fparticle.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-6) |
-| 7 | AI pathfinding data. A level should mostly run from here | Canine's `disc/fdisc_aigraph.cpp`, `App/ma/Ai/AIGraph.cpp`, `AIMain.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-7) |
-| 8 | Pointers cut to 32 bits: about 1,230 lines in 124 files, so several commits. The script natives' casts wait for [step 3](#pawn). Also the heap's default alignment, which is 4 bytes | Throughout | Next |
-
-More may turn up as the game gets further.
-
-<a id="3b-moves"></a>
-
-**Moved to Canine in piece 3b.** Piece 3a had left new code in Fang2's `fshaders.cpp`,
-which checks a mesh file's shader registers and builds what they refer to. It is now in
-Canine's `mesh/fmeshreg.cpp`, with what `dx/fdx8load.cpp` did with registers, textures and
-material hashes, rewritten. The Direct3D buffers are still to follow. The TODO in
-`fmeshload.cpp` lists them.
-
-**How the loaders are fixed (pieces 1 to 7).** Canine describes each file's layout
-as it is on disc, with 4-byte offsets where the old structs had pointers, and
-reads it with bounds checks. The loader then fills Fang2's existing struct from
-that instead of treating the file as the struct. Where that takes much new code, as for
-meshes, it goes in Canine too, and the old Fang2 file keeps the rest until it is
-rewritten there. The 32-bit build uses the same
-code, so old and new loading can be compared there on retail's data. The AI graph
-is game code and is fixed in `App/ma`.
-
-<a id="2gb-limit"></a>
-
-**The 2 GB limit is temporary.** The 64-bit game is linked with
-`/LARGEADDRESSAWARE:NO`, which keeps all of its memory below 2 GB, where a pointer
-cut to 32 bits still works. Without it the game crashes in its first memory
-allocation, before any loader runs. It hides the cut pointers rather than fixing
-them, so new code must not rely on it. It stays until the end of
-[step 3](#pawn): even with every other cut pointer fixed, scripts still hold
-objects in 32-bit cells.
-
-**Done when:** the x64 build loads retail data and plays level 1 like the
-32-bit build, with the 2 GB limit still on.
+- **2a, it compiles and links:** [what changed](STATUS.md#step-2a)
+- **2b, it runs**, in eight pieces:
+  - 1: [textures and fonts](STATUS.md#step-2b-1)
+  - 2: [game data tables](STATUS.md#step-2b-2)
+  - 3a: [meshes and collision](STATUS.md#step-2b-3a)
+  - 3b: [shader registers](STATUS.md#step-2b-3b)
+  - 4: [animations](STATUS.md#step-2b-4)
+  - 5: [levels](STATUS.md#step-2b-5)
+  - 6: [sounds and particles](STATUS.md#step-2b-6)
+  - 7: [AI path data](STATUS.md#step-2b-7)
+  - 8: [cut pointers](STATUS.md#step-2b-8)
 
 <a id="pawn"></a>
 
@@ -436,6 +303,15 @@ keeps jumps relative. The second is still ours to fix. The handle table goes in
 Canine; the natives in `App/ma` stay there and switch from casts to handles.
 Retail's files on disc stay as they are.
 
+<a id="2gb-limit"></a>
+
+### The 2 GB limit
+
+**The 2 GB limit is temporary.** The 64-bit game is linked with
+`/LARGEADDRESSAWARE:NO`, which keeps all of its memory below 2 GB, where a pointer
+cut to 32 bits still works. As far as we know, only the script cells still need that. The limit
+hides cut pointers rather than fixing them, so new code must not rely on it.
+
 ## Step 4: DX8 -> Vulkan shim
 
 The engine is written against the DirectX 8 API. Today `port/dx9shim/` maps
@@ -483,7 +359,8 @@ the shell is game code.
 | Win32 window, keyboard and mouse, timing, files and saves | `Lib/Fang2/dx/fdx8*.cpp` | |
 | DirectInput and XInput | `fdx8padio.cpp` | |
 | DirectSound | `fdx8audio.cpp` | OpenAL Soft already covers sound output; this is the fallback. Can go once movies no longer use it |
-| Bink | `fdx8movie2.cpp` | Goes in step 2 if FFmpeg replaces it there |
+| Bink | `fdx8movie2.cpp` | 32-bit only, so the 64-bit build plays no movies until [FFmpeg](#libraries) replaces it |
+| `long` | `fangtypes.h` | `cu32` and `cs32` are `long`, which is 64-bit on 64-bit Linux and macOS |
 | File names | Throughout | Includes use backslashes and inconsistent case (`Ai\`, `AI\`), which fail on case-sensitive systems |
 
 The inherited game-side work, such as levels past the third and retail data

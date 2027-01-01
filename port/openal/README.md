@@ -6,8 +6,8 @@ DirectSound path is still there as the fallback and the "Classic" option, but
 it is part of the legacy backend this fork is moving away from.
 
 **64-bit:** the DLL here is the 32-bit build, which a 64-bit `ma_win.exe` cannot
-load. Step 2 of [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md) needs the 64-bit
-`soft_oal.dll` added, with its hash in the table below. Until then a 64-bit
+load. [`docs/PORT_PLAN.md`](../../docs/PORT_PLAN.md#libraries) has the 64-bit
+`soft_oal.dll` as still to be added, with its hash in the table below. Until then a 64-bit
 build falls back to DirectSound.
 
 1.25.2 was still the latest stable release when last checked, on 2026-12-31.

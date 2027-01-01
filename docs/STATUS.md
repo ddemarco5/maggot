@@ -6,14 +6,14 @@ holds the goals and the steps; this file holds where things actually stand.
 ## Where the fork stands
 
 Forked from metal-arms-pc at `ae8acae`. The build is now CMake with Visual
-Studio 2026, and Canine has replaced the maths and the CPU detection. Everything
-else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
-64-bit, and **only the 32-bit build is meant to be run**.
+Studio 2026, and Canine has replaced [some of the engine](#canine-modules). The rest
+is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **The
+32-bit build is the reference**; the 64-bit one has no movies yet.
 
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6) and [7](#step-2b-7) are done, [3b](#step-2b-3b) is done and awaiting review. That leaves 8 |
+| 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
@@ -126,7 +126,7 @@ this. Both then crashed loading the first mesh, which is [piece 3a](#step-2b-3a)
 | Startup check | `ffile.cpp` no longer refuses 8-byte pointers. File handles are only indexes, so nothing there depended on it |
 | Game data | The layout is described in `disc/fdisc_gamedata.h`. A file is checked once and then read where it is, without changing its offsets into pointers. The same goes for the game data inside world files |
 | Handles | File and table handles are as wide as a pointer |
-| Gaps between fields | Before a field that stores a pointer, `fgamedata.cpp` moves on to the next address a pointer can sit on. The new flag `FGAMEDATA_FLAGS_STRUCT_END` marks the end of a struct inside the struct, where the compiler can leave a gap too. Neither does anything in 32-bit |
+| Gaps between fields | Before a field that stores a pointer, `fgamedata.cpp` moves on to the next address a pointer can sit on. The new flag `FGAMEDATA_FLAGS_STRUCT_END` marks the end of a struct inside the struct, where the compiler can leave a gap too. Neither does anything in 32-bit. A new table needs that flag, and `sizeof` of the real type for each pointer |
 | Tables that didn't fit in 64-bit | Pointer sizes written as 4 bytes: `edetpackdrop.cpp`, `collectable.cpp` and `weapon_laser.cpp`, whose raw 4-byte slots are now a struct. A struct inside a struct: `eproj.h` (Corrosive's rockets) and `botpart.cpp` |
 | Field counts | `MG_HoldYourGround.cpp` and `BotTalkCsvFlags.h` divided a struct's size by 4 to count its fields. The counts are now written out, and checked in the 32-bit build |
 | Damaged files | Game data that is cut short or refers to something it doesn't have now fails to load. Data inside a world file is checked against the size it gives for itself |
@@ -344,12 +344,11 @@ which both still work because of the [2 GB limit](PORT_PLAN.md#2gb-limit).
 
 <a id="step-2b-3b"></a>
 
-### Step 2b, piece 3b: shader registers (2026-12-31, awaiting review)
+### Step 2b, piece 3b: shader registers (2026-12-31)
 
 **No shader register holds a cut pointer any more.** A register is a number, a colour or a
 texture that a material passes to its shader, and it was 32 bits wide whatever it held. That
-only worked in 64-bit because of the [2 GB limit](PORT_PLAN.md#2gb-limit). Piece 8 is what's
-left of 2b.
+only worked in 64-bit because of the [2 GB limit](PORT_PLAN.md#2gb-limit).
 
 | What | Change |
 |---|---|
@@ -382,13 +381,54 @@ left of 2b.
   own lightmaps. None crashed. The 32-bit and 64-bit logs are the same, apart from numbers and
   the two missing libraries. On screen the runs looked right.
 - **Builds:** all four, 0 errors, no warnings from the new files.
-- **Not checked:** drawing with registers above 4 GB, because the game itself can't run there
-  yet. Comparing pictures across
-  many levels waits until the Vulkan renderer.
+- **Not checked:** drawing with registers above 4 GB, which [piece 8](#step-2b-8) did on
+  mines 1. Comparing pictures across many levels waits until the Vulkan renderer.
 
 Not fixed: an object's own lightmaps can have lights too, and `SetLightmaps` stores the
 number of one where `fdx8sh.cpp` expects a pointer. All 427 such objects in retail have one
 lightmap without a light.
+
+<a id="step-2b-8"></a>
+
+### Step 2b, piece 8: cut pointers (2026-12-31)
+
+**Outside the scripts, no pointer is known to be cut to 32 bits any more.** This is the last
+piece of 2b. The [2 GB limit](PORT_PLAN.md#2gb-limit) stays on until the end of step 3,
+because scripts still hold game objects in 32-bit cells.
+
+| What | Change |
+|---|---|
+| Casts | Pointers that went through `u32` or `s32` go through `uintptr_t`, in the engine and the game. `uintptr_t` comes from `<stddef.h>`, which `fangtypes.h` now includes |
+| Handles | Handles that are really pointers are `uintptr_t`: sound banks and waves, text areas, cutscenes and muzzle flash groups. `faudio_IsValidBankHandle` and `faudio_IsValidWaveHandle` also compared only half of one |
+| Heap | `fheap.cpp` and `fres.cpp` keep addresses as `uintptr_t`. Memory is aligned to the size of a pointer by default, which was always 4 bytes |
+| Alignment macros | `FMATH_BYTE_ALIGN_UP` and `_DOWN` cleared the top half of an address when the alignment was a 32-bit variable |
+| Checkpoints | 52 lines saved or loaded a pointer with `SaveData( (u32 &)m_pThing )`, which keeps half of it. They use the new `SavePointer` and `LoadPointer` in `FCheckPoint.h` |
+| AI memory | Seven pointers that AI jobs and reactions store were packed as 32-bit numbers, and read back into half a pointer. They use the new `PokePtr` and `PeekPtr` in `AIKnowledge.h` |
+| Coliseum | Its list of enemies was cleared with 4 bytes per pointer, so half the list kept old values |
+| Events | The three values of an event are `uintptr_t`. They are only cut when a script receives them |
+| Sound banks | `dx/fdx8audio.cpp` fills each wave field by field, because a handle in memory is now wider than in the file |
+
+The compiler doesn't warn about the checkpoint, AI and Coliseum bugs. They were found by
+searching for reference casts, casts to `u32 *` and sizes counted in fours.
+
+- **Compiler:** a full 64-bit rebuild had 2,011 places with a warning about pointer size
+  before. Now only the script files have any: `MAScriptTypes.cpp`, `FScriptTypes.cpp`,
+  `Actor.cpp`, `FScriptInst.cpp` and `amx.c`. Those wait for [step 3](PORT_PLAN.md#pawn).
+- **Above 4 GB:** a test copy of the 64-bit game without the limit ran mines 1 with all its
+  memory above 4 GB. It looked the same and wrote the same log.
+- **Checkpoints:** that copy also saved and restored on a timer, two restores of the start of
+  the level and two of a later save. Nothing crashed in Release, and no assertion failed
+  in Debug.
+- **Mines 1:** all four builds ran it with no crash log, and it looked right.
+- **Builds:** all four, 0 errors.
+- **Not checked:** other levels, which includes the Coliseum, the cutscene script calls, and
+  fighting, dying or driving above 4 GB. Running mines 1 there doesn't mean the scripts are
+  safe: an object that a script passes on is still cut.
+
+Checkpoints are a little larger in 64-bit: 188,864 bytes for mines 1, where 32-bit takes
+177,024. There is room for 311,296, and larger levels haven't been measured.
+
+<a id="canine-modules"></a>
 
 ### Canine: modules replaced so far
 
