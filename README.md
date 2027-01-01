@@ -20,14 +20,15 @@ Its goals are to:
 
 ## Roadmap
 
-The first four steps, in this order:
+The first five steps, in this order:
 
 | # | Step | State |
 |---|---|---|
 | 1 | Set up CMake and compile successfully with it | Done |
 | 2 | Compile as 64-bit | Done: it runs, without movies for now |
 | 3 | Move the script VM to Pawn | Done |
-| 4 | Install a DirectX 8 -> Vulkan shim | Not started |
+| 4 | Build OpenAL and FFmpeg ourselves for 32-bit and 64-bit, and play the movies with FFmpeg | Not started |
+| 5 | Replace the rendering backend with Vulkan | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
 known to be in the way, and what counts as done, along with the rules for

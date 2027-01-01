@@ -17,7 +17,7 @@ project(maggot LANGUAGES C CXX)
 # ---------------------------------------------------------------------------
 
 # The Windows parts are kept in separate blocks (dx sources, MFC shell, import
-# libraries), but nothing replaces them yet. See "After step 4" in the plan.
+# libraries), but nothing replaces them yet. See "After step 5" in the plan.
 if(NOT MSVC)
     message(FATAL_ERROR "maggot can only be built with MSVC on Windows for now.")
 endif()

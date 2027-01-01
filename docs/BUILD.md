@@ -3,7 +3,7 @@
 The build is CMake, for Windows. The 32-bit build is the complete one. The
 [64-bit build](#64-bit) runs too, but without movies. There are two engine
 libraries, linked together: Fang2, the original, and Canine, which is taking over
-from it module by module. FFmpeg is [planned](PORT_PLAN.md#libraries) to replace
+from it module by module. FFmpeg is [planned](PORT_PLAN.md#step-4) to replace
 Bink for movies.
 
 ## Prerequisites
@@ -16,7 +16,7 @@ Bink for movies.
   that comes with Visual Studio will do.
 - The source of Pawn 4.2, the script VM. The build looks for it in
   `..\dep_src\pawn-4.2.7707\`, or in the folder that you set `MAGGOT_PAWN_DIR` to.
-  Don't change it: [its licence](PORT_PLAN.md#pawn) is more permissive for an unmodified copy.
+  Don't change it: [its licence](PORT_PLAN.md#libraries) is more permissive for an unmodified copy.
 - Windows 10/11 SDK (d3d9, dsound, dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -80,7 +80,7 @@ do.
    shader is assembled again by the next build.
 
    So are the scripts. `port\scriptconv\` converts the 200 in the master file to
-   [Pawn's format](PORT_PLAN.md#pawn), in `data\scripts\` beside the exe, where the
+   [Pawn's format](STATUS.md#step-3a), in `data\scripts\` beside the exe, where the
    game reads them. They are retail data, so don't hand them out with a build.
    CMake looks for the master file in `..\assets\`, or in the folder that you set
    `MAGGOT_ASSETS_DIR` to. Without one, it warns and leaves the scripts out, and levels
@@ -139,7 +139,7 @@ place that cuts a pointer to 32 bits. If a script needs the object,
   file, edit the list in the one it belongs to.
   Windows-only sources are in a list of their own
 - `CMakePresets.json` - the commands above
-- `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 4
+- `port\dx9shim\` - DX8-on-DX9 compatibility layer, until [step 5](PORT_PLAN.md#step-5)
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)
 - `port\scriptconv\` - script converter
 - `port\pawn\` - builds Pawn from `dep_src`

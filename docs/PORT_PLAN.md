@@ -28,11 +28,12 @@ modern interfaces, and [C++23](#later-c23) for the code Canine has not replaced.
 | Engine | Fang2, patched in place | Fang2, replaced module by module by Canine |
 | Build | Generated VS2022 projects | CMake, with VS2026 |
 | Architecture | 32-bit only | 64-bit |
-| Graphics | DX8 calls mapped onto Direct3D 9 | DX8 calls mapped onto Vulkan |
-| 64-bit and Vulkan | Left to a later, separate project | Two of the first four steps |
+| Graphics | DX8 calls mapped onto Direct3D 9 | A Vulkan renderer of its own |
+| Movies | Bink, 32-bit only | FFmpeg |
+| 64-bit and Vulkan | Left to a later, separate project | Two of the first five steps |
 
 What carries over: retail Xbox data is still ground truth, game logic still
-runs on the fixed 60 Hz tick, and the port's fixes all stay. None of the four
+runs on the fixed 60 Hz tick, and the port's fixes all stay. None of the five
 steps below is meant to change how the game looks or plays, so the inherited
 32-bit Direct3D 9 build is the reference to compare against.
 
@@ -125,8 +126,9 @@ easy ones to begin with are described in
 | CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Was inline assembly that still tested for an 8086, 286 and 386 | Canine. **Done**, see [STATUS.md](STATUS.md#step-2a) |
 | Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Tied to Windows. Its assembly is gone | Canine, early |
 | Aligned pool, random numbers, system info | `falignedpool`, `fmath_rand`, `fsysinfo` | Small and easy to check | Canine, early |
-| Movies | `fmovie2.h`, `dx/fdx8movie2.cpp` | Bink is 32-bit only | Canine, using [FFmpeg](#libraries) |
-| Sound | `faudio`, `dx/fdx8audio.cpp`, `dx/fdx8openal.cpp` | Still carries DirectSound | Canine, after movies. See [Libraries](#libraries) |
+| Movies | `fmovie2.h`, `dx/fdx8movie2.cpp` | Bink is 32-bit only | Canine, in [step 4](#step-4), using [FFmpeg](#ffmpeg) |
+| Renderer | `dx/fdx8sh`, `dx/fdx8tex`, `dx/fdx8vid`, `dx/fdx8mesh`, `dx/fdx8draw` and others | Written against DirectX 8 | Canine, in [step 5](#step-5) |
+| Sound | `faudio`, `dx/fdx8audio.cpp`, `dx/fdx8openal.cpp` | Tied to Windows, and over 5,300 lines | Canine, after [step 4](#step-4). See [OpenAL Soft](#openal) |
 | Heaps and pools | `fheap`, `fres`, `fdatapool`, `dx/fDX8AMem` | Addresses kept or compared as `u32` | Decide when there; much of it looks simple |
 | Collision | `fcoll_*`, `fmesh_coll`, `dx/fdx8mesh_coll` | Pointer arithmetic through `u32`; reads packed retail data | Decide when there |
 | Linked lists | `flinklist` | Pointer plus a byte offset, cast through `s32` | Simple fix in Fang2 |
@@ -138,27 +140,24 @@ easy ones to begin with are described in
 Checked on 2026-12-31. OpenAL Soft and FFmpeg sit behind Canine modules, so the
 game never calls them directly.
 
+<a id="openal"></a>
+
 ### Sound: OpenAL Soft
 
 **The OpenAL in the tree is already the modern one.** `port/openal/` holds
 [OpenAL Soft](https://github.com/kcat/openal-soft/releases/tag/1.25.2) 1.25.2,
-the latest stable release, so there is no old library to replace. The legacy
-part is what surrounds it: a DirectSound path that is still the fallback, and a
-DLL that is 32-bit only.
+the latest stable release. But its DLL is 32-bit only, so the 64-bit build falls back to
+DirectSound.
 
-What is left to do:
+- **[Step 4](#step-4)** replaces that DLL with ones we build ourselves, in 32-bit and 64-bit.
+  The source of the same version is in `dep_src/openal-soft-1.25.2`.
+- **Later:** move the sound module to Canine. `dx/fdx8audio.cpp` is over 5,300 lines
+  and mixes OpenAL with DirectSound, so it comes after step 4, which removes DirectSound.
 
-1. **Add a 64-bit OpenAL Soft.** Not scheduled yet; until then the 64-bit build
-   falls back to DirectSound. Look first in
-   `openal-soft-1.25.2-bin.zip`, the release our 32-bit DLL came from; whether it
-   also holds a 64-bit one has not been checked. If not, build it from source.
-   Keep it as a separate DLL, which also suits its LGPL licence.
-2. **Make OpenAL the only path** and remove DirectSound. Movies have to move
-   first: Bink plays its sound through DirectSound today.
-3. **Move the sound module to Canine.** `dx/fdx8audio.cpp` is over 5,300 lines
-   and mixes both backends, so this is not an early candidate.
+Keep it as a separate DLL, which also suits its LGPL licence. Update it with normal releases
+rather than its rolling pre-releases.
 
-Update the library with normal releases rather than its rolling pre-releases.
+<a id="ffmpeg"></a>
 
 ### Movies: FFmpeg (libavcodec)
 
@@ -188,24 +187,32 @@ What it takes:
 - **Our own timing.** Bink decides when the next frame is due, skips late frames
   and keeps sound in step. FFmpeg only decodes, so Canine has to do this, using
   the sound position as the clock. This is the main part of the work.
-- **Sound through OpenAL**, which is what lets DirectSound go.
+- **Sound through OpenAL.** Bink plays its sound through DirectSound today.
 
 Which build to use:
 
-- **Version:** 9.1 is the latest stable release (2026-11-20). Pin one version.
+- **Version:** 9.1, the latest stable release (2026-11-20). The source is in
+  `dep_src/ffmpeg-9.1`.
+- **Our own build, with just the Bink parts:** the `bink` demuxer and the `bink` and
+  `binkaudio_dct` decoders. It is far smaller than a full one. FFmpeg can be
+  built with MSVC, but its `configure` is a shell script, so that also takes `sh` and `make`.
 - **Licence:** FFmpeg is LGPL 2.1 or later by default. Keep it that way: build
   without `--enable-gpl` and `--enable-nonfree`, link to it as DLLs, and follow
   the [project's checklist](https://ffmpeg.org/legal.html) when distributing.
-- **Source:** FFmpeg ships source only, and links to third-party Windows builds.
-  Our own build with just the Bink parts would be far smaller. Either way we need
-  32-bit as well as 64-bit, to compare it with Bink, which is 32-bit only.
 
 ### Scripts: Pawn
 
 Pawn 4.2.7707 (October 2026) is the latest release. Development has moved to
 [Codeberg](https://codeberg.org/compuphase/pawn); the GitHub repository is
-archived. The licence is Apache 2.0, with an exception that allows static
-linking. The plan for it is in [step 3](#pawn).
+archived. The source is in `dep_src/pawn-4.2.7707` and is built into the game, so it needs no DLL.
+
+- **It has to stay unmodified.** The licence is Apache 2.0, with an exception that allows
+  static linking, and the exception only covers an unmodified copy.
+- **It only loads compiled scripts of version 11.** Retail's are version 5, so they are
+  converted, for now during the build and [later at first run](#first-run).
+- **New scripts written for Pawn 4** need more work. Its compiler passes natives an
+  address where retail's scripts pass an offset into script data, so natives would
+  have to accept both.
 
 ## Step 1: compile with CMake
 
@@ -231,34 +238,103 @@ linking. The plan for it is in [step 3](#pawn).
 
 ## Step 3: move the script VM to Pawn
 
-SmallAMX was the 2002 runtime of a language called Small, which was later renamed
-[Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Current
-Pawn replaces it, rather than a rewrite of the old one. The source is in
-`dep_src/pawn-4.2.7707`, beside the repository. It is built into the game, so it
-needs no DLL. It has to stay unmodified: the exception in its licence that allows
-static linking only covers that.
+**Done** (2026-12-31). See STATUS.md:
 
-**The catch:** current Pawn cannot load the disc's scripts as they are. It
-accepts only compiled-file version 11. All 200 retail scripts are version 5, and
-their source is not in this repository, so they can't simply be recompiled.
+- 3a: [scripts converted during the build](STATUS.md#step-3a)
+- 3b: [scripts running on Pawn](STATUS.md#step-3b)
+- 3c: [handles instead of pointers](STATUS.md#step-3c)
+- 3d: [no more 2 GB limit](STATUS.md#step-3d)
 
-**The way round it:** convert the compiled scripts. That happens during the build
-for now, like the shaders, and [later at first run](#first-run).
+<a id="step-4"></a>
+
+## Step 4: our own OpenAL and FFmpeg libraries
+
+The game depends on two DLLs that only exist here as 32-bit: OpenAL Soft for sound, and Bink for
+movies. So the 64-bit build uses DirectSound and plays no movies. This step builds
+[OpenAL Soft](#openal) and [FFmpeg](#ffmpeg) from source as shared libraries, each in 32-bit and
+64-bit, and plays the movies with FFmpeg instead of Bink.
+
+The sources are in `dep_src`, and the DLLs go to `shared_libs/x86` and `shared_libs/x64`. Both folders
+are beside the repository, so `BUILD.md` has to say how to make the DLLs. The game's build
+copies the ones of the right width beside the exe.
 
 | Piece | What | State |
 |---|---|---|
-| 3a | Convert the scripts during the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3a) |
-| 3b | Run them on Pawn | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3b) |
-| 3c | Handles instead of pointers in script cells | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3c) |
-| 3d | Lift the 2 GB limit | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3d) |
+| 4a | Build OpenAL Soft and use it in both builds, instead of the DLL in `port/openal/` | Not started |
+| 4b | Build libavcodec and libavformat, with the libavutil they need. Decode all 39 retail movies with them, outside the game | Not started |
+| 4c | Play movies with them, from a Canine module behind `fmovie2.h`, and take Bink out of the build | Not started |
+| 4d | Remove DirectSound, so that OpenAL is the only way to play sound | Not started |
 
-**Left for later:** new scripts written for Pawn 4. Its compiler passes natives an
-address where retail's scripts pass an offset into script data, so natives would
-have to accept both.
+**DirectSound goes last**, because Bink plays its sound through it. Two things rely on it today:
+
+- **The fallback** for when OpenAL doesn't start. After 4d the game runs without sound then, and the
+  log says why. It must not stop or crash.
+- **The "Classic" choice in the sound settings.** It goes too, and a saved `Classic` setting
+  becomes `Automatic`.
+
+**Done when:** both builds play sound through our OpenAL Soft and all movies through FFmpeg, with
+picture and sound in step, and Bink and DirectSound are out of the build.
+
+<a id="step-5"></a>
+
+## Step 5: a Vulkan renderer
+
+**The rendering backend is rewritten for Vulkan. There is no shim.** An earlier version of this
+plan put a DX8 to Vulkan translation layer, such as DXVK, under the old code. Vulkan is the
+goal, so that would be work to throw away later.
+
+The engine is written against the DirectX 8 API. Today `port/dx9shim/` maps that onto
+Direct3D 9. Nearly all of it is in `Lib/Fang2/dx/`: about 26,000 lines in a dozen files, the
+largest being `fdx8sh.cpp`, `fdx8tex.cpp` and `fdx8vid.cpp`. The new backend goes in Canine, under
+the [rules for a swap](#canine).
+
+What makes it involved:
+
+- **Shaders.** The 123 shaders are ps.1.1/vs.1.1 assembly, which `port/shasm` turns into bytecode
+  for Direct3D 9. Vulkan needs them as SPIR-V.
+- **Fixed-function drawing.** The engine also draws without shaders, and sets fog, alpha
+  test, texture stages and other states one at a time. Vulkan has none of that: it needs
+  shaders for everything, and most states fixed in advance in pipelines.
+- **What the driver does now.** Memory, uploads, synchronisation and the swap chain become
+  our job.
+- **Direct3D outside the backend.** Some files in the engine's core and in the game's Windows shell
+  use Direct3D names too, such as `fDataStreaming.cpp` and `VidMode.cpp`.
+- **The inherited extras.** MSAA, render scale and shadows use Direct3D 9 features, such as
+  `StretchRect`, that the original engine didn't have.
+
+`Lib/Fang2/gc/`, the GameCube version, shows what a backend without DirectX has to provide.
+
+This is too big to review as one change. **Split it into pieces when it starts**, and decide then:
+
+- whether the Direct3D 9 renderer stays selectable until Vulkan matches it, so that the two can be
+  compared
+- the lowest Vulkan version to support
+- how the shaders are converted
+
+**Done when:** the game draws through Vulkan only, without Direct3D, `port/dx9shim/` is gone, and it
+matches the reference build side by side (shadows, fog, MSAA, render scale, movies, menus).
+
+## After step 5
+
+Still tied to Windows or to legacy middleware once the five steps are done.
+All of it has to be replaced or made optional before a non-Windows build can
+work. None of it is scheduled yet. The engine pieces are candidates for Canine;
+the shell is game code.
+
+| Piece | Where | Note |
+|---|---|---|
+| MFC shell: launcher, settings and dev dialogs | `App/ma/win/` | Includes the program's entry point. Two engine files include MFC headers too: `fdx8loop.cpp` and `fdx8padio.cpp` |
+| Win32 window, keyboard and mouse, timing, files and saves | `Lib/Fang2/dx/fdx8*.cpp` | |
+| DirectInput and XInput | `fdx8padio.cpp` | |
+| `long` | `fangtypes.h` | `cu32` and `cs32` are `long`, which is 64-bit on 64-bit Linux and macOS |
+| File names | Throughout | Includes use backslashes and inconsistent case (`Ai\`, `AI\`), which fail on case-sensitive systems |
+
+The inherited game-side work, such as levels past the third and retail data
+the port does not use yet, is listed in [`STATUS.md`](STATUS.md).
 
 <a id="first-run"></a>
 
-### Later: convert at first run
+## Later: convert at first run
 
 Converted scripts are retail data, so they can't be committed or handed out with the
 game. Shaders don't have that problem, but the Vulkan renderer will want them in
@@ -271,60 +347,6 @@ keeps them in a cache**:
   way.
 - **The cache** has to notice when the converter or the source data has changed, and
   then make the files again. The build does that by comparing file dates.
-
-## Step 4: DX8 -> Vulkan shim
-
-The engine is written against the DirectX 8 API. Today `port/dx9shim/` maps
-that onto Direct3D 9: the DX8 type names are aliases for the DX9 ones, and
-calls whose signatures changed go through `fdx9_*` helpers.
-
-Two things the replacement has to deal with:
-
-- **The engine is no longer pure DX8.** About 150 lines in 11 files in
-  `Lib/Fang2/dx/` call the `fdx9_*` helpers or use D3D9 names directly, most
-  of them in `fdx8sh.cpp`, `fdx8tex.cpp` and `fdx8mesh.cpp`. Some rely on
-  D3D9 features with no direct DX8 match, such as `StretchRect` in
-  `fdx8vid.cpp` for resolving MSAA.
-- **It relies on the fixed-function pipeline and shader model 1.** The 123
-  shaders are ps.1.1/vs.1.1 bytecode from `port/shasm`, which also inserts the
-  `dcl` instructions that Direct3D 9 wants and DX8 does not have.
-
-**Open decision: which shim.** The leading candidate is
-[DXVK](https://github.com/doitsujin/dxvk), which translates Direct3D to Vulkan
-and can be built natively outside Windows. Check its current state when this
-step starts. Two ways to use it:
-
-| | For | Against |
-|---|---|---|
-| Its Direct3D 8 front end | A true DX8 -> Vulkan path; `dx9shim` goes away | The D3D9 calls above have to be turned back into DX8, and the shaders too |
-| Its Direct3D 9 front end, under the existing `dx9shim` | Little or no engine change | Keeps the DX8-on-9 layer, so there are two layers of translation |
-
-The renderer stays in Fang2 for this step unless the chosen shim forces a
-rewrite. If it does, that part goes to Canine under the same rules.
-
-**Done when:** the game draws through Vulkan without the system's Direct3D
-runtime, and matches the reference build side by side (shadows, fog, MSAA,
-render scale, movies, menus).
-
-## After step 4
-
-Still tied to Windows or to legacy middleware once the four steps are done.
-All of it has to be replaced or made optional before a non-Windows build can
-work. None of it is scheduled yet. The engine pieces are candidates for Canine;
-the shell is game code.
-
-| Piece | Where | Note |
-|---|---|---|
-| MFC shell: launcher, settings and dev dialogs | `App/ma/win/` | Includes the program's entry point. Two engine files include MFC headers too: `fdx8loop.cpp` and `fdx8padio.cpp` |
-| Win32 window, keyboard and mouse, timing, files and saves | `Lib/Fang2/dx/fdx8*.cpp` | |
-| DirectInput and XInput | `fdx8padio.cpp` | |
-| DirectSound | `fdx8audio.cpp` | OpenAL Soft already covers sound output; this is the fallback. Can go once movies no longer use it |
-| Bink | `fdx8movie2.cpp` | 32-bit only, so the 64-bit build plays no movies until [FFmpeg](#libraries) replaces it |
-| `long` | `fangtypes.h` | `cu32` and `cs32` are `long`, which is 64-bit on 64-bit Linux and macOS |
-| File names | Throughout | Includes use backslashes and inconsistent case (`Ai\`, `AI\`), which fail on case-sensitive systems |
-
-The inherited game-side work, such as levels past the third and retail data
-the port does not use yet, is listed in [`STATUS.md`](STATUS.md).
 
 <a id="canine-pivot"></a>
 
@@ -376,6 +398,6 @@ Fang2 headers. In VS 2022 the C++23 flag is `/std:c++23preview`.
 - **Legal.** The source is proprietary and came with no licence. See the Legal
   section of the [README](../README.md) before distributing any build.
 - **Middleware.** Bink and Intel JPEG are proprietary binaries that ship in
-  this repository. Replacing them for 64-bit is also the chance to remove them.
-  Their replacements bring LGPL terms instead (OpenAL Soft and FFmpeg), so keep
-  both as separate DLLs with their licences alongside.
+  this repository. [Step 4](#step-4) is the chance to remove Bink. Its replacement, FFmpeg,
+  is under the LGPL, like OpenAL Soft, so keep both as separate DLLs with their licences
+  alongside.
