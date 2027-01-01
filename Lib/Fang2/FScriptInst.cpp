@@ -125,7 +125,7 @@ BOOL CFScriptInst::OnInit()
 {
 	FASSERT( m_bIsInitialized );
 
-	cell oObject = (cell)(m_pObject);
+	cell oObject = fscripthandle_Make(m_pObject);
 
 	m_pScript->SetDataArea(m_pDataArea);
 	if(!fscriptvm_Call(&m_oAMX, m_nOnInitIdx, &oObject, 1))
@@ -140,7 +140,7 @@ BOOL CFScriptInst::Work()
 {
 	FASSERT( m_bIsInitialized );
 
-	cell oObject = (cell)(m_pObject);
+	cell oObject = fscripthandle_Make(m_pObject);
 
 	m_pScript->SetDataArea(m_pDataArea);
 	if(!fscriptvm_Call(&m_oAMX, m_nWorkIdx, &oObject, 1))
@@ -151,15 +151,14 @@ BOOL CFScriptInst::Work()
 
 // =============================================================================================================
 
-BOOL CFScriptInst::OnEvent(u32 uWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
+BOOL CFScriptInst::OnEvent(u32 uWhichEvent, const FScriptEventData &EventData1, const FScriptEventData &EventData2, const FScriptEventData &EventData3)
 {
 	FASSERT( m_bIsInitialized );
 
-	cell oObject = (cell)(m_pObject);
+	cell oObject = fscripthandle_Make(m_pObject);
 
 	m_pScript->SetDataArea(m_pDataArea);
-	// PC port: cuts pointers to 32 bits, like every pointer that scripts see. See step 3c in docs/PORT_PLAN.md
-	cell aArgs[5] = { oObject, (cell)uWhichEvent, (cell)uEventData1, (cell)uEventData2, (cell)uEventData3 };
+	cell aArgs[5] = { oObject, (cell)uWhichEvent, EventData1.nCell, EventData2.nCell, EventData3.nCell };
 	if(!fscriptvm_Call(&m_oAMX, m_nOnEventIdx, aArgs, 5))
 		return(FALSE);
 	m_pScript->GetDataArea(m_pDataArea);
@@ -172,7 +171,7 @@ BOOL CFScriptInst::OnEnd()
 {
 	FASSERT( m_bIsInitialized );
 
-	cell oObject = (cell)(m_pObject);
+	cell oObject = fscripthandle_Make(m_pObject);
 
 	// TODO: Are both of these SetDataAreas necessary??
 	m_pScript->SetDataArea(m_pDataArea);

@@ -354,7 +354,7 @@ void CVehicle::DriverEnter( CBot *pDriverBot, cchar *pszAttachPointBoneName /* =
 	{
 		// trigger a "player entered vehicle" script event
 		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("vehicle"), 
-									 pDriverBot->m_nPossessionPlayerIndex, (uintptr_t) this, TRUE);
+									 pDriverBot->m_nPossessionPlayerIndex, this, TRUE);
 	}
 
 	FASSERT( m_pPreviousDriverArmorProfile == NULL );
@@ -428,7 +428,7 @@ void CVehicle::DriverExit( CBot *pDriverBot )
 
 		// trigger a "player exited vehicle" script event
 		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("vehicle"), 
-									 pDriverBot->m_nPossessionPlayerIndex, (uintptr_t) this, FALSE);
+									 pDriverBot->m_nPossessionPlayerIndex, this, FALSE);
 
 		//put the vehicles brain back to normal, now that "player possession" is done.
 		aibrainman_ConfigurePostNPCVehicleBrain(AIBrain());

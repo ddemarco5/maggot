@@ -126,9 +126,9 @@ Output lands in `..\build-x64\<Configuration>\`. No DLLs are copied beside the e
 because Bink and the OpenAL Soft in the tree are 32-bit. The build plays no movies,
 uses DirectSound for sound, and saves screenshots as TGA.
 
-Expect about 3,500 warnings. About 400 of them are C4311, C4302 and C4312, which mark
-places that cut a pointer to 32 bits. They are all in the script code, for
-[step 3](PORT_PLAN.md#pawn). A new one anywhere else is a bug.
+Expect about 3,000 warnings here too. C4302, C4311 and C4312 are errors: they mark a
+place that cuts a pointer to 32 bits. If a script needs the object,
+[give it a handle](STATUS.md#step-3c).
 
 ## Project structure
 

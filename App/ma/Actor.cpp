@@ -410,14 +410,14 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Acquire(AMX *pAMX, const cell *aParam
 {
 	CMeshActor *pMA = CMeshActor::Acquire();
 
-	return((cell)(pMA));
+	return(fscripthandle_Make(pMA));
 }
 
 // =============================================================================================================
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_Release(AMX *pAMX, const cell *aParams)
 {
-	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
+	CMeshActor *pMA = fscripthandle_Get<CMeshActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Release(): Passed in a NULL actor.\n");
@@ -433,35 +433,35 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Release(AMX *pAMX, const cell *aParam
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_IsValid(AMX *pAMX, const cell *aParams)
 {
-	return(((CMeshActor *)(aParams[1])) != NULL);
+	return((fscripthandle_Get<CMeshActor>(aParams[1])) != NULL);
 }
 
 // =============================================================================================================
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_Init(AMX *pAMX, const cell *aParams)
 {
-	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
+	CMeshActor *pMA = fscripthandle_Get<CMeshActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Init(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CMeshEntity *pME = (CMeshEntity *)(aParams[2]);
+	CMeshEntity *pME = fscripthandle_Get<CMeshEntity>(aParams[2]);
 	if(pME == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Init(): Passed in a NULL meshentity.\n");
 		return((cell)(0));
 	}
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[3]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[3]);
 	if(pVO == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Init(): Passed in a NULL vec3obj.\n");
 		return((cell)(0));
 	}
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[4]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[4]);
 /*	if(pQO == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Init(): Passed in a NULL quatobj.\n");
@@ -477,7 +477,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Init(AMX *pAMX, const cell *aParams)
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_Activate(AMX *pAMX, const cell *aParams)
 {
-	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
+	CMeshActor *pMA = fscripthandle_Get<CMeshActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Activate() : Passed in a NULL actor.\n");
@@ -505,7 +505,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Activate(AMX *pAMX, const cell *aPara
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_Deactivate(AMX *pAMX, const cell *aParams)
 {
-	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
+	CMeshActor *pMA = fscripthandle_Get<CMeshActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_Deactivate(): Passed in a NULL actor.\n");
@@ -521,14 +521,14 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Deactivate(AMX *pAMX, const cell *aPa
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetPosObj(AMX *pAMX, const cell *aParams)
 {
-	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
+	CMeshActor *pMA = fscripthandle_Get<CMeshActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_SetPosObj(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[2]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[2]);
 	if(pVO == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_SetPosObj(): Passed in a NULL vec3obj.\n");
@@ -544,14 +544,14 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetPosObj(AMX *pAMX, const cell *aPar
 
 cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetQuatObj(AMX *pAMX, const cell *aParams)
 {
-	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
+	CMeshActor *pMA = fscripthandle_Get<CMeshActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_SetQuatObj(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[2]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[2]);
 	if(pQO == NULL)
 	{
 		DEVPRINTF("CMeshActor::MeshActor_SetQuatObj(): Passed in a NULL quatobj.\n");
@@ -897,14 +897,14 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pMA = CBotActor::Acquire();
 
-	return((cell)(pMA));
+	return(fscripthandle_Make(pMA));
 }
 
 // =============================================================================================================
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_Release(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pMA = (CBotActor *)(aParams[1]);
+	CBotActor *pMA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Release(): Passed in a NULL actor.\n");
@@ -920,21 +920,21 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Release(AMX *pAMX, const cell *aParams)
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_IsValid(AMX *pAMX, const cell *aParams)
 {
-	return(((CBotActor *)(aParams[1])) != NULL);
+	return((fscripthandle_Get<CBotActor>(aParams[1])) != NULL);
 }
 
 // =============================================================================================================
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_Init1(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pMA = (CBotActor *)(aParams[1]);
+	CBotActor *pMA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pMA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Init1(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CBot *pBot = (CBot *)(aParams[2]);
+	CBot *pBot = fscripthandle_Get<CBot>(aParams[2]);
 	if(pBot == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Init1(): Passed in a NULL bot.\n");
@@ -965,21 +965,21 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Init1(AMX *pAMX, const cell *aParams)
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_Init2(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pBA = (CBotActor *)(aParams[1]);
+	CBotActor *pBA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pBA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Init2(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CBot *pBot = (CBot *)(aParams[2]);
+	CBot *pBot = fscripthandle_Get<CBot>(aParams[2]);
 	if(pBot == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Init2(): Passed in a NULL bot.\n");
 		return((cell)(0));
 	}
 
-	CFAnimInst *pAnimInst = (CFAnimInst *)(aParams[3]);
+	CFAnimInst *pAnimInst = fscripthandle_Get<CFAnimInst>(aParams[3]);
 	if(pAnimInst == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Init2(): Passed in a NULL AnimInst.\n");
@@ -1001,7 +1001,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Init2(AMX *pAMX, const cell *aParams)
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_Activate(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pBA = (CBotActor *)(aParams[1]);
+	CBotActor *pBA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pBA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Activate() : Passed in a NULL actor.\n");
@@ -1023,7 +1023,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Activate(AMX *pAMX, const cell *aParams
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_Deactivate(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pBA = (CBotActor *)(aParams[1]);
+	CBotActor *pBA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pBA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_Deactivate(): Passed in a NULL actor.\n");
@@ -1039,14 +1039,14 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Deactivate(AMX *pAMX, const cell *aPara
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_SetPosObj(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pBA = (CBotActor *)(aParams[1]);
+	CBotActor *pBA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pBA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_SetPosObj(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[2]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[2]);
 	if(pVO == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_SetPosObj(): Passed in a NULL vec3obj.\n");
@@ -1062,14 +1062,14 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_SetPosObj(AMX *pAMX, const cell *aParam
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_SetQuatObj(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pBA = (CBotActor *)(aParams[1]);
+	CBotActor *pBA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pBA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_SetQuatObj(): Passed in a NULL actor.\n");
 		return((cell)(0));
 	}
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[2]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[2]);
 	if(pQO == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_SetQuatObj(): Passed in a NULL quatobj.\n");
@@ -1086,7 +1086,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_SetQuatObj(AMX *pAMX, const cell *aPara
 
 cell AMX_NATIVE_CALL CBotActor::BotActor_SetAnimMult(AMX *pAMX, const cell *aParams)
 {
-	CBotActor *pBA = (CBotActor *)(aParams[1]);
+	CBotActor *pBA = fscripthandle_Get<CBotActor>(aParams[1]);
 	if(pBA == NULL)
 	{
 		DEVPRINTF("CBotActor::BotActor_SetQuatObj(): Passed in a NULL actor.\n");

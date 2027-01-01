@@ -452,7 +452,7 @@ void CDestructEntity::_StartDie()
 
 	if(m_nDestructEvent != -1)
 	{
-		CFScriptSystem::TriggerEvent(m_nDestructEvent, 0, (u32)(this), 0);
+		CFScriptSystem::TriggerEvent(m_nDestructEvent, 0, this, 0);
 	}
 #endif
 }

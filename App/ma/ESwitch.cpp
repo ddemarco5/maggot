@@ -456,7 +456,7 @@ void CESwitch::_DoSwitchActions()
 	
 	if(m_bTriggerEvent)
 	{
-		CFScriptSystem::TriggerEvent(m_nSwitchEvent, 0, (uintptr_t)(this), (uintptr_t)(m_pInitEntity));
+		CFScriptSystem::TriggerEvent(m_nSwitchEvent, 0, this, m_pInitEntity);
 	}
 	m_bHasBeenActivated = TRUE;
 }

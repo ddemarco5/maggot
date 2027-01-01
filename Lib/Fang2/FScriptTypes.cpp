@@ -411,7 +411,7 @@ cell AMX_NATIVE_CALL CFST_CFVec3Wrapper::CFVec3_GetFromPool(AMX *pAMX, const cel
 		return((cell)(NULL));
 	}
 
-	cell oCell = (cell)(&(m_avecPool[m_uNumAllocated]));
+	cell oCell = fscripthandle_Make(&(m_avecPool[m_uNumAllocated]));
 	++m_uNumAllocated;
 	return(oCell);
 }
@@ -420,7 +420,7 @@ cell AMX_NATIVE_CALL CFST_CFVec3Wrapper::CFVec3_DevPrint(AMX *pAMX, const cell *
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3_DevPrint", 1 );
 
-	CFVec3A *pVec = (CFVec3A *)(aParams[1]);
+	CFVec3A *pVec = fscripthandle_Get<CFVec3A>(aParams[1]);
 	DEVPRINTF("<%f, %f, %f>\n", pVec->x, pVec->y, pVec->z);
 
 	return(0);
@@ -430,7 +430,7 @@ cell AMX_NATIVE_CALL CFST_CFVec3Wrapper::CFVec3_SetFromF32(AMX *pAMX, const cell
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3_SetFromF32", 4 );
 
-	CFVec3A *pVec = (CFVec3A *)(aParams[1]);
+	CFVec3A *pVec = fscripthandle_Get<CFVec3A>(aParams[1]);
 	pVec->x = ConvertCellToF32(aParams[2]);
 	pVec->y = ConvertCellToF32(aParams[3]);
 	pVec->z = ConvertCellToF32(aParams[4]);
@@ -442,7 +442,7 @@ cell AMX_NATIVE_CALL CFST_CFVec3Wrapper::CFVec3_SetFromString(AMX *pAMX, const c
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3_SetFromString", 4 );
 
-	CFVec3A *pvecIn = (CFVec3A *)(aParams[1]);
+	CFVec3A *pvecIn = fscripthandle_Get<CFVec3A>(aParams[1]);
 
 	char szTemp[50];
 
@@ -463,7 +463,7 @@ cell AMX_NATIVE_CALL CFST_CFVec3Wrapper::CFVec3_SetNull(AMX *pAMX, const cell *a
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3_SetNull", 1 );
 
-	CFVec3A *pVec = (CFVec3A *)(aParams[1]);
+	CFVec3A *pVec = fscripthandle_Get<CFVec3A>(aParams[1]);
 	pVec->x = 0.0f;
 	pVec->y = 0.0f;
 	pVec->z = 0.0f;
@@ -555,7 +555,7 @@ cell AMX_NATIVE_CALL CFST_MeshWrapper::MeshRes_Load(AMX *pAMX, const cell *aPara
 		return(NULL);
 	}
 
-	return((cell)(pMesh));
+	return(fscripthandle_Make(pMesh));
 }
 
 //
@@ -621,7 +621,7 @@ cell AMX_NATIVE_CALL CFST_AnimWrapper::AnimRes_Load(AMX *pAMX, const cell *aPara
 		return((cell)(NULL));
 	}
 
-	return((cell)(pAnim));
+	return(fscripthandle_Make(pAnim));
 }
 
 
@@ -636,21 +636,21 @@ cell AMX_NATIVE_CALL CFST_AnimWrapper::AnimInst_Acquire(AMX *pAMX, const cell *a
 		return((cell)(NULL));
 	}
 
-	return((cell)(pAnimInst));
+	return(fscripthandle_Make(pAnimInst));
 }
 
 cell AMX_NATIVE_CALL CFST_AnimWrapper::AnimInst_Init(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "AnimInst_Init", 2 );
 
-	CFAnimInst *pAnimInst = (CFAnimInst *)(aParams[1]);
+	CFAnimInst *pAnimInst = fscripthandle_Get<CFAnimInst>(aParams[1]);
 	if(pAnimInst == NULL)
 	{
 		SCRIPT_ERROR("CFST_AnimWrapper::AnimInst_Init() : Cannot init null AnimInst.\n");
 		return((cell)(0));
 	}
 
-	FAnim_t *pAnim = (FAnim_t *)(aParams[2]);
+	FAnim_t *pAnim = fscripthandle_Get<FAnim_t>(aParams[2]);
 	if(pAnim == NULL)
 	{
 		SCRIPT_ERROR("CFST_AnimWrapper::AnimInst_Init() : Cannot init AnimInst with NULL AnimRes.\n");
@@ -670,7 +670,7 @@ cell AMX_NATIVE_CALL CFST_AnimWrapper::AnimInst_Release(AMX *pAMX, const cell *a
 {
 	SCRIPT_CHECK_NUM_PARAMS( "AnimInst_Release", 1 );
 
-	CFAnimInst *pAnimInst = (CFAnimInst *)(aParams[1]);
+	CFAnimInst *pAnimInst = fscripthandle_Get<CFAnimInst>(aParams[1]);
 	if(pAnimInst == NULL)
 	{
 		SCRIPT_ERROR("CFST_AnimWrapper::AnimInst_Release() : Tried to release null CFAnimInst.\n");
@@ -686,7 +686,7 @@ cell AMX_NATIVE_CALL CFST_AnimWrapper::AnimInst_GetUnitPos(AMX *pAMX, const cell
 {
 	SCRIPT_CHECK_NUM_PARAMS( "AnimInst_GetUnitPos", 1 );
 
-	CFAnimInst *pAnimInst = (CFAnimInst *)(aParams[1]);
+	CFAnimInst *pAnimInst = fscripthandle_Get<CFAnimInst>(aParams[1]);
 	if(pAnimInst == NULL)
 	{
 		SCRIPT_ERROR("CFST_AnimWrapper::AnimInst_Release() : Passed in a null CFAnimInst.\n");
@@ -815,7 +815,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_Start(AMX *pAMX, const cell 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_Start", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -836,7 +836,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_Pause(AMX *pAMX, const cell 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_Pause", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -857,7 +857,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_End(AMX *pAMX, const cell *a
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_End", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -878,7 +878,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_Reset(AMX *pAMX, const cell 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_Reset", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -899,7 +899,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_IsDone(AMX *pAMX, const cell
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_IsDone", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -918,7 +918,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_IsWorking(AMX *pAMX, const c
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_IsWorking", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -937,7 +937,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_SetTimePos(AMX *pAMX, const 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_SetTimePos", 2 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -958,7 +958,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFVec3Obj_GetTimePos(AMX *pAMX, const 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FVec3Obj_GetTimePos", 1 );
 
-	CFVec3AObj *pVO = (CFVec3AObj *)(aParams[1]);
+	CFVec3AObj *pVO = fscripthandle_Get<CFVec3AObj>(aParams[1]);
 
 	if(pVO == NULL)
 	{
@@ -979,7 +979,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3Constant_Acquire(AMX *pAMX, const 
 	// REPAIR: This should get changed when the below function gets removed.
 	CFV3OConst *pTemp = CFV3OConst::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3Constant_Release(AMX *pAMX, const cell *aParams)
@@ -994,10 +994,10 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3Constant_Init(AMX *pAMX, const cel
 	SCRIPT_CHECK_NUM_PARAMS( "FV3Constant_Init", 0 );
 	// JUSTIN : Verify the incoming parameters.
 
-	CFV3OConst *pVO = (CFV3OConst *)(aParams[1]);
+	CFV3OConst *pVO = fscripthandle_Get<CFV3OConst>(aParams[1]);
 	FASSERT(pVO != NULL);
 
-	CFVec3A *pVec1 = (CFVec3A *)(aParams[2]);
+	CFVec3A *pVec1 = fscripthandle_Get<CFVec3A>(aParams[2]);
 	FASSERT(pVec1 != NULL);
 
 	pVO->Init(*pVec1, aParams[3]);
@@ -1012,7 +1012,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3PointPath1_Acquire(AMX *pAMX, cons
 	// REPAIR: This should get changed when the below function gets removed.
 	CFV3OPointPath1 *pTemp = CFV3OPointPath1::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3PointPath1_Release(AMX *pAMX, const cell *aParams)
@@ -1027,7 +1027,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3PointPath2_Acquire(AMX *pAMX, cons
 	// REPAIR: This should get changed when the below function gets removed.
 	CFV3OPointPath2 *pTemp = CFV3OPointPath2::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3PointPath2_Release(AMX *pAMX, const cell *aParams)
@@ -1061,7 +1061,7 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3Linear_Acquire(AMX *pAMX, const ce
 	// REPAIR: This should get changed when the below function gets removed.
 	CFV3OLine1 *pTemp = CFV3OLine1::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3Linear_Release(AMX *pAMX, const cell *aParams)
@@ -1075,13 +1075,13 @@ cell AMX_NATIVE_CALL CFST_Vec3ObjWrapper::CFV3Linear_Init(AMX *pAMX, const cell 
 	SCRIPT_CHECK_NUM_PARAMS( "FV3Linear_Init", 5 );
 	// JUSTIN : Verify the incoming parameters.
 
-	CFV3OLine1 *pVO = (CFV3OLine1 *)(aParams[1]);
+	CFV3OLine1 *pVO = fscripthandle_Get<CFV3OLine1>(aParams[1]);
 	FASSERT(pVO != NULL);
 
-	CFVec3A *pVec1 = (CFVec3A *)(aParams[2]);
+	CFVec3A *pVec1 = fscripthandle_Get<CFVec3A>(aParams[2]);
 	FASSERT(pVec1 != NULL);
 
-	CFVec3A *pVec2 = (CFVec3A *)(aParams[3]);
+	CFVec3A *pVec2 = fscripthandle_Get<CFVec3A>(aParams[3]);
 	FASSERT(pVec2 != NULL);
 
 	f32 fTotalTime = ConvertCellToF32(aParams[4]);
@@ -1112,7 +1112,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatObj_Start(AMX *pAMX, const cell 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatObj_Start", 1 );
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[1]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[1]);
 
 	if(pQO == NULL)
 	{
@@ -1133,7 +1133,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatObj_Pause(AMX *pAMX, const cell 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatObj_Pause", 1 );
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[1]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[1]);
 
 	if(pQO == NULL)
 	{
@@ -1154,7 +1154,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatObj_End(AMX *pAMX, const cell *a
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatObj_End", 1 );
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[1]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[1]);
 
 	if(pQO == NULL)
 	{
@@ -1175,7 +1175,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatObj_Reset(AMX *pAMX, const cell 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatObj_Reset", 1 );
 
-	CFQuatObj *pQO = (CFQuatObj *)(aParams[1]);
+	CFQuatObj *pQO = fscripthandle_Get<CFQuatObj>(aParams[1]);
 
 	if(pQO == NULL)
 	{
@@ -1204,7 +1204,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTwirlY_Acquire(AMX *pAMX, const 
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQOTwirlY *pTemp = CFQOTwirlY::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTwirlY_Release(AMX *pAMX, const cell *aParams)
@@ -1219,7 +1219,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTwirlY_Init(AMX *pAMX, const cel
 
 	// JUSTIN : Verify the incoming parameters.
 
-	CFQOTwirlY *pQO = (CFQOTwirlY *)(aParams[1]);
+	CFQOTwirlY *pQO = fscripthandle_Get<CFQOTwirlY>(aParams[1]);
 	FASSERT(pQO != NULL);
 
 	f32 fOmegaY = ConvertCellToF32(aParams[2]);
@@ -1244,7 +1244,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang1_Acquire(AMX *pAMX, const c
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQOTang1 *pTemp = CFQOTang1::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang1_Release(AMX *pAMX, const cell *aParams)
@@ -1257,10 +1257,10 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang1_Init(AMX *pAMX, const cell
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatTang1_Init", 2 );
 
-	CFQOTang1 *pQO = (CFQOTang1 *)(aParams[1]);
+	CFQOTang1 *pQO = fscripthandle_Get<CFQOTang1>(aParams[1]);
 	FASSERT(pQO != NULL);
 
-	CFVec3AObj *pV3O = (CFVec3AObj *)(aParams[2]);
+	CFVec3AObj *pV3O = fscripthandle_Get<CFVec3AObj>(aParams[2]);
 
 	if(pV3O == NULL)
 	{
@@ -1293,7 +1293,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang2_Acquire(AMX *pAMX, const c
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQuatTang2 *pTemp = CFQuatTang2::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang2_Release(AMX *pAMX, const cell *aParams)
@@ -1306,10 +1306,10 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang2_Init(AMX *pAMX, const cell
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatTang2_Init", 2 );
 
-	CFQuatTang2 *pQO = (CFQuatTang2 *)(aParams[1]);
+	CFQuatTang2 *pQO = fscripthandle_Get<CFQuatTang2>(aParams[1]);
 	FASSERT(pQO != NULL);
 
-	CFVec3AObj *pV3O = (CFVec3AObj *)(aParams[2]);
+	CFVec3AObj *pV3O = fscripthandle_Get<CFVec3AObj>(aParams[2]);
 	pQO->Init(pV3O, aParams[3]);
 
 	return(0);
@@ -1328,7 +1328,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang3_Acquire(AMX *pAMX, const c
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQuatTang3 *pTemp = CFQuatTang3::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang3_Release(AMX *pAMX, const cell *aParams)
@@ -1341,10 +1341,10 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatTang3_Init(AMX *pAMX, const cell
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatTang2_Init", 2 );
 
-	CFQuatTang3 *pQO = (CFQuatTang3 *)(aParams[1]);
+	CFQuatTang3 *pQO = fscripthandle_Get<CFQuatTang3>(aParams[1]);
 	FASSERT(pQO != NULL);
 
-	CFVec3AObj *pV3O = (CFVec3AObj *)(aParams[2]);
+	CFVec3AObj *pV3O = fscripthandle_Get<CFVec3AObj>(aParams[2]);
 	pQO->Init(pV3O, aParams[3]);
 
 	return(0);
@@ -1363,7 +1363,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatComp_Acquire(AMX *pAMX, const ce
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQuatComp *pTemp = CFQuatComp::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatComp_Release(AMX *pAMX, const cell *aParams)
@@ -1375,11 +1375,11 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatComp_Release(AMX *pAMX, const ce
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatComp_Init(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatComp_Init", 3 );
-	CFQuatComp *pQO = (CFQuatComp *)(aParams[1]);
+	CFQuatComp *pQO = fscripthandle_Get<CFQuatComp>(aParams[1]);
 	FASSERT(pQO != NULL);
 
-	CFQuatObj *pQO1 = (CFQuatObj *)(aParams[2]);
-	CFQuatObj *pQO2 = (CFQuatObj *)(aParams[3]);
+	CFQuatObj *pQO1 = fscripthandle_Get<CFQuatObj>(aParams[2]);
+	CFQuatObj *pQO2 = fscripthandle_Get<CFQuatObj>(aParams[3]);
 
 
 	// Script definition of FQuatComp_Init in fquatcomp.inc accepts three parameters, not four.  The third 
@@ -1402,7 +1402,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatLookAt1_Acquire(AMX *pAMX, const
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQuatLookAt1 *pTemp = CFQuatLookAt1::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatLookAt1_Release(AMX *pAMX, const cell *aParams)
@@ -1414,10 +1414,10 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatLookAt1_Release(AMX *pAMX, const
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatLookAt1_Init(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatLook1_Init", 3 );
-	CFQuatLookAt1 *pQO = (CFQuatLookAt1 *)(aParams[1]);
+	CFQuatLookAt1 *pQO = fscripthandle_Get<CFQuatLookAt1>(aParams[1]);
 	FASSERT(pQO != NULL);
 
-	CFVec3AObj *pV3O1 = (CFVec3AObj *)(aParams[2]);
+	CFVec3AObj *pV3O1 = fscripthandle_Get<CFVec3AObj>(aParams[2]);
 
 	if(pV3O1 == NULL)
 	{
@@ -1428,7 +1428,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatLookAt1_Init(AMX *pAMX, const ce
 		return((cell)(0));
 	}
 
-	CFVec3AObj *pV3O2 = (CFVec3AObj *)(aParams[3]);
+	CFVec3AObj *pV3O2 = fscripthandle_Get<CFVec3AObj>(aParams[3]);
 
 	if(pV3O2 == NULL)
 	{
@@ -1458,7 +1458,7 @@ cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatSLERP_Acquire(AMX *pAMX, const c
 	// REPAIR: This should get changed when the below function gets removed.
 	CFQuatSLERP *pTemp = CFQuatSLERP::GetAvailable();
 
-	return((cell)(pTemp));
+	return(fscripthandle_Make(pTemp));
 }
 
 cell AMX_NATIVE_CALL CFST_QuatObjWrapper::CFQuatSLERP_Release(AMX *pAMX, const cell *aParams)

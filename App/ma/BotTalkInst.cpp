@@ -189,7 +189,7 @@ BOOL CBotTalkInst::Start( CBot *pBotToRun, BotTalkInstDoneCallback_t* pfcnTalkDo
 	
 	// Check to see if we should trigger an event.
 	if( IsTriggerEventStart() ) {
-		CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, 0, (uintptr_t)(m_pBotTarget), 0);
+		CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, 0, m_pBotTarget, 0);
 	}
 
 	//automatically duck the audio and music if this sound
@@ -494,7 +494,7 @@ BOOL CBotTalkInst::End( BOOL bCanStickAtEnd ) {
 
 		// Check to see if we should trigger an event.
 		if( IsTriggerEventEnd() ) {
-			CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, (uintptr_t)(m_pBotTarget), 0, 1);
+			CFScriptSystem::TriggerEvent(CTalkSystem2::m_nTalkEvent, m_pBotTarget, 0, 1);
 		}
 		
 		// Check to see if we should give the player a chip.

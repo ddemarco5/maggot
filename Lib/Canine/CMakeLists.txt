@@ -40,6 +40,7 @@ set(CANINE_SOURCES
     # Scripts, from the disc's format to the one of Pawn 4.2 (port/scriptconv compiles that
     # too, and for now it is the only user), and running them
     script/fscriptconv.cpp
+    script/fscripthandle.cpp
     script/fscriptvm.cpp
 )
 

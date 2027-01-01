@@ -21,6 +21,7 @@
 
 #include "fang.h"
 #include "amx.h"
+#include "fscripthandle.h"
 #include "fres.h"
 #if !FANG_PRODUCTION_BUILD
 #include "ftextmon.h"
@@ -95,7 +96,7 @@ public:
 	static BOOL DoInitScripts();
 	static BOOL DoEndScripts();
 	static BOOL Work();
-	static void TriggerEvent(s32 nWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
+	static void TriggerEvent(s32 nWhichEvent, FScriptEventData EventData1, FScriptEventData EventData2, FScriptEventData EventData3);
 	static CFScriptInst *GetScriptInstList( void );
 	static CFEventListener *GetEventListenerList( void );
 	static FINLINE u32 NumScriptInsts( void ) { return m_uNumScriptInsts; };
@@ -169,7 +170,7 @@ private:
 	{
 	public:
 		u32 m_uEventNum;
-		uintptr_t m_uData1, m_uData2, m_uData3;
+		FScriptEventData m_Data1, m_Data2, m_Data3;
 
 		FCLASS_STACKMEM_NOALIGN(CEventInst);
 	} FCLASS_ALIGN_SUFFIX;

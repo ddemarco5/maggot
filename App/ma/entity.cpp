@@ -4703,7 +4703,7 @@ BOOL CEntity::ActionNearby( CEntity *pFromWho )
 {
 	FASSERT( IsCreated() );
 
-	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("action"), (uintptr_t)(this), (uintptr_t)(pFromWho), 0);
+	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("action"), this, pFromWho, 0);
 
 	if (HasAlarmSysUse())
 	{

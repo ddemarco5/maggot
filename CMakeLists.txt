@@ -68,6 +68,9 @@ if(MSVC)
         /Zc:wchar_t-                # wchar_t is unsigned short
         /Zc:inline
         /FC                         # full paths in assert messages
+        # A pointer cut to 32 bits, or made from 32 bits, is always a bug in 64-bit. Scripts get
+        # handles instead (fscripthandle.h).
+        /we4302 /we4311 /we4312
     )
 endif()
 

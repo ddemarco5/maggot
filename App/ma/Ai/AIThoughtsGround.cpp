@@ -1217,7 +1217,7 @@ void CGroundCombat::Init(CAIBrain* pBrain, u8 uThoughtFlags, u8 uThoughtType, CA
 //		ai_TalkModeEnd(m_pBrain);
 //	}
 
-	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_ATTACK_INIT, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), (uintptr_t) m_pEnemy);
+	CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_ATTACK_INIT, this->m_pBrain->GetAIMover()->GetEntity(), m_pEnemy);
 
 	//Note: Ok to do this even without an enemy!
 	AISoundHandle uRageHandle = AIEnviro_AddSound(m_pBrain->GetLoc(), (f32) m_pBrain->GetAttackNotifyRadius(), 5.0f, AISOUNDTYPE_RAGE, 0, m_pBrain->GetAIMover()->GetEntity());

@@ -175,7 +175,7 @@ void cutscene_End( void ){
 			DEVPRINTF("[ cutscene_InitSystem ] -- NO MOVIE EVENT ID FOUND!!!\n");
 		}
 		if( ( nMovieEventID != -1 ) && ( _hCurrentCutscene != CUTSCENE_INVALID_HANDLE ) ) {
-			CFScriptSystem::TriggerEvent( nMovieEventID, _hCurrentCutscene, 0, 0 );
+			CFScriptSystem::TriggerEvent( nMovieEventID, (void *)_hCurrentCutscene, 0, 0 );
 		}
 
 		//Unpause all the sounds and streams that may have been affected by the cutscene...

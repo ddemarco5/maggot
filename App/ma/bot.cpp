@@ -1315,11 +1315,11 @@ void CBot::Die( BOOL bSpawnDeathEffects/*=TRUE*/, BOOL bSpawnGoodies ) {
 	m_uLifeCycleState = BOTLIFECYCLE_DYING;
 	m_uBotDeathFlags &= ~BOTDEATHFLAG_PLAYDEATHANIM_STARTED;
 
-	CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "BotDie" ), 0, (uintptr_t)this, 0 );
+	CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "BotDie" ), 0, this, 0 );
 	if (HasAlarmSysUse())
 	{
 		CAlarmNet* pNet = AlarmSys_GetAutoBotNet(this);
-		CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "AutoBot" ), AUTOBOT_DIED, (uintptr_t)this, (uintptr_t)pNet);
+		CFScriptSystem::TriggerEvent( CFScriptSystem::GetEventNumFromName( "AutoBot" ), AUTOBOT_DIED, this, pNet);
 	}
 
 	CEntity::Die( bSpawnDeathEffects, bSpawnGoodies );
@@ -8481,7 +8481,7 @@ void CBot::PullThePlug( BOOL bMakeSoundEffects ) {
 	}
 
 	if( m_nPossessionPlayerIndex >= 0 ) {
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), m_nPossessionPlayerIndex, (uintptr_t) this, FALSE);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), m_nPossessionPlayerIndex, this, FALSE);
 
 		CPlayer* pPlayer = &Player_aPlayer[ m_nPossessionPlayerIndex ];
 		CBot* pPlayerBot = (CBot *)pPlayer->m_pEntityOrig;
@@ -8866,7 +8866,7 @@ void CBot::Possess( s32 nPlayerIndex, f32 fPossessionArmorModifier ) {
 		FASSERT( eStatus == CVehicle::STATION_STATUS_ENTERING );
 	}
 
-    CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), nPlayerIndex, (uintptr_t) this, TRUE);
+    CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("possess"), nPlayerIndex, this, TRUE);
 
 	// AS THE VERY LAST THING, CALL THE BOT DOING THE POSSESSING TO NOTIFY THEM THAT THEY HAVE POSSESSED SOMEONE
 	pBotThatIsDoingThePossession->HavePossessedBot( this ); 

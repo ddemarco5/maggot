@@ -14,7 +14,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
-| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Started. [3a, converting the scripts](#step-3a), and [3b, running them on Pawn](#step-3b), are done (2026-12-31) |
+| 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Started. [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), and [3c, handles instead of pointers](#step-3c), are done (2026-12-31) |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
 <a id="step-1-cmake"></a>
@@ -81,7 +81,7 @@ What changed, apart from the maths:
 
 For 2b, the x64 compiler points at about 1,230 lines in 124 files that squeeze a
 pointer through 32 bits (warnings C4311 and C4312). `MAScriptTypes.cpp` alone has
-249, from the [script natives](PORT_PLAN.md#script-pointers). It does
+249, from the [script natives](#step-3c). It does
 **not** warn about structs read straight from disc, which is the bigger problem.
 
 <a id="step-2b-1"></a>
@@ -520,6 +520,40 @@ gets the placeholder, and the log says so.
 - **Broken input:** missing natives, missing scripts, files cut short and 1,500 damaged headers. All
   are refused or harmless.
 
+<a id="step-3c"></a>
+
+### Step 3c: handles instead of pointers (2026-12-31)
+
+**Scripts no longer see pointers.** Their variables are 32-bit, so a 64-bit pointer didn't fit, and
+the game only worked because of [the 2 GB limit](PORT_PLAN.md#2gb-limit). Now scripts get a
+handle for each object, in 32-bit as well. The limit itself is still there: lifting it is 3d.
+
+| Where | What |
+|---|---|
+| `Lib/Canine/script/fscripthandle*` | The table of objects, and `FScriptEventData` for the values of an event |
+| Natives | `fscripthandle_Get<CBot>(aParams[1])` instead of a cast, and `fscripthandle_Make(pBot)` to return an object |
+| `CFScriptSystem::TriggerEvent` | Takes pointers and numbers as they are. Passing a pointer that was cast to a number doesn't compile in 64-bit |
+| Listeners in C++ | Get real pointers, as before |
+
+- **The same object always has the same handle** until the next level loads. So scripts can compare
+  handles, and the ones in a checkpoint still work after it is restored.
+- **A handle is as good as the pointer was, no better:** it doesn't notice when its object is deleted.
+- **Anything that isn't a handle gives NULL** and a line in the log. It used to be a wild pointer.
+- **Movie handles** were cut as well, without a warning from the compiler. They are pointers with the
+  type of a number.
+- **The compiler guards this now:** C4302, C4311 and C4312 are errors. The 64-bit build had 378 of
+  them before.
+
+- **All 200 retail scripts alone,** once with pointers as before and once with handles, 32-bit and
+  64-bit with the address sanitizer: 200,000 function runs in each, no difference. The same test
+  found no object that ends up in a native that doesn't expect a handle.
+- **Mines 1, against the version before, 32-bit and 64-bit:** test copies noted what each script
+  calls and with which objects, and sent the scripts tripwire, switch, action, possess and
+  destruct events. Old and new made the same calls: 1,913 different ones in 32-bit, 1,813 in a
+  shorter 64-bit run. They also did after restoring a checkpoint halfway.
+- **The table** held 318 objects in that run. It has room for 4,096, and the log says if it is full.
+- **Not checked:** movie handles in the game, and other levels.
+
 <a id="canine-modules"></a>
 
 ### Canine: modules replaced so far
@@ -537,6 +571,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Level loading | `world/fworldload*` | The reading of visibility data and objects in `fvis.cpp` and `Fworld.cpp`, which stay in the build | Built and compared on [all retail levels](#step-2b-5) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Script conversion | `script/fscriptconv*` | Nothing. [New](#step-3a), for Pawn | Built and compared on all retail scripts (2026-12-31). Used during the build |
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
+| Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 
 <a id="canine-maths"></a>

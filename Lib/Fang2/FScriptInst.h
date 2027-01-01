@@ -21,6 +21,7 @@
 
 #include "fang.h"
 #include "amx.h"
+#include "fscripthandle.h"
 #include "FScript.h"
 
 enum
@@ -39,7 +40,7 @@ public:
 	BOOL Init( CFScript *pScript, void *pObject );
 	BOOL InitClone( CFScriptInst *pScriptInst, void *pObject );
 	BOOL OnInit();
-	BOOL OnEvent(u32 uWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3);
+	BOOL OnEvent(u32 uWhichEvent, const FScriptEventData &EventData1, const FScriptEventData &EventData2, const FScriptEventData &EventData3);
 	BOOL Work();
 	BOOL OnEnd();
 	// Execute is not yet implemented.  It is a more general execution method than the above three.

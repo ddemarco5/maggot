@@ -120,7 +120,7 @@ easy ones to begin with are described in
 | Module | Files | Why | Where |
 |---|---|---|---|
 | Maths | `fmath*`, `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Held most of the engine's inline assembly | Canine. **Done**, see [STATUS.md](STATUS.md#canine-maths) |
-| Script VM | SmallAMX, `FScript*` | Keeps pointers in 32-bit cells, and the VM dated from 2002 | Canine: [current Pawn](#pawn) and a converter for retail's scripts, both **done**, and the handle table |
+| Script VM | SmallAMX, `FScript*` | Keeps pointers in 32-bit cells, and the VM dated from 2002 | Canine. **Done**: [current Pawn](#pawn), a converter for retail's scripts, and the handle table |
 | Data loaders | `dx/fdx8load`, `Fworld`, `fvis`, `fshaders`, `fanim`, `fcamanim`, `fgamedata`, `fsndfx`, `ftext` (fonts) | Use the file as the live struct, with 4-byte pointers inside | Canine: read the disc layout, build separate native structs |
 | CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Was inline assembly that still tested for an 8086, 286 and 386 | Canine. **Done**, see [STATUS.md](STATUS.md#step-2a) |
 | Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Tied to Windows. Its assembly is gone | Canine, early |
@@ -249,7 +249,7 @@ for now, like the shaders, and [later at first run](#first-run).
 |---|---|---|
 | 3a | Convert the scripts during the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3a) |
 | 3b | Run them on Pawn | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3b) |
-| [3c](#script-pointers) | Handles instead of pointers in script cells | Not started |
+| 3c | Handles instead of pointers in script cells | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3c) |
 | [3d](#2gb-limit) | Lift the 2 GB limit | Not started |
 
 **Done when:** both builds run retail's scripts on Pawn, SmallAMX is out of the
@@ -259,28 +259,16 @@ build, and the 64-bit build plays level 1 without the 2 GB limit.
 address where retail's scripts pass an offset into script data, so natives would
 have to accept both.
 
-<a id="script-pointers"></a>
-
-### 3c: handles instead of pointers in script cells
-
-A script's variables, its cells, are 32 bits. Natives pass engine objects to scripts
-as raw pointers cast to `cell`: roughly 300 casts, nearly all in three files
-(`MAScriptTypes.cpp`, `FScriptTypes.cpp` and `Actor.cpp`). Retail's compiled scripts
-need 4-byte cells, so cells cannot simply be widened.
-
-A handle table in Canine replaces them. The natives in `App/ma` stay there and
-switch from casts to handles.
-
 <a id="2gb-limit"></a>
 
 ### 3d: lift the 2 GB limit
 
 **The 2 GB limit is temporary.** The 64-bit game is linked with
 `/LARGEADDRESSAWARE:NO`, which keeps all of its memory below 2 GB, where a pointer
-cut to 32 bits still works. As far as we know, only the script cells still need that. The limit
+cut to 32 bits still works. As far as we know, nothing needs that any more. The limit
 hides cut pointers rather than fixing them, so new code must not rely on it.
 
-Lifting it is a commit of its own, after 3c.
+Lifting it is a commit of its own.
 
 <a id="first-run"></a>
 

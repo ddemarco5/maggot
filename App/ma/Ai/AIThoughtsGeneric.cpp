@@ -2004,7 +2004,7 @@ void CGenericGoto::Work(void)
 					m_uThoughtFlags |= THOUGHTFLAG_GOAL_FAILED;	//This thought goal can be considered complete!!!!
 					if (m_uGotoFlags & GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END)
 					{
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), FALSE);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, this->m_pBrain->GetAIMover()->GetEntity(), FALSE);
 					}
 					pMover->MoveToward(pMover->GetLoc());	//while waiting, stay where you are.
 				}
@@ -2041,7 +2041,7 @@ void CGenericGoto::Work(void)
 					
 					if (m_uGotoFlags & GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END)
 					{
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), TRUE);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, this->m_pBrain->GetAIMover()->GetEntity(), TRUE);
 					}
 				}
 			}
@@ -2060,7 +2060,7 @@ void CGenericGoto::Work(void)
 					m_uThoughtFlags |= THOUGHTFLAG_GOAL_FAILED;	//This thought goal can be considered complete!!!!
 					if (m_uGotoFlags & GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END)
 					{
-						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, (uintptr_t)(this->m_pBrain->GetAIMover()->GetEntity()), FALSE);
+						CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("ai"), AI_EVENTDATA1_GOAL_COMPLETE, this->m_pBrain->GetAIMover()->GetEntity(), FALSE);
 					}
 				}
 			}

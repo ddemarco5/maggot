@@ -21,6 +21,7 @@
 
 #include "fang.h"
 #include "amx.h"
+#include "fscripthandle.h"
 
 FINLINE cell ConvertF32ToCell(f32 fValue)
 {

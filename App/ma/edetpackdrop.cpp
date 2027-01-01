@@ -471,11 +471,11 @@ void CEDetPackDrop::_SetState(DetState_e eNewState)
 		// we're alive now!
 		EnableAutoWork(TRUE);
 		m_pActionBot->PlaySound(m_DetProps.pSoundActivate);
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("detpack"), DETPACK_DROPPED, (uintptr_t) this,(uintptr_t) m_pActionBot);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("detpack"), DETPACK_DROPPED, this,m_pActionBot);
 	}
 	else if (m_eCurState == DETDROP_COUNTDOWN)  
 	{
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("detpack"), DETPACK_COUNTDOWN, (uintptr_t) this,  (uintptr_t) m_pActionBot);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("detpack"), DETPACK_COUNTDOWN, this,  m_pActionBot);
 	}
 	else if (m_eCurState == DETDROP_EXPLODED)  
 	{
@@ -492,7 +492,7 @@ void CEDetPackDrop::_SetState(DetState_e eNewState)
             CExplosion2::SpawnExplosion( hSpawner, m_hExplosionGroup, &SpawnParams );
 		}
 		
-		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("detpack"), DETPACK_BOOM, (uintptr_t) this, (uintptr_t) m_pActionBot);
+		CFScriptSystem::TriggerEvent(CFScriptSystem::GetEventNumFromName("detpack"), DETPACK_BOOM, this, m_pActionBot);
 		
 		if (this==m_pMasterDetPack)
 		{

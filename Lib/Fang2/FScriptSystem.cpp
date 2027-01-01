@@ -206,6 +206,9 @@ BOOL CFScriptSystem::LevelInit(const char *pszCSVFileName)
 
 //	m_hLevelResFrame = fres_GetFrame();
 
+	// PC port: scripts see objects as handles, and the ones of the last level are gone
+	fscripthandle_Reset();
+
 	LoadScriptsFromFile(pszCSVFileName);
 	LoadEventNamesFromFile(pszCSVFileName);
 
@@ -510,7 +513,7 @@ BOOL CFScriptSystem::Work()
 			uEventsOfInterest = m_pCurScriptInst->m_uEventFlags & (1 << uCurEvent);
 			if(uEventsOfInterest != 0)
 			{
-				if(!m_pCurScriptInst->OnEvent(uCurEvent, pCurEvent->m_uData1, pCurEvent->m_uData2, pCurEvent->m_uData3))
+				if(!m_pCurScriptInst->OnEvent(uCurEvent, pCurEvent->m_Data1, pCurEvent->m_Data2, pCurEvent->m_Data3))
 				{
 					DEVPRINTF("CFScriptSystem::Work() : Error executing OnEvent function in script %d.\n", uCurScriptInstIdx);
 				}
@@ -525,7 +528,7 @@ BOOL CFScriptSystem::Work()
 			uEventsOfInterest = pCurListener->m_uEventFlags & (1 << uCurEvent);
 			if(uEventsOfInterest != 0)
 			{
-				if(!pCurListener->OnEvent(uCurEvent, pCurEvent->m_uData1, pCurEvent->m_uData2, pCurEvent->m_uData3))
+				if(!pCurListener->OnEvent(uCurEvent, pCurEvent->m_Data1.GetForListener(), pCurEvent->m_Data2.GetForListener(), pCurEvent->m_Data3.GetForListener()))
 				{
 					DEVPRINTF("CFScriptSystem::Work() : Error notifying listener of event %d.", uCurEvent);
 				}
@@ -581,7 +584,7 @@ BOOL CFScriptSystem::Work()
 
 // =============================================================================================================
 
-void CFScriptSystem::TriggerEvent(s32 nWhichEvent, uintptr_t uEventData1, uintptr_t uEventData2, uintptr_t uEventData3)
+void CFScriptSystem::TriggerEvent(s32 nWhichEvent, FScriptEventData EventData1, FScriptEventData EventData2, FScriptEventData EventData3)
 {
 	FASSERT(m_bIsInitialized);
 	FASSERT(m_bLevelInitted);
@@ -607,9 +610,9 @@ void CFScriptSystem::TriggerEvent(s32 nWhichEvent, uintptr_t uEventData1, uintpt
 	// Add the event to our event queue.
 	CEventInst *pEI = (CEventInst *)(m_pNextEvent);
 	pEI->m_uEventNum = nWhichEvent;
-	pEI->m_uData1 = uEventData1;
-	pEI->m_uData2 = uEventData2;
-	pEI->m_uData3 = uEventData3;
+	pEI->m_Data1 = EventData1;
+	pEI->m_Data2 = EventData2;
+	pEI->m_Data3 = EventData3;
 
 	m_pNextEvent += sizeof(CEventInst);
 	++m_uNumEventsTriggered;
@@ -726,7 +729,7 @@ void CFScriptSystem::PrintScriptMessage( cchar *pszFormat, ... )
 
 cell AMX_NATIVE_CALL CFScriptSystem::event_Trigger(AMX *pAMX, const cell *aParams)
 {
-	TriggerEvent(aParams[1], (ucell)aParams[2], (ucell)aParams[3], (ucell)aParams[4]);
+	TriggerEvent(aParams[1], aParams[2], aParams[3], aParams[4]);
 	return(0);
 }
 
