@@ -171,8 +171,8 @@ has code for that version, and it decodes the sound format they use.
 | Looping (loading screen) | Needed | The Bink reader can seek back to the first frame |
 | Bink 2 | Not used | Not supported, so it doesn't matter |
 
-This is from reading the disc's file headers and FFmpeg's source. No movie has
-been decoded yet, so **decode all 39 first**, before writing any engine code.
+All 39 have been decoded, and the result is [the same as Bink's](STATUS.md#step-4b), apart from a few
+single pixels and the loudest peaks in the sound.
 
 What it takes:
 
@@ -190,9 +190,8 @@ Which build to use:
 
 - **Version:** 9.1, the latest stable release (2026-11-20). The source is in
   `dep_src/ffmpeg-9.1`.
-- **Our own build, with just the Bink parts:** the `bink` demuxer and the `bink` and
-  `binkaudio_dct` decoders. It is far smaller than a full one. FFmpeg can be
-  built with MSVC, but its `configure` is a shell script, so that also takes `sh` and `make`.
+- **Our own build, with just the Bink parts.** [Its README](../port/ffmpeg/README.md) says how it is
+  made and how the game's build finds it.
 - **Licence:** FFmpeg is LGPL 2.1 or later by default. Keep it that way: build
   without `--enable-gpl` and `--enable-nonfree`, link to it as DLLs, and follow
   the [project's checklist](https://ffmpeg.org/legal.html) when distributing.
@@ -258,7 +257,7 @@ build finds it with `find_package`, like any other dependency.
 | Piece | What | State |
 |---|---|---|
 | 4a | Build OpenAL Soft and use it in both builds | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4a) |
-| 4b | Build libavcodec and libavformat, with the libavutil they need. Decode all 39 retail movies with them, outside the game | Not started |
+| 4b | Build libavcodec and libavformat, with the libavutil they need. Decode all 39 retail movies with them, outside the game | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4b) |
 | 4c | Play movies with them, from a Canine module behind `fmovie2.h`, and take Bink out of the build | Not started |
 | 4d | Remove DirectSound, so that OpenAL is the only way to play sound | Not started |
 

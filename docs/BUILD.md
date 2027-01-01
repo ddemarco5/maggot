@@ -3,8 +3,8 @@
 The build is CMake, for Windows. The 32-bit build is the complete one. The
 [64-bit build](#64-bit) runs too, but without movies. There are two engine
 libraries, linked together: Fang2, the original, and Canine, which is taking over
-from it module by module. FFmpeg is [planned](PORT_PLAN.md#step-4) to replace
-Bink for movies.
+from it module by module. FFmpeg is found and checked, but not used yet: it
+[will replace](PORT_PLAN.md#step-4) Bink for movies.
 
 ## Prerequisites
 
@@ -20,6 +20,8 @@ Bink for movies.
 - The source of OpenAL Soft 1.25.2, for sound, in `..\dep_src\openal-soft-1.25.2\`. Building
   it needs **MSVC v143 - VS 2022 C++ x64/x86 build tools** from the
   Visual Studio Installer, because [it doesn't compile with v145](../port/openal/README.md).
+- The source of FFmpeg 9.1, for movies, in `..\dep_src\ffmpeg-9.1\`. Building it needs Git for Windows,
+  for `sh`, and `make`, for example from `choco install make`.
 - Windows 10/11 SDK (d3d9, dsound, dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -36,7 +38,7 @@ any name:
 <parent>\
   maggot\    <- this repository
   assets\    <- mettlearms_xb.mst and the rest of the Xbox files
-  dep_src\   <- source of other projects: pawn-4.2.7707\, openal-soft-1.25.2\
+  dep_src\   <- source of other projects: pawn-4.2.7707\, openal-soft-1.25.2\, ffmpeg-9.1\
   shared_libs\  <- libraries built from them, in x86\ and x64\
   build\     <- created by the build
 ```
@@ -49,15 +51,20 @@ has to be unpacked first, for example with extract-xiso.
 Run these from the repository root. Any terminal with `cmake` on the path will
 do.
 
-1. Build OpenAL Soft (once; takes two or three minutes). This installs it for 32-bit and 64-bit in
-   `..\shared_libs\`:
+1. Build OpenAL Soft and FFmpeg (once; takes two or three minutes for OpenAL Soft and about five for
+   FFmpeg). This installs them for 32-bit and 64-bit in `..\shared_libs\`:
 
    ```powershell
    cmake -P port/openal/build.cmake
    ```
 
-   CMake finds it there as the package `OpenAL`. To use another build of it, set
-   `CMAKE_PREFIX_PATH`, which is searched first.
+   ```powershell
+   cmake -P port/ffmpeg/build.cmake
+   ```
+
+   CMake finds them there as the packages `OpenAL` and `FFmpeg`. To use other builds of them, set
+   `CMAKE_PREFIX_PATH`, which is searched first. FFmpeg has to have its Bink decoder enabled. CMake
+   checks that, and stops if it isn't there.
 
 2. Configure (once; later builds redo it by themselves when needed):
 
@@ -161,5 +168,7 @@ place that cuts a pointer to 32 bits. If a script needs the object,
 - `port\xbevocab\` - retail-data tools (see [`retail-data-audit.md`](retail-data-audit.md))
 - `port\audio\` - `xbadpcm2wav.pl`, retail audio to .wav
 - `port\openal\` - builds OpenAL Soft from `dep_src` (see its README)
+- `port\ffmpeg\` - builds FFmpeg from `dep_src` (see its README)
+- `cmake\` - tells CMake how to find FFmpeg
 - `make_ma.bat` and the `.dsp`/`.vcproj` files under `App\` and `Lib\` are the
   studio's originals and are not used

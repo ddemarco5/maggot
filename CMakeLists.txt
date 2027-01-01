@@ -92,6 +92,7 @@ else()
 endif()
 cmake_path(ABSOLUTE_PATH shared_libs_dir BASE_DIRECTORY ${PROJECT_SOURCE_DIR} NORMALIZE)
 list(APPEND CMAKE_PREFIX_PATH ${shared_libs_dir})
+list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
 find_package(OpenAL CONFIG)
 if(NOT OpenAL_FOUND)
@@ -99,6 +100,34 @@ if(NOT OpenAL_FOUND)
         "Build it once with\n  cmake -P port/openal/build.cmake\nand configure again. See "
         "docs/BUILD.md.")
 endif()
+
+# Nothing uses FFmpeg yet. It is for the movies.
+find_package(FFmpeg COMPONENTS avcodec avformat avutil)
+if(NOT FFmpeg_FOUND)
+    message(FATAL_ERROR "FFmpeg isn't in ${shared_libs_dir} or anywhere else CMake looks. Build it "
+        "once with\n  cmake -P port/ffmpeg/build.cmake\nand configure again. See docs/BUILD.md.")
+endif()
+
+# FFmpeg can be built without any of its decoders, so ask it. This is done again each time, because
+# the DLLs can be replaced.
+set(saved_path "$ENV{PATH}")
+set(ENV{PATH} "${FFmpeg_BIN_DIR};${saved_path}")
+try_run(has_bink_result has_bink_compiled
+    SOURCES ${PROJECT_SOURCE_DIR}/port/ffmpeg/has_bink.c
+    LINK_LIBRARIES FFmpeg::avcodec FFmpeg::avformat FFmpeg::avutil
+    COMPILE_OUTPUT_VARIABLE has_bink_compile_output
+    RUN_OUTPUT_VARIABLE has_bink_output
+    NO_CACHE)
+set(ENV{PATH} "${saved_path}")
+if(NOT has_bink_compiled)
+    message(FATAL_ERROR "The FFmpeg in ${FFmpeg_BIN_DIR} can't be used. A small test program doesn't "
+        "compile with it. It may be for the other width, 32-bit or 64-bit.\n${has_bink_compile_output}")
+elseif(NOT has_bink_result EQUAL 0)
+    message(FATAL_ERROR "The movies need libavformat and libavcodec with the Bink decoder enabled, and "
+        "the FFmpeg in ${FFmpeg_BIN_DIR} doesn't have it. Missing: ${has_bink_output}.\n"
+        "port/ffmpeg/build.cmake builds one that does. See docs/BUILD.md.")
+endif()
+message(STATUS "FFmpeg's Bink decoder: found")
 
 # ---------------------------------------------------------------------------
 

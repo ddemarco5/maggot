@@ -15,7 +15,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
-| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Started. [4a, OpenAL Soft](#step-4a), is done (2026-12-31) |
+| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Started. [4a, OpenAL Soft](#step-4a), and [4b, building FFmpeg](#step-4b), are done (2026-12-31) |
 | 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | Not started |
 
 <a id="step-1-cmake"></a>
@@ -610,6 +610,35 @@ game or the engine changed.
 - **The build:** finds our OpenAL for each width, and another one if `CMAKE_PREFIX_PATH` has it. Without
   any, or without the source or the toolset, it stops with a message that says what to do.
 - **Not checked:** 5.1, 7.1 and headphones in the game.
+
+<a id="step-4b"></a>
+
+### Step 4b: our own FFmpeg (2026-12-31)
+
+**FFmpeg decodes all 39 retail movies, and the result is nearly the same as Bink's, bit for bit.**
+The game doesn't use it yet. That is [4c](PORT_PLAN.md#step-4).
+
+| Where | What |
+|---|---|
+| `port/ffmpeg/build.cmake` | Builds avcodec, avformat and avutil from the unmodified source in `dep_src`, with only the Bink parts, and installs them in `shared_libs`. Run once. The [README](../port/ffmpeg/README.md) has the details |
+| `cmake/FindFFmpeg.cmake` | Lets `find_package(FFmpeg)` find them, or another build in `CMAKE_PREFIX_PATH` |
+| `port/ffmpeg/has_bink.c` | CMake runs it each time it configures, and stops if this FFmpeg has no Bink decoder |
+
+A test program decoded every movie with our DLLs. The 32-bit one did the same with the original
+`binkw32.dll`, and compared each frame and the sound:
+
+- **Complete:** every movie gives the number of frames its header says, 56,733 in all, with no errors, and
+  the frame times always go up. 32-bit and 64-bit FFmpeg give identical pictures.
+- **Picture:** 19 movies are identical to Bink's. In the other 20, some frames have a few single
+  pixels whose brightness is off by exactly 128: at most 12 in a frame of 307,200, and 3,290 in all
+  movies together. In many of them, Bink's value fits the picture better. The cause isn't known.
+- **Sound:** of 74 million points in time, 4,603 samples differ by more than the rounding. Those looked at
+  are at loud peaks, where Bink seems to clip a bit earlier than FFmpeg does.
+- **Rewinding** to the first frame works, which the loading screen needs.
+- **Speed:** about half a millisecond for a frame, 3.6 at most.
+- **Two more things 4c can rely on:** sound comes out as floating point, and the picture as YUV 4:2:0 in
+  limited range.
+- **Not checked:** playing them. No movie has been watched or listened to.
 
 <a id="canine-modules"></a>
 
