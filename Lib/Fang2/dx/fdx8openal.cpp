@@ -2,8 +2,8 @@
 // fdx8openal.cpp - PC port: OpenAL Soft output for the PC audio driver.
 //
 // See fdx8openal.h. The library is loaded at run time so a missing or broken
-// soft_oal.dll costs the extra output modes, not the game: fdx8audio.cpp falls
-// back to DirectSound when fdx8openal_Open() fails.
+// soft_oal.dll costs the sound, not the game: when fdx8openal_Open() fails, the
+// game runs without audio.
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "fang.h"
@@ -48,14 +48,14 @@ BOOL fdx8openal_Open( u32 nOutput, u32 uMonoSources, u32 uStereoSources ) {
 
 	_hDll = LoadLibraryA( "soft_oal.dll" );
 	if( _hDll == NULL ) {
-		DEVPRINTF( "[ FAUDIO ] OpenAL: soft_oal.dll is not beside the game (error %u); using DirectSound.\n", GetLastError() );
+		DEVPRINTF( "[ FAUDIO ] OpenAL: soft_oal.dll is not beside the game (error %u); the game runs without sound.\n", GetLastError() );
 		return FALSE;
 	}
 
 	#define _RESOLVE( NAME )																\
 		FDX8AL.NAME = (decltype( FDX8AL.NAME ))GetProcAddress( _hDll, #NAME );				\
 		if( FDX8AL.NAME == NULL ) {															\
-			DEVPRINTF( "[ FAUDIO ] OpenAL: soft_oal.dll has no %s; using DirectSound.\n", #NAME );	\
+			DEVPRINTF( "[ FAUDIO ] OpenAL: soft_oal.dll has no %s; the game runs without sound.\n", #NAME );	\
 			goto _Fail;																		\
 		}
 
@@ -100,7 +100,7 @@ BOOL fdx8openal_Open( u32 nOutput, u32 uMonoSources, u32 uStereoSources ) {
 	{
 		_pDevice = FDX8AL.alcOpenDevice( NULL );
 		if( _pDevice == NULL ) {
-			DEVPRINTF( "[ FAUDIO ] OpenAL: could not open the default output device; using DirectSound.\n" );
+			DEVPRINTF( "[ FAUDIO ] OpenAL: could not open the default output device; the game runs without sound.\n" );
 			goto _Fail;
 		}
 
@@ -134,7 +134,7 @@ BOOL fdx8openal_Open( u32 nOutput, u32 uMonoSources, u32 uStereoSources ) {
 
 		_pContext = FDX8AL.alcCreateContext( _pDevice, anAttr );
 		if( _pContext == NULL || !FDX8AL.alcMakeContextCurrent( _pContext ) ) {
-			DEVPRINTF( "[ FAUDIO ] OpenAL: could not create a context (ALC error 0x%x); using DirectSound.\n", FDX8AL.alcGetError( _pDevice ) );
+			DEVPRINTF( "[ FAUDIO ] OpenAL: could not create a context (ALC error 0x%x); the game runs without sound.\n", FDX8AL.alcGetError( _pDevice ) );
 			goto _Fail;
 		}
 

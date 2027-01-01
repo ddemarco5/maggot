@@ -1,12 +1,11 @@
 //////////////////////////////////////////////////////////////////////////////////////
 // fdx8openal.h - PC port: OpenAL Soft output for the PC audio driver.
 //
-// fdx8audio.cpp plays through either DirectSound (the original PC path, kept as
-// "Classic") or OpenAL Soft, which adds 5.1/7.1 surround and HRTF for
-// headphones and has EFX reverb for later. This file owns the library: it loads
-// soft_oal.dll at run time (see port/openal/README.md), resolves the entry
-// points into FDX8AL, and opens the device in the output mode asked for. The
-// driver calls FDX8AL.alXxx() directly.
+// fdx8audio.cpp plays everything through OpenAL Soft, which does stereo, 5.1/7.1
+// surround and HRTF for headphones, and has EFX reverb for later. This file owns
+// the library: it loads soft_oal.dll at run time (see port/openal/README.md),
+// resolves the entry points into FDX8AL, and opens the device in the output mode
+// asked for. The driver calls FDX8AL.alXxx() directly.
 //////////////////////////////////////////////////////////////////////////////////////
 #ifndef _FDX8OPENAL_H_
 #define _FDX8OPENAL_H_ 1
@@ -65,7 +64,7 @@ extern FDX8OpenAL_t FDX8AL;
 // Loads soft_oal.dll and opens the default device in nOutput (one of
 // FAUDIO_OUTPUT_AUTO..FAUDIO_OUTPUT_SURROUND_7_1), with room for at least
 // uMonoSources + uStereoSources playing at once. FALSE (and everything
-// released) if any step fails - the caller falls back to DirectSound.
+// released) if any step fails - the game runs without sound then.
 extern BOOL fdx8openal_Open( u32 nOutput, u32 uMonoSources, u32 uStereoSources );
 extern void fdx8openal_Close( void );
 extern BOOL fdx8openal_IsOpen( void );

@@ -1,9 +1,8 @@
 //////////////////////////////////////////////////////////////////////////////////////
 // SoundDlg.h - PC port: the sound output setting ([AUDIO] OUTPUT).
 //
-// Picks how the game plays sound: the port's original DirectSound path
-// ("Classic", stereo) or OpenAL Soft following Windows, on stereo speakers,
-// headphones with HRTF 3D audio, or 5.1 / 7.1 surround (see fdx8openal.h).
+// Picks how OpenAL Soft plays sound: following Windows, on stereo speakers, on
+// headphones with HRTF 3D audio, or on 5.1 / 7.1 surround (see fdx8openal.h).
 // The audio system opens its device when the game starts, so a change applies
 // the next time it does.
 //////////////////////////////////////////////////////////////////////////////////////

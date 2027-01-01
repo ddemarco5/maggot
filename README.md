@@ -27,7 +27,7 @@ The first five steps, in this order:
 | 1 | Set up CMake and compile successfully with it | Done |
 | 2 | Compile as 64-bit | Done |
 | 3 | Move the script VM to Pawn | Done |
-| 4 | Build OpenAL and FFmpeg ourselves for 32-bit and 64-bit, and play the movies with FFmpeg | In progress: both are in use, and DirectSound is next to go |
+| 4 | Build OpenAL and FFmpeg ourselves for 32-bit and 64-bit, and play the movies with FFmpeg | Done |
 | 5 | Replace the rendering backend with Vulkan | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
@@ -56,8 +56,7 @@ fixed but untested, and what is known to be broken.
 - Uncapped frame rate over a fixed 60 Hz game tick
 - XInput and DirectInput controllers; remappable keyboard and mouse with raw
   mouse input
-- OpenAL Soft sound output (stereo, 5.1, 7.1, HRTF headphones), with the
-  original DirectSound path as a fallback
+- OpenAL Soft sound output (stereo, 5.1, 7.1, HRTF headphones)
 - Level fog, which the original PC code had switched off
 - Many fixes for places where the retail data had moved on from this source
   (see [`docs/retail-data-audit.md`](docs/retail-data-audit.md))

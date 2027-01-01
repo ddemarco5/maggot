@@ -15,7 +15,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
-| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Started. [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), and [4c, playing the movies](#step-4c), are done (2026-12-31) |
+| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
 | 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | Not started |
 
 <a id="step-1-cmake"></a>
@@ -683,7 +683,39 @@ What was checked:
   `wpr_languageselect.cpp` (line 394). The build from before this change does the same.
 - **Watched and listened to:** the maintainer followed the test runs, and the movies looked and sounded good.
 - **Not checked:** the attract movie, movies started by scripts, and pausing in the game.
-- **Until 4d:** with the sound setting `Classic`, or when OpenAL doesn't start, movies are silent.
+- **When OpenAL doesn't start,** movies are silent, like [the rest of the game](#step-4d).
+
+<a id="step-4d"></a>
+
+### Step 4d: no more DirectSound (2026-12-31)
+
+**OpenAL is now the only way the game plays sound.** DirectSound is out of the code and the build.
+
+| Where | What changed |
+|---|---|
+| `dx/fdx8audio.cpp` | The DirectSound half is gone. The OpenAL half is the same code as before |
+| `fang.h`, `Settings`, `SoundDlg` | The `Classic` choice is gone. The other saved values mean what they did, and a saved `Classic` becomes `Automatic` |
+| `level.cpp` | When music couldn't start, a value was written outside an array. Fixed |
+| `MAScriptTypes.cpp` | Without sound, a script that asks for a sound no longer brings up the script error box, which stops play until Jump is pressed |
+
+**When OpenAL doesn't start, the game runs without sound**, as it does with `INSTALL AUDIO=0`, and the log
+says why. Mission messages don't work then: one with a streamed voice fades right after it appears, and
+one with another sound doesn't show. That was read in the code, not seen in the game.
+
+What was checked:
+
+- **Same sound as before.** Test copies with the old and the new sound code played the same sequence in
+  mines 1, recorded to a file: plain, panned, faster, positioned and moving sounds, pausing, and a music
+  stream. In both widths, loudness left and right is the same at every step, within 0.4 dB. The moving
+  sound differs most.
+- **Without `soft_oal.dll`, 64-bit:** mines 1 in Release and Debug, and the logo movies, which play silently.
+  In Release, a test copy also sent events to everything scripted, killed the 16 robots,
+  restored a checkpoint and killed the player. No crash, and the game closes normally.
+- **Without an output device, 32-bit Release:** mines 1 runs, and the log says so.
+- **An old `Classic` setting** starts OpenAL as `Automatic`.
+- **The exe** no longer loads `dsound.dll` or `msacm32.dll`, in both widths.
+- **Listening:** the maintainer played mines 1 in 64-bit, and it sounds good.
+- **Not checked:** headphones, 5.1 and 7.1, and other levels without sound.
 
 <a id="canine-modules"></a>
 
@@ -1340,21 +1372,20 @@ scales (the rect scales with `fScaleMultiplier`).
 The launcher has **Sound Settings...** (the dev shell: **Sound...**), saved as
 `[AUDIO] OUTPUT` in `ma_win.ini`: Automatic (default), Stereo speakers,
 Headphones (3D audio, HRTF), 5.1 surround, 7.1 surround, and Classic
-(DirectSound, the path every earlier build used). It applies when the game
+(DirectSound), which is [gone since](#step-4d). It applies when the game
 starts; the audio system opens its device in game init.
 
 - **Library.** OpenAL Soft 1.25.2, unmodified, in `port\openal\` (headers,
   32-bit `soft_oal.dll`, licences, hashes in its README); the post-build step
   copies the DLL beside the exe. `fdx8openal.cpp` loads it at run time and
   opens the default device in the chosen mode. No DLL, no device, or no
-  context: back to DirectSound, with a log line saying why.
+  context: no sound, with a log line saying why (until [4d](#step-4d), DirectSound).
 - **Voices** (`fdx8audio.cpp`). Every place that drove DirectSound directly
-  now goes through `_Voice*` helpers, one per operation, each with both
-  backends. Volumes stay in DirectSound's hundredths of a dB, so the two
-  come out equally loud. 3D sounds are listener-relative sources with no
-  distance model (the Xbox rolloff curve is still applied as volume) and
-  Doppler with the speed of sound in feet. An unpanned 2D sound plays as a
-  stereo copy on direct channels: front left/right only, past HRTF and
+  now goes through `_Voice*` helpers, one per operation. Volumes stay in
+  DirectSound's hundredths of a dB, so sounds are as loud as they were.
+  3D sounds are listener-relative sources with no distance model (the Xbox
+  rolloff curve is still applied as volume) and Doppler with the speed of
+  sound in feet. An unpanned 2D sound plays as a stereo copy on direct channels: front left/right only, past HRTF and
   surround, like the Xbox's front mix bins. A panned 2D sound is placed at
   the angle that matches DirectSound's pan law, with its level made up.
   OpenAL buffers are made the first time a wave plays and freed with its
@@ -1364,7 +1395,7 @@ starts; the audio system opens its device in game init.
   with the pan applied, on direct channels. They sound as they do through
   DirectSound in every mode, and a pan change is heard within about 0.2 s.
   That matters for the barter bot, whose attract loop re-pans every frame.
-- **Xbox parity, both backends**, found while doing this:
+- **Xbox parity**, found while doing this:
   - Doppler: the Xbox gave each buffer its emitter's factor, 0 unless
     `SetDopplerFactor()` is called, and only projectiles call it (2.0,
     eproj.cpp). The PC applied 1.0 to every moving sound. The velocity is
@@ -1374,13 +1405,13 @@ starts; the audio system opens its device in game init.
   - Destroying a paused sound left its DirectSound buffer and its count in
     the priority limits behind.
 - **Log.** `[ FAUDIO ] OpenAL 1.25.2 ... on "<device>": <mode> at <rate> Hz.`
-  or `[ FAUDIO ] DirectSound, stereo.` A second line appears if the device
-  gave a different mode from the one asked for.
+  A second line appears if the device gave a different mode from the one asked
+  for.
 - **Owner checks:** (1) Automatic: effects, music, speech and menus as
   before, and the log line. (2) Headphones: turn away from a sound source;
   it should move behind you. Menus and music should not change. (3) 5.1 /
-  7.1 if you have the speakers. (4) Classic: as before, except the Doppler
-  fix (things driving past no longer bend in pitch; rockets still do).
+  7.1 if you have the speakers. (4) Doppler: things driving past no longer
+  bend in pitch; rockets still do.
   (5) The barter bot's attract loop pans as you turn. (6) Pause menu and
   level changes: music and speech pause, resume and stop cleanly.
 - **Next (owner's plan): reverb.** EFX on OpenAL, chosen per place by an
@@ -1433,7 +1464,7 @@ Look at `build\Release\ma_win.log` and play level 1:
    decoded in-engine. Expect no "LoadLibrary() failed" and far fewer
    "Sound 'X' not found" lines; listen for weapons, footsteps, UI.
 2. **Music and speech** - `.wvs` streams were unimplemented on Windows; now
-   played through DirectSound or OpenAL. Listen for level music and radio/bot dialogue;
+   played through OpenAL. Listen for level music and radio/bot dialogue;
    log lines start `[ FAUDIO ]`.
 3. **Particles** - all 401 "not the correct version" lines should be gone;
    look for smoke, sparks, muzzle fire, explosion particles.

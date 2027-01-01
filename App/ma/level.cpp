@@ -2848,10 +2848,10 @@ static void _MusicWork( void ) {
 													_LMData.fMusicVolume * _LMData.fCurrentFadeToVolume,
 													_STREAM_MUSIC,
 													_LMData.bPlayNewTrackAsMusic );
-			_aStreamingAudioInfo[ _LMData.nMusicIndex ].fVolume = _LMData.fMaxMusicVolume;
 
 			if( _LMData.nMusicIndex != -1 ) {
 				// stream start successful
+				_aStreamingAudioInfo[ _LMData.nMusicIndex ].fVolume = _LMData.fMaxMusicVolume;	// PC port: was done before the check, which wrote outside the array
 				fclib_strcpy( _LMData.szCurrentMusic, _LMData.szNewMusic );
 				_LMData.nMusicState = _LEVEL_MUSIC_STATE_PLAYING;
 			} else {

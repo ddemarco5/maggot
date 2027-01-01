@@ -20,7 +20,7 @@ Canine, which is taking over from it module by module.
   Visual Studio Installer, because [it doesn't compile with v145](../port/openal/README.md).
 - The source of FFmpeg 9.1, for movies, in `..\dep_src\ffmpeg-9.1\`. Building it needs Git for Windows,
   for `sh`, and `make`, for example from `choco install make`.
-- Windows 10/11 SDK (d3d9, dsound, dinput headers ship with it).
+- Windows 10/11 SDK (d3d9 and dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
 - Perl (Git for Windows' bundled perl is enough) for the retail-data tools in
@@ -86,8 +86,8 @@ do.
    `ma_win.exe` and its `.pdb` land in `..\build\<Configuration>\`, everything
    else elsewhere in `..\build\`. A post-build step copies
    `soft_oal.dll` (OpenAL Soft, sound output) and `data\quitword.tga` (the menu's Quit row)
-   beside the exe. Without `soft_oal.dll` the game still runs, on the DirectSound path, but the
-   movies are silent. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
+   beside the exe. Without `soft_oal.dll` the game still runs, but
+   without sound. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
 
    Expect about 3,000 warnings from a full build, nearly all C4091 from the
    2003 headers.

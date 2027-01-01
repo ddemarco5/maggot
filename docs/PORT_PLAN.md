@@ -128,7 +128,7 @@ easy ones to begin with are described in
 | Aligned pool, random numbers, system info | `falignedpool`, `fmath_rand`, `fsysinfo` | Small and easy to check | Canine, early |
 | Movies | `fmovie2.h`, `dx/fdx8movie2.cpp` | Bink is 32-bit only | [Done](STATUS.md#step-4c): Canine, using [FFmpeg](#ffmpeg) |
 | Renderer | `dx/fdx8sh`, `dx/fdx8tex`, `dx/fdx8vid`, `dx/fdx8mesh`, `dx/fdx8draw` and others | Written against DirectX 8 | Canine, in [step 5](#step-5) |
-| Sound | `faudio`, `dx/fdx8audio.cpp`, `dx/fdx8openal.cpp` | Tied to Windows, and over 5,300 lines | Canine, after [step 4](#step-4). See [OpenAL Soft](#openal) |
+| Sound | `faudio`, `dx/fdx8audio.cpp`, `dx/fdx8openal.cpp` | Tied to Windows, and nearly 5,000 lines | Canine. See [OpenAL Soft](#openal) |
 | Heaps and pools | `fheap`, `fres`, `fdatapool`, `dx/fDX8AMem` | Addresses kept or compared as `u32` | Decide when there; much of it looks simple |
 | Collision | `fcoll_*`, `fmesh_coll`, `dx/fdx8mesh_coll` | Pointer arithmetic through `u32`; reads packed retail data | Decide when there |
 | Linked lists | `flinklist` | Pointer plus a byte offset, cast through `s32` | Simple fix in Fang2 |
@@ -146,10 +146,9 @@ game never calls them directly.
 
 [OpenAL Soft](https://github.com/kcat/openal-soft/releases/tag/1.25.2) 1.25.2 is the latest
 stable release. We build it ourselves, in 32-bit and 64-bit. [Its README](../port/openal/README.md)
-has the details.
+has the details. All sound goes through it, and without it the game runs silent.
 
-- **Later:** move the sound module to Canine. `dx/fdx8audio.cpp` is over 5,300 lines
-  and mixes OpenAL with DirectSound, so it comes after step 4, which removes DirectSound.
+- **Later:** move the sound module to Canine. `dx/fdx8audio.cpp` is still nearly 5,000 lines.
 
 Keep it as a separate DLL, which also suits its LGPL licence. Update it with normal releases
 rather than its rolling pre-releases.
@@ -244,31 +243,12 @@ archived. The source is in `dep_src/pawn-4.2.7707` and is built into the game, s
 
 ## Step 4: our own OpenAL and FFmpeg libraries
 
-The game depended on two DLLs that only existed here as 32-bit: OpenAL Soft for sound, and Bink for
-movies. So the 64-bit build used DirectSound and played no movies. This step builds
-[OpenAL Soft](#openal) and [FFmpeg](#ffmpeg) from source as shared libraries, each in 32-bit and
-64-bit, and plays the movies with FFmpeg instead of Bink.
+**Done** (2026-12-31). See STATUS.md:
 
-The sources are in `dep_src`, and the DLLs go to `shared_libs/x86` and `shared_libs/x64`. Both folders
-are beside the repository. A script for each library builds and installs it there, and the game's
-build finds it with `find_package`, like any other dependency.
-
-| Piece | What | State |
-|---|---|---|
-| 4a | Build OpenAL Soft and use it in both builds | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4a) |
-| 4b | Build libavcodec and libavformat, with the libavutil they need. Decode all 39 retail movies with them, outside the game | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4b) |
-| 4c | Play movies with them, from a Canine module behind `fmovie2.h`, and take Bink out of the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4c) |
-| 4d | Remove DirectSound, so that OpenAL is the only way to play sound | Not started |
-
-**DirectSound goes last**, because Bink played its sound through it. Two things rely on it today:
-
-- **The fallback** for when OpenAL doesn't start. After 4d the game runs without sound then, and the
-  log says why. It must not stop or crash.
-- **The "Classic" choice in the sound settings.** It goes too, and a saved `Classic` setting
-  becomes `Automatic`. Until then, movies are silent with `Classic`.
-
-**Done when:** both builds play sound through our OpenAL Soft and all movies through FFmpeg, with
-picture and sound in step, and Bink and DirectSound are out of the build.
+- 4a: [OpenAL Soft in both builds](STATUS.md#step-4a)
+- 4b: [our own FFmpeg](STATUS.md#step-4b)
+- 4c: [movies played by FFmpeg](STATUS.md#step-4c)
+- 4d: [no more DirectSound](STATUS.md#step-4d)
 
 <a id="step-5"></a>
 

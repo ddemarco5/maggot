@@ -4434,7 +4434,9 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetSFXHandle(AMX *pAMX, const cell *aPar
 
 	FSndFx_FxHandle_t hSFX = fsndfx_GetFxHandle( szSFXName );
 	if( hSFX == FSNDFX_INVALID_FX_HANDLE ) {
-		SCRIPT_ERROR("Audio_GetSFXHandle() : Invalid SFX Handle returned." );
+		if( faudio_IsInstalled() ) {	// PC port: without sound there are no handles, and the message would pause the game
+			SCRIPT_ERROR("Audio_GetSFXHandle() : Invalid SFX Handle returned." );
+		}
 	}
 	return( (cell) hSFX );
 }
@@ -4454,7 +4456,9 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientSFX(AMX *pAMX, const cell *aPa
 	FSndFx_FxHandle_t hSFX = (FSndFx_FxHandle_t)(aParams[2]);
 	if( ( hSFX == NULL ) || ( hSFX == FSNDFX_INVALID_FX_HANDLE ) )
 	{
-		SCRIPT_ERROR("Audio_SetAmbientSFX() : Invalid SFX Handle provided." );
+		if( faudio_IsInstalled() ) {	// PC port: see Audio_GetSFXHandle()
+			SCRIPT_ERROR("Audio_SetAmbientSFX() : Invalid SFX Handle provided." );
+		}
 		return((cell)(0));
 	}
 
@@ -4598,7 +4602,9 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_Play2DSound(AMX *pAMX, const cell *aPara
 	FSndFx_FxHandle_t hSFX = (FSndFx_FxHandle_t)(aParams[1]);
 	if( ( hSFX == NULL ) || ( hSFX == FSNDFX_INVALID_FX_HANDLE ) )
 	{
-		SCRIPT_ERROR("Audio_Play2DSound : Invalid SFX Handle provided." );
+		if( faudio_IsInstalled() ) {	// PC port: see Audio_GetSFXHandle()
+			SCRIPT_ERROR("Audio_Play2DSound : Invalid SFX Handle provided." );
+		}
 		return((cell)(0));
 	}
 
@@ -4905,7 +4911,9 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Audio_Play2DSoundEx(AMX *pAMX, const cell *aP
 
 	FSndFx_FxHandle_t hSFX = (FSndFx_FxHandle_t)(aParams[1]);
 	if( ( hSFX == NULL ) || ( hSFX == FSNDFX_INVALID_FX_HANDLE ) ) {
-		SCRIPT_ERROR( "Audio_Play2DSoundEx() : Invalid SFX Handle provided." );
+		if( faudio_IsInstalled() ) {	// PC port: see Audio_GetSFXHandle()
+			SCRIPT_ERROR( "Audio_Play2DSoundEx() : Invalid SFX Handle provided." );
+		}
 		return (cell)0;
 	}
 

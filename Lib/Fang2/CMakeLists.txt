@@ -158,7 +158,7 @@ if(WIN32)
 
     target_link_libraries(fang2win PRIVATE
         OpenAL::OpenAL
-        d3d9 dinput8 dxguid winmm dsound msacm32 ws2_32)
+        d3d9 dinput8 dxguid winmm ws2_32)
 endif()
 
 # ---------------------------------------------------------------------------

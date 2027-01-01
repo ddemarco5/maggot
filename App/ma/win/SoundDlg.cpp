@@ -21,15 +21,13 @@ static const _OutputChoice_t _aOutputChoices[] = {
 	{ FAUDIO_OUTPUT_AUTO,			"Automatic (recommended)",
 	  "Follows the Windows sound setup: stereo, 5.1 or 7.1 speakers, or 3D audio (HRTF) when Windows reports headphones." },
 	{ FAUDIO_OUTPUT_STEREO,			"Stereo speakers",
-	  "Two speakers. Sounds are panned left and right as in Classic." },
+	  "Two speakers. Sounds are panned left and right." },
 	{ FAUDIO_OUTPUT_HEADPHONES,		"Headphones (3D audio)",
 	  "HRTF: sounds in the world are placed around you, in front, behind, above and below. Use headphones." },
 	{ FAUDIO_OUTPUT_SURROUND_5_1,	"5.1 surround",
 	  "Six speakers. Sounds in the world come from all around; music, speech and menus stay on the front pair." },
 	{ FAUDIO_OUTPUT_SURROUND_7_1,	"7.1 surround",
 	  "Eight speakers. Sounds in the world come from all around; music, speech and menus stay on the front pair." },
-	{ FAUDIO_OUTPUT_DIRECTSOUND,	"Classic (DirectSound, stereo)",
-	  "The original PC sound path: stereo only. For troubleshooting, or if the others give no sound." },
 };
 #define _OUTPUT_CHOICES		( sizeof( _aOutputChoices ) / sizeof( _aOutputChoices[ 0 ] ) )
 

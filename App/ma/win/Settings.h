@@ -144,7 +144,7 @@ private:
 	u32 m_nGameTiming;				// PC port: 0 = 60 Hz ticks drawn smoothly between, 1 = 60 Hz ticks drawn as simulated, 2 = one variable step per frame (old)
 
 	//		The following members are part of the AUDIO section
-	u32 m_nAudioOutput;				// PC port: FAUDIO_OUTPUT_*, 0 = Classic DirectSound, 1 = OpenAL following Windows
+	u32 m_nAudioOutput;				// PC port: FAUDIO_OUTPUT_*, 1 = following Windows
 
 	//		The following members are part of the INPUT EMULATION section
 	CString m_sInputEmulationDevName;

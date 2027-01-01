@@ -1,9 +1,8 @@
 # OpenAL Soft
 
 Audio output for the game: stereo, 5.1/7.1 surround and HRTF for headphones,
-with EFX reverb available for later. This is the backend maggot keeps. The
-DirectSound path is still there as the fallback and the "Classic" option, until
-[piece 4d](../../docs/PORT_PLAN.md#step-4) of the plan removes it.
+with EFX reverb available for later. All of the game's sound goes through it,
+[since DirectSound was removed](../../docs/STATUS.md#step-4d).
 
 **We build it ourselves,** in 32-bit and 64-bit, from the unmodified source in
 `dep_src/openal-soft-1.25.2`, beside the repository. Run this once, before configuring the game:
@@ -31,7 +30,7 @@ script and the licences.
   before the `-P`. Try `-D TOOLSET=v145` too. Use normal releases, not the rolling pre-releases.
 
 The game still loads the DLL at run time (`LoadLibrary("soft_oal.dll")` in
-`Lib/Fang2/dx/fdx8openal.cpp`), so a missing DLL falls back to DirectSound instead of stopping the
+`Lib/Fang2/dx/fdx8openal.cpp`), so a missing DLL costs the sound instead of stopping the
 game, and a player can drop in a newer OpenAL Soft build.
 
 The build copies `OpenAL32.dll` beside the game as `soft_oal.dll`. That name is deliberate: an

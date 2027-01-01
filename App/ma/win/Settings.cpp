@@ -157,7 +157,7 @@ void CSettings::SaveCommonDataOutToFile() {
 	WriteCustomInt(		"VIDEO", "WIDESCREEN HOR PLUS",	m_bWidescreenHorPlus );	// PC port: 1 = wider view on widescreen, 0 = Xbox (crops top and bottom)
 
 	// save our AUDIO settings
-	WriteCustomInt(		"AUDIO", "OUTPUT",				m_nAudioOutput );	// PC port: 0 Classic (DirectSound), 1 automatic, 2 stereo, 3 headphones (HRTF), 4 5.1, 5 7.1
+	WriteCustomInt(		"AUDIO", "OUTPUT",				m_nAudioOutput );	// PC port: 1 automatic, 2 stereo, 3 headphones (HRTF), 4 5.1, 5 7.1
 
 	// save our INPUT EMULATION settings
 	WriteCustomString(	"INPUT EMULATION", "DEV NAME",	(cchar *)m_sInputEmulationDevName );
@@ -226,7 +226,7 @@ void CSettings::GetCommonDataFromFile() {
 
 		// read our AUDIO settings
 		m_nAudioOutput = ReadCustomInt( "AUDIO", "OUTPUT", FAUDIO_OUTPUT_AUTO );
-		if( m_nAudioOutput >= FAUDIO_OUTPUT_COUNT ) m_nAudioOutput = FAUDIO_OUTPUT_AUTO;
+		if( m_nAudioOutput < FAUDIO_OUTPUT_AUTO || m_nAudioOutput >= FAUDIO_OUTPUT_COUNT ) m_nAudioOutput = FAUDIO_OUTPUT_AUTO;	// also an old "Classic", 0
 
 		// read our VIDEO settings
 		ReadCustomString( "INPUT EMULATION", "DEV NAME", "", szTempString, _MAX_PATH );
