@@ -26,12 +26,14 @@
 #include "fresload.h"
 #include "fclib.h"
 #include "ffile.h"
+#include "fdisc_sound.h"
 #include "floop.h"
 
 #include <dsound.h>
 #include <mmreg.h>
 // (msacm.h no longer needed: Xbox ADPCM is decoded in-engine)
 #include <math.h>
+#include <stddef.h>
 
 #include "fdx8openal.h"	// PC port: OpenAL Soft output, see _bOpenAL
 
@@ -1446,6 +1448,11 @@ void faudio_Uninstall( void )
 
 } // faudio_Uninstall
 
+// PC port: these have no pointers, so they are the same in the file (fdisc_sound.h) and in memory.
+static_assert( sizeof( FDataWvbFile_Wave_t ) == sizeof( FDiscWave ), "fdisc_sound.h is wrong" );
+static_assert( offsetof( FDataWvbFile_Wave_t, fFreqHz ) == offsetof( FDiscWave, fHertz ), "fdisc_sound.h is wrong" );
+static_assert( sizeof( FDX8Data_WaveFormatEx_t ) == sizeof( FDiscWaveFormat ), "fdisc_sound.h is wrong" );
+
 static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName )
 {
 	if( ! FAudio_bModuleInstalled )
@@ -1460,7 +1467,9 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	////
 	//
-	if( ( sizeof( FDataWvbFile_Bank_t ) + sizeof( FDataWvbFile_Wave_t ) + sizeof( FDX8Data_WaveFormatEx_t ) + 1 ) > nLoadedBytes )
+	// PC port: the file's header has 32-bit offsets where FDataWvbFile_Bank_t has pointers.
+	FDiscWaveBank oDisc;
+	if( ! fdisc_ReadWaveBank( FDiscView( pLoadedBase, nLoadedBytes ), &oDisc ) )
 	{
 		DEVPRINTF( "[ FAUDIO ] Error %u: Invalid bank !!!\n", __LINE__ );
 		return FALSE;
@@ -1480,10 +1489,10 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 
 	////
 	//
-	FDataWvbFile_Bank_t *poBankSource = (FDataWvbFile_Bank_t *)pLoadedBase;
-	u32 uFormatDataSize = ( sizeof( FDX8Data_WaveFormatEx_t ) * poBankSource->uWaves );
+	u32 uWaves = oDisc.pHeader->nWaves;
+	u32 uFormatDataSize = ( sizeof( FDX8Data_WaveFormatEx_t ) * uWaves );
 //relevant??????
-	u32 uWaveDataSize = ( poBankSource->uDataLength - uFormatDataSize );
+	u32 uWaveDataSize = ( oDisc.pHeader->nDataBytes - uFormatDataSize );
 	//
 	////
 
@@ -1502,15 +1511,15 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 	//// Find total memory required for uncompressed audio.
 	//
 	FDataWvbFile_Bank_t *poBankDestination;
-	FDataWvbFile_Wave_t *poWaveSource, *poWaveDestination;
-	FDX8Data_WaveFormatEx_t *poWaveformatSource, *poWaveformatDestination;
+	FDataWvbFile_Wave_t *poWaveDestination;
+	FDX8Data_WaveFormatEx_t *poWaveformatDestination;
+	const FDiscWave *poWaveSource = oDisc.pWaves;
+	const FDX8Data_WaveFormatEx_t *poWaveformatSource = (const FDX8Data_WaveFormatEx_t *)oDisc.pFormats;
 	u32 uIndex, uSize, uTotalSize;
 
-	uTotalSize         = ( sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * ( sizeof( FDataWvbFile_Wave_t ) + sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
-	poWaveSource       = (FDataWvbFile_Wave_t *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) );
-	poWaveformatSource = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	uTotalSize = ( sizeof( FDataWvbFile_Bank_t ) + ( uWaves * ( sizeof( FDataWvbFile_Wave_t ) + sizeof( FDX8Data_WaveFormatEx_t ) ) ) );
 
-	for( uIndex = 0; uIndex < poBankSource->uWaves; ++uIndex, ++poWaveSource, ++poWaveformatSource )
+	for( uIndex = 0; uIndex < uWaves; ++uIndex, ++poWaveSource, ++poWaveformatSource )
 	{
 		if( ! _IsDecodableFormat( poWaveformatSource ) )
 		{
@@ -1519,7 +1528,7 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 			return FALSE;
 		}
 
-		uTotalSize += _DecodedByteCount( poWaveformatSource, poWaveSource->uLength );
+		uTotalSize += _DecodedByteCount( poWaveformatSource, poWaveSource->nBytes );
 	}
 	//
 	////
@@ -1527,31 +1536,33 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 	//// Allocate memory for uncompressed audio.
 	//
 	// PC port: plus the per-wave OpenAL buffer table (see _ALWaveBufferTable).
-	poBankDestination = (FDataWvbFile_Bank_t *)fres_Alloc( uTotalSize + 3 + ( 2 * poBankSource->uWaves * sizeof( ALuint ) ) );
+	poBankDestination = (FDataWvbFile_Bank_t *)fres_AlignedAlloc( uTotalSize + 3 + ( 2 * uWaves * sizeof( ALuint ) ), alignof( FDataWvbFile_Bank_t ) );
 	if( ! poBankDestination )
 	{
 		DEVPRINTF( "[ FAUDIO ] Error %u: fres_Alloc() !!!\n", __LINE__ );
 		return FALSE;
 	}
 
-	fang_MemCopy( poBankDestination, poBankSource, ( sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) ) );
+	poWaveDestination       = (FDataWvbFile_Wave_t *)( poBankDestination + 1 );
+	poWaveformatDestination = (FDX8Data_WaveFormatEx_t *)( poWaveDestination + uWaves );
+
+	fang_MemZero( poBankDestination, sizeof( FDataWvbFile_Bank_t ) );
+	fang_MemCopy( poBankDestination->szName, oDisc.pHeader->szName, sizeof( poBankDestination->szName ) );
+	fang_MemCopy( poWaveDestination, oDisc.pWaves, uWaves * sizeof( FDataWvbFile_Wave_t ) );
+	poBankDestination->uWaves = uWaves;
 	//
 	////
 
 	//// Uncompress audio.
 	//
-	poBankSource->pData            = (void *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
-	poBankDestination->pData       = (void *)( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) + ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
-	poBankDestination->uDataLength = ( uTotalSize - sizeof( FDataWvbFile_Bank_t ) - ( poBankDestination->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
-	fang_MemZero( _ALWaveBufferTable( poBankDestination ), 2 * poBankDestination->uWaves * sizeof( ALuint ) );
+	poBankDestination->pData       = poWaveformatDestination;
+	poBankDestination->uDataLength = ( uTotalSize - sizeof( FDataWvbFile_Bank_t ) - ( uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	fang_MemZero( _ALWaveBufferTable( poBankDestination ), 2 * uWaves * sizeof( ALuint ) );
 
-	poWaveSource                   = (FDataWvbFile_Wave_t *)( (u32)poBankSource + sizeof( FDataWvbFile_Bank_t ) );
-	poWaveformatSource             = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveSource + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
+	poWaveSource       = oDisc.pWaves;
+	poWaveformatSource = (const FDX8Data_WaveFormatEx_t *)oDisc.pFormats;
 
-	poWaveDestination              = (FDataWvbFile_Wave_t *)( (u32)poBankDestination + sizeof( FDataWvbFile_Bank_t ) );
-	poWaveformatDestination        = (FDX8Data_WaveFormatEx_t *)( (u32)poWaveDestination + ( poBankSource->uWaves * sizeof( FDataWvbFile_Wave_t ) ) );
-
-	for( uIndex = 0; uIndex < poBankSource->uWaves; ++uIndex, ++poWaveSource, ++poWaveDestination, ++poWaveformatSource, ++poWaveformatDestination )
+	for( uIndex = 0; uIndex < uWaves; ++uIndex, ++poWaveSource, ++poWaveDestination, ++poWaveformatSource, ++poWaveformatDestination )
 	{
 		// Destination format: plain 16-bit PCM, same channels and rate.
 		*poWaveformatDestination                              = *poWaveformatSource;
@@ -1562,7 +1573,7 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 		poWaveformatDestination->WaveFormatEx.cbSize          = 0;
 		poWaveformatDestination->nSamplesPerBlock             = 0;
 
-		uSize = _DecodedByteCount( poWaveformatSource, poWaveSource->uLength );
+		uSize = _DecodedByteCount( poWaveformatSource, poWaveSource->nBytes );
 
 		poWaveDestination->oBankHandle = (FAudio_BankHandle_t)poBankDestination;
 		poWaveDestination->uLength = uSize;
@@ -1576,8 +1587,8 @@ static BOOL _BankLoadCallback( FResHandle_t hRes, void *pLoadedBase, u32 nLoaded
 		}
 
 		_DecodeWave( poWaveformatSource,
-					 (const u8 *)( (u32)poBankSource->pData + uFormatDataSize + poWaveSource->uOffset ), poWaveSource->uLength,
-					 (s16 *)( (u32)poBankDestination->pData + uFormatDataSize + poWaveDestination->uOffset ), uSize );
+					 oDisc.pSound + poWaveSource->nOffset, poWaveSource->nBytes,
+					 (s16 *)( (u8 *)poBankDestination->pData + uFormatDataSize + poWaveDestination->uOffset ), uSize );
 	}
 	//
 	////

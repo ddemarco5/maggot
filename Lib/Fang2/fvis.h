@@ -59,7 +59,7 @@ typedef struct
 //
 //
 //
-typedef struct
+typedef struct FVisAABB_t
 {
 	CFVec3 vMinXYZ;		// minimum x, y and z of the node
 	CFVec3 vMaxXYZ;		// maximum x, y and z of the node

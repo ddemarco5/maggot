@@ -18,6 +18,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include "fang.h"
 #include "fparticle.h"
+#include "fparticleload.h"
 #include "floop.h"
 #include "fvis.h"
 #include "fresload.h"
@@ -400,7 +401,7 @@ BOOL fparticle_ModuleStartup( void ) {
 	// register our fres loader function
 	fres_CopyType( _ResLoadRegistration.sResType, FPARTICLE_RESTYPE );
 	_ResLoadRegistration.pszFileExtension = "fpr";
-	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_PERM;
+	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_TEMP;
 	_ResLoadRegistration.nAlignment = 4;
 	_ResLoadRegistration.pFcnCreate = _ResLoadCreate;
 	_ResLoadRegistration.pFcnDestroy = _ResLoadDestroy;
@@ -2649,24 +2650,15 @@ FINLINE void CPEmitter::ComputeBurstPosAndDir( CFVec3A &rPos, BOOL &rbDirectiona
 // private functions
 
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName ) {
-	FParticleDef_t *pDef = (FParticleDef_t *)pLoadedBase;
-
 	if( !(_nSystemState & _SYSTEM_STATE_INSTALL_OK) ) {
 		DEVPRINTF( "fparticle::_ResLoadCreate(): You must install the particle system before you can load particle def files.\n" ); 
 		return FALSE;
 	}
 
-	if( pDef->nVersion != FPARTICLE_FILE_VERSION ) {
-		DEVPRINTF( "fparticle::_ResLoadCreate(): The file '%s' is not the correct version, you must update the file before trying to use it.\n", pszResName );
-		return FALSE;
-	}
-
-	// PC port: the file is cast straight onto FParticleDef_t, so a layout that
-	// has drifted from the data must not be accepted just because the version
-	// matches (retail v8 files are 1164 bytes).
-	if( nLoadedBytes < sizeof( FParticleDef_t ) ) {
-		DEVPRINTF( "fparticle::_ResLoadCreate(): The file '%s' is %u bytes but FParticleDef_t is %u; layout mismatch.\n",
-				   pszResName, nLoadedBytes, (u32)sizeof( FParticleDef_t ) );
+	// PC port: the file has 32-bit offsets where FParticleDef_t has pointers, so
+	// Canine checks it and builds the definition from it.
+	FParticleDef_t *pDef = fparticleload_Build( FDiscView( pLoadedBase, nLoadedBytes ), pszResName );
+	if( !pDef ) {
 		return FALSE;
 	}
 
@@ -2701,7 +2693,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 	// insert into the loaded def list
 	flinklist_AddTail( &_LoadedDefFiles, pDef );
 
-	fres_SetBase( hRes, pLoadedBase );
+	fres_SetBase( hRes, pDef );
 
 	return TRUE;
 }

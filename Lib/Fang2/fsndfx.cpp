@@ -18,6 +18,7 @@
 //////////////////////////////////////////////////////////////////////////////////////
 #include "fang.h"
 #include "fsndfx.h"
+#include "fsndfxload.h"
 #include "fclib.h"
 #include "fresload.h"
 
@@ -25,8 +26,6 @@
 // private definitions
 
 #define _MAX_LOADED_SFX_BANKS						32
-
-#define _CONVERT_OFFSET_TO_PTR( nOffset, nBase )	( (u32)nOffset + (u32)nBase )
 
 // TO PREVENT VALID FX HANDLES FROM EVER BEING ZERO,
 // HERE IS THE FORMAT OF AN FX HANDLE: 
@@ -79,7 +78,7 @@ BOOL fsndfx_ModuleStartup( void ) {
 	// register our fres loader function
 	fres_CopyType( _ResLoadRegistration.sResType, FSNDFX_RESTYPE );
 	_ResLoadRegistration.pszFileExtension = "sfb";
-	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_PERM;
+	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_TEMP;
 	_ResLoadRegistration.nAlignment = 4;
 	_ResLoadRegistration.pFcnCreate = _ResLoadCreate;
 	_ResLoadRegistration.pFcnDestroy = _ResLoadDestroy;
@@ -512,8 +511,6 @@ CFAudioEmitter *fsndfx_AllocNPlay3DSound( FSndFx_FxHandle_t hHandle,
 // private functions
 
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName ) {
-	FData_SFxBank_Header_t *pHeader = (FData_SFxBank_Header_t *)pLoadedBase;
-
 	if( !_bModuleInited ) {
 		return FALSE;
 	}
@@ -523,29 +520,16 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 		return FALSE;
 	}
 
-	// fixup the ptrs
-	u32 i, j, nBankIndex, uNumGoodSounds;
-	FData_SFxBank_Seq_t *pSeq;
-	FData_SFxBank_PlayCmd_t *pPlay;
-	u32 nBaseAddress = (u32)pLoadedBase;
-	pHeader->pszBankName = (cchar *)_CONVERT_OFFSET_TO_PTR( pHeader->pszBankName, nBaseAddress );
-	pHeader->paSeqs = (FData_SFxBank_Seq_t *)_CONVERT_OFFSET_TO_PTR( pHeader->paSeqs, nBaseAddress );
-
-	pSeq = pHeader->paSeqs;
-	for( i=0; i < pHeader->nNumSFx; i++ ) {
-		pSeq[i].pszName = (cchar *)_CONVERT_OFFSET_TO_PTR( pSeq[i].pszName, nBaseAddress );
-		pSeq[i].paCmds = (FData_SFxBank_Cmd_t *)_CONVERT_OFFSET_TO_PTR( pSeq[i].paCmds, nBaseAddress );
-
-		for( j=0; j < pSeq[i].nNumCmds; j++ ) {
-			pSeq[i].paCmds[j].pCmdData = (void *)_CONVERT_OFFSET_TO_PTR( pSeq[i].paCmds[j].pCmdData, nBaseAddress );
-			
-			if( pSeq[i].paCmds[j].nCmdType == FDATA_SFXBANK_CMD_TYPE_PLAY ) {
-				pPlay = (FData_SFxBank_PlayCmd_t *)pSeq[i].paCmds[j].pCmdData;
-		
-				pPlay->pszWavName = (cchar *)_CONVERT_OFFSET_TO_PTR( pPlay->pszWavName, nBaseAddress );
-			}
-		}
+	// PC port: the file has 32-bit offsets where the structs have pointers, so
+	// Canine checks it and builds the bank from it.
+	FData_SFxBank_Header_t *pHeader = fsndfxload_Build( FDiscView( pLoadedBase, nLoadedBytes ), pszResName );
+	if( !pHeader ) {
+		return FALSE;
 	}
+
+	u32 i, j, nBankIndex, uNumGoodSounds;
+	FData_SFxBank_Seq_t *pSeq = pHeader->paSeqs;
+	FData_SFxBank_PlayCmd_t *pPlay;
 
 	// load the referenced wav bank
 	pHeader->BankHandle = faudio_LoadBank( pHeader->pszBankName );
@@ -595,7 +579,7 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 
 	DEVPRINTF( "******** LOADED SFX BANK [%d] - '%s'***********.\n", _nNumLoadedBanks - 1, pszResName );
 
-	fres_SetBase( hRes, pLoadedBase );
+	fres_SetBase( hRes, pHeader );
 
 	return TRUE;
 }
