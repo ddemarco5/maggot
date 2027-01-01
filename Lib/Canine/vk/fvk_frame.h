@@ -15,6 +15,10 @@
 // How many frames the card can still be busy with, counting the one that is being made.
 constexpr u32 FVK_FRAMES_IN_FLIGHT = 2;
 
+// The picture's. The order of the colours is the one that screenshots have.
+constexpr VkFormat FVK_COLOR_FORMAT = VK_FORMAT_B8G8R8A8_UNORM;
+extern VkFormat fvk_frame_GetDepthFormat( void );
+
 struct FVkClear_t {
 	bool bColor, bDepth, bStencil;
 	VkClearColorValue Color;
@@ -28,6 +32,11 @@ extern void fvk_frame_Destroy( void );
 // Starts the next frame if it hasn't started, which can mean waiting for the card. Everything that
 // makes or uses memory calls this first. FALSE if this renderer can't draw any more.
 extern bool fvk_frame_Prepare( void );
+
+// Where the commands go that draw in the picture, or NULL if this renderer can't draw any more. Nothing is
+// known about the states that were set before, and the commands aren't valid after the next call to
+// anything in this file.
+extern VkCommandBuffer fvk_frame_BeginDrawing( void );
 
 // Clears a part of the picture.
 extern void fvk_frame_Clear( const FVkClear_t &Clear, VkRect2D Area );

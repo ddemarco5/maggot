@@ -1,17 +1,251 @@
 //////////////////////////////////////////////////////////////////////////////////////
 // fdraw_vk.cpp - Canine's shapes and text (fdraw.h, ftext.h), for the Vulkan renderer.
 //
-// TODO: Nothing is drawn yet (step 5e in docs/PORT_PLAN.md).
+// The states are only remembered when they are set, and given to the card with each shape.
+//
+// TODO: Textures and text (step 5e in docs/PORT_PLAN.md). Until then, shapes with a texture aren't drawn.
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "fdraw.h"
 
 #include "fdata.h"
 #include "frenderback.h"
-#include "fvk.h"
+#include "frenderer.h"
+#include "fvid.h"
+#include "fviewport.h"
+#include "fvk_draw.h"
+#include "fvk_frame.h"
+#include "fvk_memory.h"
+#include "fvk_pipeline.h"
+#include "fxfm.h"
 
 
+namespace {
+
+// In depth, which is from 0 to 1, for each level. Towards the camera. The same as in Direct3D 9
+constexpr f32 _DEPTH_PER_BIAS_LEVEL = -0.000005f;
+constexpr u32 _MAX_BIAS_LEVEL = 16;
+
+constexpr VkColorComponentFlags _ALL_COLORS = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+											  VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+constexpr VkShaderStageFlags _CONSTANT_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+
+// The same as in the shaders, fdraw.vert and fdraw.frag
+struct Constants_t {
+	f32 aafToPicture[4][4];
+	f32 fDepthBias;
+	u32 nAlphaReference;
+};
+static_assert( sizeof( Constants_t ) <= FVK_MAX_CONSTANT_BYTES );
+
+struct State_t {
+	VkCullModeFlags nCull;
+	FDrawColorFunc_e nColorFunc;
+	VkColorComponentFlags nColorMask;
+	FDrawAlphaTest_e nAlphaTest;
+	u32 nAlphaReference;
+	FDrawBlendOp_e nBlendOp;
+	bool bDepthWrite;
+	VkCompareOp nDepthTest;
+	f32 fDepthBias;
+	bool bStencil;
+	VkStencilOpState Stencil;
+};
+State_t _State;
+
+
+struct Blend_t {
+	VkBlendFactor nSrc, nDst;
+};
+
+Blend_t _GetBlend( FDrawBlendOp_e nBlendOp ) {
+	constexpr VkBlendFactor _0 = VK_BLEND_FACTOR_ZERO;
+	constexpr VkBlendFactor _1 = VK_BLEND_FACTOR_ONE;
+	constexpr VkBlendFactor _A = VK_BLEND_FACTOR_SRC_ALPHA;
+	constexpr VkBlendFactor _INV_A = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+	switch( nBlendOp ) {
+	case FDRAW_BLENDOP_DST:							return { _0, _1 };
+	case FDRAW_BLENDOP_ZERO:						return { _0, _0 };
+	case FDRAW_BLENDOP_SRC_PLUS_DST:				return { _1, _1 };
+	case FDRAW_BLENDOP_ALPHA_TIMES_SRC:				return { _A, _0 };
+	case FDRAW_BLENDOP_ALPHA_TIMES_DST:				return { _0, _A };
+	case FDRAW_BLENDOP_INVALPHA_TIMES_SRC:			return { _INV_A, _0 };
+	case FDRAW_BLENDOP_INVALPHA_TIMES_DST:			return { _0, _INV_A };
+	case FDRAW_BLENDOP_ALPHA_TIMES_SRC_PLUS_DST:	return { _A, _1 };
+	case FDRAW_BLENDOP_ALPHA_TIMES_DST_PLUS_SRC:	return { _1, _A };
+	case FDRAW_BLENDOP_LERP_WITH_ALPHA_OPAQUE:		return { _A, _INV_A };
+	case FDRAW_BLENDOP_LERP_WITH_ALPHA_XPARENT:		return { _INV_A, _A };
+	default:										return { _1, _0 };
+	}
+}
+
+
+VkCompareOp _GetCompare( FDrawDepthTest_e nTest ) {
+	switch( nTest ) {
+	case FDRAW_DEPTHTEST_NEVER:				return VK_COMPARE_OP_NEVER;
+	case FDRAW_DEPTHTEST_CLOSER:			return VK_COMPARE_OP_LESS;
+	case FDRAW_DEPTHTEST_CLOSER_OR_EQUAL:	return VK_COMPARE_OP_LESS_OR_EQUAL;
+	case FDRAW_DEPTHTEST_EQUAL:				return VK_COMPARE_OP_EQUAL;
+	case FDRAW_DEPTHTEST_NOTEQUAL:			return VK_COMPARE_OP_NOT_EQUAL;
+	case FDRAW_DEPTHTEST_FARTHER:			return VK_COMPARE_OP_GREATER;
+	case FDRAW_DEPTHTEST_FARTHER_OR_EQUAL:	return VK_COMPARE_OP_GREATER_OR_EQUAL;
+	default:								return VK_COMPARE_OP_ALWAYS;
+	}
+}
+
+VkCompareOp _GetCompare( FDrawStencilTest_e nTest ) {
+	switch( nTest ) {
+	case FDRAW_STENCILTEST_NEVER:		return VK_COMPARE_OP_NEVER;
+	case FDRAW_STENCILTEST_LESS:		return VK_COMPARE_OP_LESS;
+	case FDRAW_STENCILTEST_LEQUAL:		return VK_COMPARE_OP_LESS_OR_EQUAL;
+	case FDRAW_STENCILTEST_EQUAL:		return VK_COMPARE_OP_EQUAL;
+	case FDRAW_STENCILTEST_NOTEQUAL:	return VK_COMPARE_OP_NOT_EQUAL;
+	case FDRAW_STENCILTEST_GEQUAL:		return VK_COMPARE_OP_GREATER_OR_EQUAL;
+	case FDRAW_STENCILTEST_GREATER:		return VK_COMPARE_OP_GREATER;
+	default:							return VK_COMPARE_OP_ALWAYS;
+	}
+}
+
+VkStencilOp _GetStencilOp( FDrawStencilOp_e nOp ) {
+	switch( nOp ) {
+	case FDRAW_STENCILOP_ZERO:			return VK_STENCIL_OP_ZERO;
+	case FDRAW_STENCILOP_REPLACE:		return VK_STENCIL_OP_REPLACE;
+	case FDRAW_STENCILOP_INC_CLAMP:		return VK_STENCIL_OP_INCREMENT_AND_CLAMP;
+	case FDRAW_STENCILOP_DEC_CLAMP:		return VK_STENCIL_OP_DECREMENT_AND_CLAMP;
+	case FDRAW_STENCILOP_INVERT:		return VK_STENCIL_OP_INVERT;
+	default:							return VK_STENCIL_OP_KEEP;
+	}
+}
+
+
+VkPrimitiveTopology _GetTopology( FDrawPrimType_e nPrimType ) {
+	switch( nPrimType ) {
+	case FDRAW_PRIMTYPE_POINTS:		return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+	case FDRAW_PRIMTYPE_LINELIST:	return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
+	case FDRAW_PRIMTYPE_LINESTRIP:	return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
+	case FDRAW_PRIMTYPE_TRISTRIP:	return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+	default:						return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;		// Quads too. See _CopyVertices
+	}
+}
+
+// The one of the three kinds that a pipeline needs to know
+VkPrimitiveTopology _GetTopologyKind( VkPrimitiveTopology nTopology ) {
+	switch( nTopology ) {
+	case VK_PRIMITIVE_TOPOLOGY_POINT_LIST:	return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+	case VK_PRIMITIVE_TOPOLOGY_LINE_LIST:
+	case VK_PRIMITIVE_TOPOLOGY_LINE_STRIP:	return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
+	default:								return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+	}
+}
+
+VkPolygonMode _GetFill( void ) {
+	switch( frenderer_FillMode_Get() ) {
+	case FRENDERER_FILLMODE_WIREFRAME:	return VK_POLYGON_MODE_LINE;
+	case FRENDERER_FILLMODE_POINT:		return VK_POLYGON_MODE_POINT;
+	default:							return VK_POLYGON_MODE_FILL;
+	}
+}
+
+
+u32 _GetColorByte( f32 fUnit ) {
+	return fmath_FloatToU32( FMATH_MAX( 0.0f, FMATH_MIN( 1.0f, fUnit ) ) * 255.0f );
+}
+
+FVkDrawVtx_t _Convert( const FDrawVtx_t &Vtx ) {
+	const CFColorRGBA &Color = Vtx.ColorRGBA;
+	return { Vtx.Pos_MS.x, Vtx.Pos_MS.y, Vtx.Pos_MS.z,
+			 _GetColorByte( Color.fAlpha ) << 24 | _GetColorByte( Color.fRed ) << 16 | _GetColorByte( Color.fGreen ) << 8 | _GetColorByte( Color.fBlue ) };
+}
+
+
+// Returns how many vertices there are now: Vulkan has no quads, so each becomes two triangles.
+// paIndices can be NULL.
+u32 _CopyVertices( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount, FVkFrameData_t *pData ) {
+	static constexpr u32 _QUAD_CORNERS[6] = { 0, 1, 3, 1, 2, 3 };
+	const auto Get = [=]( u32 i ) { return _Convert( paVertices[paIndices ? paIndices[i] : i] ); };
+
+	const bool bQuads = ( nPrimType == FDRAW_PRIMTYPE_QUADLIST );
+	const u32 nCopies = bQuads ? nCount / 4 * 6 : nCount;
+	if( !nCopies || !fvk_memory_AllocFrameData( nCopies * sizeof( FVkDrawVtx_t ), sizeof( f32 ), pData ) ) {
+		return 0;
+	}
+	FVkDrawVtx_t *pDest = (FVkDrawVtx_t *)pData->pData;
+	for( u32 i = 0; i < nCopies; ++i ) {
+		pDest[i] = Get( bQuads ? i / 6 * 4 + _QUAD_CORNERS[i % 6] : i );
+	}
+	return nCopies;
+}
+
+
+void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount ) {
+	// The state after fdraw_Color_SetFunc( FDRAW_COLORFUNC_DECAL_AI ) is the only one without a texture.
+	if( _State.nColorFunc != FDRAW_COLORFUNC_DECAL_AI ) {
+		FVK_NOT_DRAWN_YET();
+		return;
+	}
+
+	const VkPrimitiveTopology nTopology = _GetTopology( nPrimType );
+	const Blend_t Blend = _GetBlend( _State.nBlendOp );
+	FVkPipelineKey_t Key = {};
+	Key.nShaders = FVK_SHADERS_DRAW;
+	Key.nTopology = _GetTopologyKind( nTopology );
+	Key.nFill = _GetFill();
+	Key.nBlendSrc = Blend.nSrc;
+	Key.nBlendDst = Blend.nDst;
+	Key.nColorMask = _State.nColorMask;
+	Key.nVariant = _State.nAlphaTest;
+	const VkPipeline hPipeline = fvk_pipeline_Get( Key );
+
+	Constants_t Constants;
+	CFMtx43A ModelToView;
+	fxfm_vk_GetModelToView( &ModelToView );
+	fviewport_vk_GetToPicture( ModelToView, Constants.aafToPicture );
+	Constants.fDepthBias = _State.fDepthBias;
+	Constants.nAlphaReference = _State.nAlphaReference;
+
+	FVkFrameData_t Vertices;
+	const u32 nVertices = hPipeline ? _CopyVertices( nPrimType, paVertices, paIndices, nCount, &Vertices ) : 0;
+	const VkCommandBuffer hCommands = nVertices ? fvk_frame_BeginDrawing() : VK_NULL_HANDLE;
+	if( !hCommands || !fviewport_vk_Apply( hCommands ) ) {
+		return;
+	}
+
+	vkCmdBindPipeline( hCommands, VK_PIPELINE_BIND_POINT_GRAPHICS, hPipeline );
+	vkCmdPushConstants( hCommands, fvk_pipeline_GetLayout(), _CONSTANT_STAGES, 0, sizeof( Constants ), &Constants );
+	vkCmdBindVertexBuffers( hCommands, 0, 1, &Vertices.hBuffer, &Vertices.nOffset );
+	vkCmdSetPrimitiveTopology( hCommands, nTopology );
+	vkCmdSetCullMode( hCommands, _State.nCull );
+	vkCmdSetDepthWriteEnable( hCommands, _State.bDepthWrite );
+	vkCmdSetDepthCompareOp( hCommands, _State.nDepthTest );
+	vkCmdSetStencilTestEnable( hCommands, _State.bStencil );
+	const VkStencilOpState &Stencil = _State.Stencil;
+	vkCmdSetStencilOp( hCommands, VK_STENCIL_FACE_FRONT_AND_BACK, Stencil.failOp, Stencil.passOp, Stencil.depthFailOp, Stencil.compareOp );
+	vkCmdSetStencilCompareMask( hCommands, VK_STENCIL_FACE_FRONT_AND_BACK, Stencil.compareMask );
+	vkCmdSetStencilWriteMask( hCommands, VK_STENCIL_FACE_FRONT_AND_BACK, Stencil.writeMask );
+	vkCmdSetStencilReference( hCommands, VK_STENCIL_FACE_FRONT_AND_BACK, Stencil.reference );
+	vkCmdDraw( hCommands, nVertices, 1, 0, 0 );
+}
+
+}	// namespace
+
+
+// Everything: Vulkan leaves none of these to the graphics card.
+void fdraw_vk_WindowCreated( void ) {
+	FDraw_nCapColorFunc = ( 1 << FDRAW_COLORFUNC_COUNT ) - 1;
+	FDraw_nCapAlphaTest = ( 1 << FDRAW_ALPHATEST_COUNT ) - 1;
+	FDraw_nCapBlendOp = ( 1 << FDRAW_BLENDOP_COUNT ) - 1;
+	FDraw_nCapDepthTest = ( 1 << FDRAW_DEPTHTEST_COUNT ) - 1;
+	FDraw_nDepthBitDepth = FVid_Mode.nDepthBits;
+	FDraw_nStencilBitDepth = FVid_Mode.nStencilBits;
+	FDraw_nStencilBitMask = ( 1 << FDraw_nStencilBitDepth ) - 1;
+	FDraw_bCanDisableDepthWrites = TRUE;
+	FDraw_nMaxDepthBiasValue = _MAX_BIAS_LEVEL;
+}
+
+
+// Fdraw.cpp sets every state after this.
 void frenderback_Draw_Open( void ) {
+	_State = {};
 }
 
 void frenderback_Draw_Close( void ) {
@@ -19,8 +253,14 @@ void frenderback_Draw_Close( void ) {
 
 
 void frenderback_Draw_SetCullDir( FDrawCullDir_e nCullDir ) {
+	switch( nCullDir ) {
+	case FDRAW_CULLDIR_CW:	_State.nCull = VK_CULL_MODE_FRONT_BIT; break;		// See fvk_pipeline.cpp: clockwise is the front
+	case FDRAW_CULLDIR_CCW:	_State.nCull = VK_CULL_MODE_BACK_BIT; break;
+	default:				_State.nCull = VK_CULL_MODE_NONE; break;
+	}
 }
 
+// This was for speed, for shapes that are known to be inside the picture.
 void frenderback_Draw_EnableClipping( BOOL bEnable ) {
 }
 
@@ -35,32 +275,58 @@ void frenderback_Draw_SetTexCoordXfmMtx( const CFMtx43A *pMtx ) {
 
 
 void frenderback_Draw_Color_SetFunc( FDrawColorFunc_e nFunc ) {
+	_State.nColorFunc = nFunc;
 }
 
 void frenderback_Draw_Color_SetMask( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue ) {
+	_State.nColorMask = _ALL_COLORS;
+	if( bMaskOffRed ) {
+		_State.nColorMask &= ~VK_COLOR_COMPONENT_R_BIT;
+	}
+	if( bMaskOffGreen ) {
+		_State.nColorMask &= ~VK_COLOR_COMPONENT_G_BIT;
+	}
+	if( bMaskOffBlue ) {
+		_State.nColorMask &= ~VK_COLOR_COMPONENT_B_BIT;
+	}
 }
 
+// For pictures with fewer than 8 bits for each colour. Ours always has 8.
 void frenderback_Draw_Color_EnableDither( BOOL bEnable ) {
 }
 
 void frenderback_Draw_Alpha_SetTest( FDrawAlphaTest_e nTest, f32 fReference ) {
+	_State.nAlphaTest = nTest;
+	_State.nAlphaReference = (u32)( fReference * 255.0f );
 }
 
 void frenderback_Draw_Alpha_SetBlendOp( FDrawBlendOp_e nBlendOp ) {
+	_State.nBlendOp = nBlendOp;
 }
 
 
 void frenderback_Draw_Depth_EnableWriting( BOOL bEnable ) {
+	_State.bDepthWrite = bEnable != FALSE;
 }
 
 void frenderback_Draw_Depth_SetTest( FDrawDepthTest_e nTest ) {
+	_State.nDepthTest = _GetCompare( nTest );
 }
 
 void frenderback_Draw_Depth_SetBiasLevel( u32 nLevel ) {
+	_State.fDepthBias = (f32)nLevel * _DEPTH_PER_BIAS_LEVEL;
 }
 
 void frenderback_Draw_Stencil_SetMode( FDrawStencilTest_e nTest, u32 nReference, u32 nTestMask, u32 nWriteMask,
 									   FDrawStencilOp_e nStencilFailOp, FDrawStencilOp_e nDepthFailOp, FDrawStencilOp_e nDepthPassOp ) {
+	_State.bStencil = nTest != FDRAW_STENCILTEST_ALWAYS || nDepthFailOp != FDRAW_STENCILOP_KEEP || nDepthPassOp != FDRAW_STENCILOP_KEEP;
+	_State.Stencil.failOp = _GetStencilOp( nStencilFailOp );
+	_State.Stencil.passOp = _GetStencilOp( nDepthPassOp );
+	_State.Stencil.depthFailOp = _GetStencilOp( nDepthFailOp );
+	_State.Stencil.compareOp = _GetCompare( nTest );
+	_State.Stencil.compareMask = nTestMask;
+	_State.Stencil.writeMask = nWriteMask;
+	_State.Stencil.reference = nReference;
 }
 
 
@@ -76,11 +342,11 @@ BOOL frenderback_Draw_IsStencilModeSupported( FDrawStencilTest_e nTest, FDrawSte
 
 
 void fdraw_PrimList( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, u32 nVtxCount ) {
-	FVK_NOT_DRAWN_YET();
+	_Draw( nPrimType, paVertices, nullptr, nVtxCount );
 }
 
 void fdraw_IndexedPrimList( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nIndexCount ) {
-	FVK_NOT_DRAWN_YET();
+	_Draw( nPrimType, paVertices, paIndices, nIndexCount );
 }
 
 

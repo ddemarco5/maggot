@@ -352,7 +352,7 @@ FINLINE HRESULT FDX8_SetVertexShader( u32 nShader )
 		inline void fdx8_SetRenderState_##szUppercaseName( DWORD nValue ) {						\
 			if( FDX8_anRenderState[FDX8_RENDERSTATE_##szUppercaseName] != nValue ) {			\
 				FDX8_anRenderState[FDX8_RENDERSTATE_##szUppercaseName] = nValue;				\
-				FDX8_pDev->SetRenderState( D3DRS_##szUppercaseName, nValue );					\
+				fdx9_SetRenderState( FDX8_pDev, D3DRS_##szUppercaseName, nValue );				\
 			}																					\
 		}
 
@@ -398,7 +398,7 @@ FINLINE HRESULT FDX8_SetVertexShader( u32 nShader )
 	#define FDX8_CREATE_RENDERSTATE_FCN( szUppercaseName )										\
 		inline void fdx8_SetRenderState_##szUppercaseName( DWORD nValue ) {						\
 			FDX8_anRenderState[FDX8_RENDERSTATE_##szUppercaseName] = nValue;					\
-			FDX8_pDev->SetRenderState( D3DRS_##szUppercaseName, nValue );						\
+			fdx9_SetRenderState( FDX8_pDev, D3DRS_##szUppercaseName, nValue );					\
 		}
 
 	#define FDX8_CREATE_TEXTURESTATE_FCN( szUppercaseName )										\

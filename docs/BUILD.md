@@ -22,8 +22,8 @@ Canine, which is taking over from it module by module.
   for `sh`, and `make`, for example from `choco install make`.
 - The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home), for the Vulkan renderer, with its **Volk** and **Vulkan Memory
   Allocator** headers. The installer lists both. The build finds it through `VULKAN_SDK`, which the installer
-  sets. It is tested with 1.4.370. Only headers are used, so 32-bit needs nothing more. In 64-bit Debug, the
-  game also uses its validation layer, which logs mistakes in the renderer.
+  sets. It is tested with 1.4.370. The build only uses headers and the shader compiler `glslc`, so 32-bit needs
+  nothing more. In 64-bit Debug, the game also uses its validation layer, which logs mistakes in the renderer.
 - Windows 10/11 SDK (d3d9 and dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -94,7 +94,7 @@ do.
    without sound. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
 
    <a id="renderer"></a>There are two programs because there are two renderers. `ma_win_dx9.exe` has Direct3D 9, and
-   `ma_win.exe` has Vulkan, which [only clears the picture yet](STATUS.md#step-5d-2). Start either one: if the
+   `ma_win.exe` has Vulkan, which [only draws plain shapes yet](STATUS.md#step-5e-1). Start either one: if the
    other one has the renderer to use, it [starts that](STATUS.md#step-5d-4). That is Direct3D 9, unless
    `ma_win.ini` says something else:
 
@@ -197,8 +197,8 @@ A program makes the folder it saves to, but not the ones above it, so `C:\pictur
 .\rendertest.exe C:\pictures\scenes1
 ```
 
-`rendertest_vk.exe`, a target of its own, does the same with the Vulkan renderer. For now, only the
-scene `clears` has a picture, and the others are black.
+`rendertest_vk.exe`, a target of its own, does the same with the Vulkan renderer. It can't draw everything yet.
+[STATUS.md](STATUS.md#step-5e-1) says which scenes have to match.
 
 **The game.** Plays a level without sound and without anyone at the controls, saves pictures, and quits. Mines 1
 takes about 10 seconds.

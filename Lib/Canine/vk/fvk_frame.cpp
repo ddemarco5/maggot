@@ -12,6 +12,7 @@
 #include "fmath.h"
 #include "fvid.h"
 #include "fvk_memory.h"
+#include "fvk_pipeline.h"
 #include "fvk_swapchain.h"
 #include "fvk_upload.h"
 #include "fwindow.h"
@@ -19,8 +20,6 @@
 
 namespace {
 
-// The order of the colours is the one that screenshots have.
-constexpr VkFormat _COLOR_FORMAT = VK_FORMAT_B8G8R8A8_UNORM;
 constexpr u32 _PIXEL_BYTES = 4;
 
 constexpr VkImageLayout _COLOR_LAYOUT = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -114,7 +113,7 @@ VkFormat _PickDepthFormat( void ) {
 bool _MakePicture( void ) {
 	_Size = { FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown };
 	constexpr VkImageUsageFlags _COLOR_USAGE = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-	if( !fvk_memory_CreateImage( { _COLOR_FORMAT, _Size, 1, _COLOR_USAGE }, &_Color ) ||
+	if( !fvk_memory_CreateImage( { FVK_COLOR_FORMAT, _Size, 1, _COLOR_USAGE }, &_Color ) ||
 		!fvk_memory_CreateImage( { _PickDepthFormat(), _Size, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT }, &_Depth ) ) {
 		return false;
 	}
@@ -346,7 +345,7 @@ void _CopyToWindow( VkCommandBuffer hCommands, const FVkWindowImage_t &Image ) {
 
 
 bool fvk_frame_Create( bool bVsync ) {
-	bool bOK = fvk_swapchain_Create( bVsync ) && fvk_upload_Create() && _MakePicture() && _MakeReadBuffer();
+	bool bOK = fvk_swapchain_Create( bVsync ) && fvk_upload_Create() && fvk_pipeline_Create() && _MakePicture() && _MakeReadBuffer();
 	for( Frame_t &Frame : _aFrames ) {
 		bOK = bOK && _MakeFrame( &Frame );
 	}
@@ -382,6 +381,7 @@ void fvk_frame_Destroy( void ) {
 	fvk_memory_DestroyImage( &_Depth );
 	fvk_memory_Destroy();
 	fvk_upload_Destroy();
+	fvk_pipeline_Destroy();
 	fvk_swapchain_Destroy();
 
 	_nFrame = 0;
@@ -402,6 +402,20 @@ bool fvk_frame_Prepare( void ) {
 	fvk_memory_BeginFrame( _nFrame );
 	fvk_upload_BeginFrame( _nFrame );
 	return true;
+}
+
+
+VkFormat fvk_frame_GetDepthFormat( void ) {
+	return _Depth.Desc.nFormat;
+}
+
+
+VkCommandBuffer fvk_frame_BeginDrawing( void ) {
+	const VkCommandBuffer hCommands = _GetCommands();
+	if( hCommands ) {
+		_BeginDrawing( hCommands );
+	}
+	return hCommands;
 }
 
 

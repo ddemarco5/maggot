@@ -190,7 +190,7 @@ void fdx8_InitD3DState( void )
 
 	#define __InitRenderState( StateName, nValue )																\
 		FDX8_anRenderState[ FDX8_RENDERSTATE_##StateName ] = nValue;											\
-		FDX8_pDev->SetRenderState( D3DRS_##StateName, FDX8_anRenderState[ FDX8_RENDERSTATE_##StateName ] );
+		fdx9_SetRenderState( FDX8_pDev, D3DRS_##StateName, FDX8_anRenderState[ FDX8_RENDERSTATE_##StateName ] );
 
 	#define __InitTextureState( nStage, StateName, nValue )														\
 		FDX8_anTextureState[ nStage ][ FDX8_TEXTURESTATE_##StateName ] = nValue;								\

@@ -35,7 +35,8 @@ modern interfaces, and [C++23](#later-c23) for the code Canine has not replaced.
 What carries over: retail Xbox data is still ground truth, game logic still
 runs on the fixed 60 Hz tick, and the port's fixes all stay. None of the five
 steps below is meant to change how the game looks or plays, so the inherited
-32-bit Direct3D 9 build is the reference to compare against.
+32-bit Direct3D 9 build is the reference to compare against. For drawing, the original Direct3D 8 code
+[goes before it](#step-5-truth).
 
 <a id="canine"></a>
 
@@ -266,7 +267,7 @@ It [replaced Intel JPEG](STATUS.md#screenshots).
 
 ## Step 5: a Vulkan renderer
 
-**In progress:** 5a to 5d are done. The rendering backend is rewritten for Vulkan, in `Lib/Canine/vk/`, under
+**In progress:** 5a to 5d are done, and part 1 of 5e. The rendering backend is rewritten for Vulkan, in `Lib/Canine/vk/`, under
 the [rules for a swap](#canine). It takes 17 pieces. Until the last one, the Direct3D 9 renderer stays
 available, so that every piece can be compared with it.
 
@@ -372,7 +373,7 @@ stay in the build, in a library of their own, and get their deprecation comment 
 | `SetTexture` | All textures are in one big table, and a draw gives their index |
 | Locking a dynamic vertex buffer | The same kind of per-frame buffer |
 | ps.1.1's limited number range | Explicit clamps, wherever the old result depends on them. Colours that go into a pixel shader are limited to 0 to 1, and constants to -1 to 1 |
-| Depth bias | Added to the position in the vertex shader, with the same value as now. Vulkan's own bias has another unit |
+| Depth bias | Added to the position in the vertex shader, with the same value as in Direct3D 9. Vulkan's own bias has another unit |
 | Pixel centres half a pixel off, and y pointing down in Vulkan | Both handled **in one place**, where the viewport is set: moved by half a pixel and with a negative height |
 | `EQUAL` depth between passes | One shared function for the position in all mesh shaders, and `invariant gl_Position` |
 | Render targets and `StretchRect` | Dynamic rendering, with MSAA resolved at the end, and a full-screen pass to scale |
@@ -399,11 +400,22 @@ stay in the build, in a library of their own, and get their deprecation comment 
 Vulkan is set from that. Filtering and edges can differ by a little between the two APIs, so identical
 pictures aren't the goal. Every difference above the limit gets an explanation or a fix.
 
+<a id="step-5-truth"></a>**What the original Direct3D 8 code does is the truth, not our Direct3D 9 renderer.** That one is good for
+comparing pictures, but the port from Direct3D 8 to 9 may well have mistakes. [Depth bias](STATUS.md#depth-bias) was one.
+So for each piece:
+
+- Read the original code too. It is in the first commit, for example
+  `git show 1cb5dcd:Lib/Fang2/dx/fdx8draw.cpp`. What was changed since is mostly in `port/dx9shim/`.
+- If Direct3D 9 is wrong, fix it there as well, even though it goes in the end. Then the pictures can be compared, and
+  nothing is missing in Vulkan because it was missing in Direct3D 9.
+- Never copy a mistake into Vulkan to make the pictures match.
+
 Each Vulkan piece (5d to 5q) is finished when:
 
 - its scenes and its level match the Direct3D 9 pictures
 - the validation layers, including those for synchronisation, report nothing in the 64-bit Debug build
-- the 32-bit and 64-bit builds both compile, and `ma_win_dx9.exe` still gives the same pictures as before
+- the 32-bit and 64-bit builds both compile, and `ma_win_dx9.exe` still gives the same pictures as before, apart
+  from [mistakes that were fixed](#step-5-truth)
 - STATUS.md says what was checked
 
 As before, one level is compared per piece. All levels come in 5p.
@@ -508,17 +520,19 @@ runs and quits with nothing drawn.
 
 <a id="step-5e"></a>
 
-**5e: textures, shapes and text.** Two parts:
+**5e: textures, shapes and text.** In three parts, with shapes first, because textures need something to be drawn on:
 
-- *Textures:* all formats and mipmaps, filters, wrapping, anisotropy, and textures the game writes to. Formats
-  that are rare or not supported everywhere are converted when loaded.
-- *`fdraw`, text, viewports and matrices:* the first real pipelines. 11 colour functions, 12 blend modes,
-  8 alpha tests, 8 depth tests, fog and generated texture coordinates. Lines are one pixel wide: on PC,
-  `fdraw_SetLineWidth` does nothing.
+1. *Shapes without textures:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5e-1). The first real pipelines,
+   viewports and matrices, 12 blend modes, 8 alpha tests, 8 depth tests, and stencil. Lines are one pixel wide: on PC,
+   `fdraw_SetLineWidth` does nothing.
+2. *Textures:* all formats and mipmaps, filters, wrapping, anisotropy, and textures the game writes to. Formats
+   that are rare or not supported everywhere are converted when loaded. Also the other 10 colour functions, and
+   generated texture coordinates.
+3. *Text, fog and the glow around lights.*
 
-*Test:* a scene for every format and filter, and a sheet with every colour function against every blend mode. A
-scene of single-pixel lines and quads shows whether the half pixel is right, and it has to be right here. In the
-game: loading screens, the text, and the shapes of the HUD.
+*Test:* for part 1, a scene of lines and shapes at each 1/16 of a pixel. It shows whether the half pixel is right, and
+it has to be right here. For part 2, a scene for every format and filter, and a sheet with every colour function against
+every blend mode. In the game: loading screens, the text, and the shapes of the HUD.
 
 <a id="step-5f"></a>
 

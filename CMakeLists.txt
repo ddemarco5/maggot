@@ -142,6 +142,16 @@ foreach(header vulkan/vulkan.h vulkan/vk_enum_string_helper.h Volk/volk.h vma/vk
             "Allocator headers, and configure again. See docs/BUILD.md.")
     endif()
 endforeach()
+
+# And its shader compiler, which runs during the build.
+find_program(MAGGOT_GLSLC
+    NAMES glslc
+    HINTS ENV VULKAN_SDK
+    PATH_SUFFIXES Bin bin
+    DOC "The shader compiler glslc of the Vulkan SDK")
+if(NOT MAGGOT_GLSLC)
+    message(FATAL_ERROR "glslc wasn't found. Install the Vulkan SDK, and configure again. See docs/BUILD.md.")
+endif()
 message(STATUS "Vulkan SDK: ${MAGGOT_VULKAN_INCLUDE_DIR}")
 
 # ---------------------------------------------------------------------------

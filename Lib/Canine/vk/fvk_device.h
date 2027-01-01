@@ -28,6 +28,10 @@ struct FVkDevice_t {
 	// Everything is done by one queue, which can draw, copy, and show the picture.
 	VkQueue hQueue;
 	u32 nQueueFamily;
+
+	// What not every card can do
+	bool bPixelLines;			// Lines that cover the same pixels as Direct3D's
+	bool bFillModes;			// Triangles as lines or points
 };
 
 // Set from fvk_device_Create to fvk_device_Destroy.

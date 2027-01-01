@@ -456,7 +456,8 @@ UINT fdx9_EstimateSurfaceSize( const D3DSURFACE_DESC *pDesc )
     }
 }
 
-DWORD fdx9_MapZBiasValue( DWORD nZBias )
+// DX8 int zbias [0..16] -> DX9 float depth bias bit pattern.
+static DWORD _MapZBiasValue( DWORD nZBias )
 {
     // Empirical factor used by d3d8-on-d3d9 wrappers: each DX8 zbias unit is
     // roughly one 16-bit depth LSB pushed toward the viewer.
@@ -464,6 +465,15 @@ DWORD fdx9_MapZBiasValue( DWORD nZBias )
     DWORD nBits;
     memcpy( &nBits, &fBias, sizeof( nBits ) );
     return nBits;
+}
+
+HRESULT fdx9_SetRenderState( IDirect3DDevice9 *pDev, D3DRENDERSTATETYPE eState, DWORD nValue )
+{
+    if ( eState == D3DRS_ZBIAS )
+    {
+        nValue = _MapZBiasValue( nValue );
+    }
+    return pDev->SetRenderState( eState, nValue );
 }
 
 //////////////////////////////////////////////////////////////////////////////////////

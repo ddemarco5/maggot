@@ -284,6 +284,96 @@ static void _DrawTests( void ) {
 }
 
 
+// Each alpha test on a row of its own. The alpha changes so slowly that it shows where the next of the
+// 256 steps begins. The reference is a step in the middle.
+static void _DrawAlphaSteps( void ) {
+	const f32 fRowH = (f32)FVid_Mode.nPixelsDown / 8.0f;
+	_BeginFlat();
+	for( u32 i = 0; i < 8; i++ ) {
+		const CFColorRGBA Left( 1.0f, 0.9f, 0.2f, 124.0f / 255.0f ), Right( 0.2f, 0.9f, 1.0f, 131.0f / 255.0f );
+		fdraw_Alpha_SetTest( (FDrawAlphaTest_e)( FDRAW_ALPHATEST_ALWAYS + i ), 0.5f );
+		_DrawRect( 0.0f, ( 3.5f - (f32)i ) * fRowH, (f32)FVid_Mode.nPixelsAcross, fRowH * 0.8f, 1.0f, Left, Right );
+	}
+	fdraw_Alpha_SetTest( FDRAW_ALPHATEST_ALWAYS, 0.0f );
+	frenderer_Pop();
+}
+
+
+// What covers a pixel. Each column is 1/16 of a pixel further to the right and down. From top to bottom:
+// a rectangle, a triangle, one as large as a pixel, and lines in five directions and as a box.
+static void _DrawEdges( void ) {
+	static const f32 aafLines[5][2] = { { 30.0f, 0.0f }, { 0.0f, 30.0f }, { 30.0f, 30.0f }, { 30.0f, -11.0f }, { 7.0f, 30.0f } };
+	const CFColorRGBA White( 1.0f, 1.0f, 1.0f, 1.0f ), Blue( 0.2f, 0.4f, 1.0f, 1.0f );
+	FDrawVtx_t aVtx[5];
+
+	_BeginFlat();
+	for( u32 i = 0; i < 17; i++ ) {
+		const f32 fX = -600.0f + 70.0f * (f32)i + (f32)i / 16.0f;
+		const f32 fY = 340.0f - (f32)i / 16.0f;
+		_DrawRect( fX + 15.0f, fY - 15.0f, 30.0f, 30.0f, 1.0f, White, Blue );
+
+		_SetCorner( &aVtx[0], fX, fY - 60.0f, 1.0f, White, 0.0f, 0.0f );
+		_SetCorner( &aVtx[1], fX + 11.0f, fY - 90.0f, 1.0f, Blue, 0.0f, 0.0f );
+		_SetCorner( &aVtx[2], fX + 30.0f, fY - 73.0f, 1.0f, White, 0.0f, 0.0f );
+		fdraw_PrimList( FDRAW_PRIMTYPE_TRILIST, aVtx, 3 );
+		_DrawRect( fX + 0.5f, fY - 120.5f, 1.0f, 1.0f, 1.0f, White, White );
+
+		for( u32 k = 0; k < 5; k++ ) {
+			const f32 fTop = fY - 160.0f - 70.0f * (f32)k;
+			_SetCorner( &aVtx[0], fX, fTop, 1.0f, White, 0.0f, 0.0f );
+			_SetCorner( &aVtx[1], fX + aafLines[k][0], fTop - aafLines[k][1], 1.0f, Blue, 0.0f, 0.0f );
+			fdraw_PrimList( FDRAW_PRIMTYPE_LINELIST, aVtx, 2 );
+		}
+
+		const f32 fBoxTop = fY - 520.0f;
+		_SetCorner( &aVtx[0], fX, fBoxTop, 1.0f, White, 0.0f, 0.0f );
+		_SetCorner( &aVtx[1], fX + 30.0f, fBoxTop, 1.0f, Blue, 0.0f, 0.0f );
+		_SetCorner( &aVtx[2], fX + 30.0f, fBoxTop - 30.0f, 1.0f, White, 0.0f, 0.0f );
+		_SetCorner( &aVtx[3], fX, fBoxTop - 30.0f, 1.0f, Blue, 0.0f, 0.0f );
+		aVtx[4] = aVtx[0];
+		fdraw_PrimList( FDRAW_PRIMTYPE_LINESTRIP, aVtx, 5 );
+	}
+	frenderer_Pop();
+}
+
+
+// Shapes without a texture in perspective: crossing walls, one that the front of the view cuts off, one that
+// is much larger than the picture, and decals that are only kept in front by their depth bias.
+static void _DrawDepthPlain( void ) {
+	CFXfm Xfm;
+
+	_BeginDeep( FRENDERER_DRAW );
+	for( u32 i = 0; i < 6; i++ ) {
+		const CFColorRGBA Left( 0.2f * (f32)i, 0.3f, 1.0f - 0.2f * (f32)i, 1.0f ), Right( 1.0f, 0.2f * (f32)i, 0.3f, 1.0f );
+		Xfm.BuildRotationY( (f32)i * FMATH_PI / 6.0f, 0.0f, 0.0f, 9.0f );
+		Xfm.PushModel();
+		_DrawRect( 0.0f, 0.0f, 6.0f, 4.0f + 0.5f * (f32)i, 0.0f, Left, Right );
+		CFXfm::PopModel();
+	}
+
+	Xfm.BuildRotationY( FMATH_DEG2RAD( 80.0f ), -1.5f, 0.0f, 0.5f );
+	Xfm.PushModel();
+	_DrawRect( 0.0f, 0.0f, 12.0f, 1.5f, 0.0f, CFColorRGBA( 1.0f, 1.0f, 0.5f, 1.0f ), CFColorRGBA( 0.0f, 0.5f, 0.5f, 1.0f ) );
+	CFXfm::PopModel();
+
+	Xfm.BuildRotationY( FMATH_DEG2RAD( 20.0f ), 0.0f, -100.0f, 400.0f );
+	Xfm.PushModel();
+	_DrawRect( 0.0f, 0.0f, 5000.0f, 200.0f, 0.0f, CFColorRGBA( 0.1f, 0.1f, 0.3f, 1.0f ), CFColorRGBA( 0.3f, 0.4f, 0.1f, 1.0f ) );
+	CFXfm::PopModel();
+
+	Xfm.BuildRotationY( FMATH_DEG2RAD( -50.0f ), 5.0f, 0.0f, 12.0f );
+	Xfm.PushModel();
+	for( u32 i = 0; i < 4; i++ ) {
+		const CFColorRGBA Color( (f32)( i & 1 ), 0.3f * (f32)i, 1.0f - 0.3f * (f32)i, 1.0f );
+		fdraw_Depth_SetBiasLevel( i );
+		_DrawRect( 0.0f, 0.0f, 5.0f - (f32)i, 5.0f - (f32)i, 0.0f, Color, Color );
+	}
+	fdraw_Depth_SetBiasLevel( 0 );
+	CFXfm::PopModel();
+	frenderer_Pop();
+}
+
+
 // Each stencil test, against a stencil of 1, 2 and 3 from left to right. Then each operation, shown
 // by what is in the stencil buffer after it.
 static void _DrawStencil( void ) {
@@ -747,6 +837,9 @@ const Scene_t Scenes_aScenes[] = {
 	{ "blending",		FALSE,	NULL,				_DrawBlending },
 	{ "colorfuncs",		FALSE,	NULL,				_DrawColorFuncs },
 	{ "tests",			FALSE,	NULL,				_DrawTests },
+	{ "alphasteps",		FALSE,	NULL,				_DrawAlphaSteps },
+	{ "edges",			FALSE,	NULL,				_DrawEdges },
+	{ "depthplain",		FALSE,	NULL,				_DrawDepthPlain },
 	{ "stencil",		FALSE,	NULL,				_DrawStencil },
 	{ "textures",		FALSE,	_LoadTextures,		_DrawTextures },
 	{ "depth",			FALSE,	NULL,				_DrawDepth },

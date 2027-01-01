@@ -80,9 +80,8 @@ typedef D3DLIGHT9               D3DLIGHT8;
 //////////////////////////////////////////////////////////////////////////////////////
 
 // DX8 int zbias [0..16] became DX9 float depth bias. fdx8.h's generated
-// fdx8_SetRenderState_ZBIAS passes the raw int through; fdx9_MapZBiasValue
-// converts it to a float bias pattern at the SetRenderState boundary.
-// (Handled in dx9shim.cpp via fdx9_SetRenderState wrapper - see below.)
+// fdx8_SetRenderState_ZBIAS passes the raw int through; fdx9_SetRenderState
+// converts it to a float bias pattern.
 #define D3DRS_ZBIAS ((D3DRENDERSTATETYPE)D3DRS_DEPTHBIAS)
 
 // DX8 D3DRS_PATCHSEGMENTS (164) has no DX9 equivalent; keeping the raw value
@@ -200,6 +199,10 @@ extern void    fdx9_ReleaseAllShaders( void );
 extern HRESULT fdx9_SetIndices( IDirect3DDevice9 *pDev, IDirect3DIndexBuffer9 *pIB, UINT nBaseVertexIndex );
 extern HRESULT fdx9_DrawIndexedPrimitive( IDirect3DDevice9 *pDev, D3DPRIMITIVETYPE ePrimType, UINT nMinIndex, UINT nNumVerts, UINT nStartIndex, UINT nPrimCount );
 
+// Converts the values of DX8 render states that DX9 wants differently. For now,
+// that is only D3DRS_ZBIAS.
+extern HRESULT fdx9_SetRenderState( IDirect3DDevice9 *pDev, D3DRENDERSTATETYPE eState, DWORD nValue );
+
 // Dispatches DX8 stage states that became sampler states in DX9.
 extern HRESULT fdx9_SetTextureStageState( IDirect3DDevice9 *pDev, DWORD nStage, D3DTEXTURESTAGESTATETYPE eType, DWORD nValue );
 
@@ -210,9 +213,6 @@ extern void fdx9_SetMaxAnisotropy( DWORD nMaxAnisotropy );
 
 // DX8 CopyRects replacement (system<->video surface copies).
 extern HRESULT fdx9_CopyRects( IDirect3DDevice9 *pDev, IDirect3DSurface9 *pSrc, const RECT *pSrcRects, UINT nRects, IDirect3DSurface9 *pDst, const POINT *pDstPoints );
-
-// DX8 int zbias [0..16] -> DX9 float depth bias bit pattern.
-extern DWORD fdx9_MapZBiasValue( DWORD nZBias );
 
 // DX9 removed D3DSURFACE_DESC::Size; estimate a surface's byte size.
 extern UINT fdx9_EstimateSurfaceSize( const D3DSURFACE_DESC *pDesc );

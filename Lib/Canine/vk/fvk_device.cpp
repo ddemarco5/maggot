@@ -11,7 +11,6 @@
 #include "fvk_device.h"
 
 #include <cstring>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -126,13 +125,13 @@ VkResult _MakeInstance( void ) {
 }
 
 
-bool _CanShowPictures( VkPhysicalDevice hCard ) {
+bool _HasExtension( VkPhysicalDevice hCard, cchar *pszName ) {
 	u32 nCount = 0;
 	vkEnumerateDeviceExtensionProperties( hCard, nullptr, &nCount, nullptr );
 	std::vector<VkExtensionProperties> Extensions( nCount );
 	vkEnumerateDeviceExtensionProperties( hCard, nullptr, &nCount, Extensions.data() );
 	for( const VkExtensionProperties &Extension : Extensions ) {
-		if( std::strcmp( Extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME ) == 0 ) {
+		if( std::strcmp( Extension.extensionName, pszName ) == 0 ) {
 			return true;
 		}
 	}
@@ -184,7 +183,7 @@ std::string _PickCard( void ) {
 		u32 nFamily = 0;
 		if( Properties.apiVersion < _VULKAN_VERSION ) {
 			sWrong += sName + " has Vulkan " + _GetVersionText( Properties.apiVersion ) + ". ";
-		} else if( !_CanShowPictures( hCard ) || !_FindQueueFamily( hCard, &nFamily ) ) {
+		} else if( !_HasExtension( hCard, VK_KHR_SWAPCHAIN_EXTENSION_NAME ) || !_FindQueueFamily( hCard, &nFamily ) ) {
 			sWrong += sName + " can't show pictures in a window. ";
 		} else if( _GetRank( Properties.deviceType ) > nBestRank ) {
 			nBestRank = _GetRank( Properties.deviceType );
@@ -223,7 +222,23 @@ void _Start( void ) {
 }
 
 
+// Fills in what FVk_Device says about the card.
+void _FindAbilities( void ) {
+	VkPhysicalDeviceLineRasterizationFeaturesEXT Lines = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT };
+	VkPhysicalDeviceFeatures2 Features = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
+	const bool bLineExtension = _HasExtension( _hCard, VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME );
+	if( bLineExtension ) {
+		Features.pNext = &Lines;
+	}
+	vkGetPhysicalDeviceFeatures2( _hCard, &Features );
+	FVk_Device.bPixelLines = bLineExtension && Lines.bresenhamLines;
+	FVk_Device.bFillModes = Features.features.fillModeNonSolid != VK_FALSE;
+}
+
+
 bool _MakeDevice( void ) {
+	_FindAbilities();
+
 	const f32 fPriority = 1.0f;
 	VkDeviceQueueCreateInfo Queue = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
 	Queue.queueFamilyIndex = _nQueueFamily;
@@ -233,14 +248,24 @@ bool _MakeDevice( void ) {
 	VkPhysicalDeviceVulkan13Features Features = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
 	Features.dynamicRendering = VK_TRUE;
 	Features.synchronization2 = VK_TRUE;
+	Features.shaderDemoteToHelperInvocation = VK_TRUE;		// "discard" in shaders
+	VkPhysicalDeviceFeatures OldFeatures = {};
+	OldFeatures.fillModeNonSolid = FVk_Device.bFillModes;
 
-	cchar *apszExtensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+	std::vector<cchar *> Extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+	VkPhysicalDeviceLineRasterizationFeaturesEXT Lines = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT };
+	if( FVk_Device.bPixelLines ) {
+		Extensions.push_back( VK_EXT_LINE_RASTERIZATION_EXTENSION_NAME );
+		Lines.bresenhamLines = VK_TRUE;
+		Features.pNext = &Lines;
+	}
 	VkDeviceCreateInfo Info = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
 	Info.pNext = &Features;
 	Info.queueCreateInfoCount = 1;
 	Info.pQueueCreateInfos = &Queue;
-	Info.enabledExtensionCount = (u32)std::size( apszExtensions );
-	Info.ppEnabledExtensionNames = apszExtensions;
+	Info.enabledExtensionCount = (u32)Extensions.size();
+	Info.ppEnabledExtensionNames = Extensions.data();
+	Info.pEnabledFeatures = &OldFeatures;
 	if( !fvk_Check( vkCreateDevice( _hCard, &Info, nullptr, &FVk_Device.hDevice ), "vkCreateDevice" ) ) {
 		FVk_Device.hDevice = VK_NULL_HANDLE;
 		return false;

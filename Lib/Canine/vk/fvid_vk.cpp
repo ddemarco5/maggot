@@ -83,6 +83,7 @@ bool _TellWindowCreated( void ) {
 		ftex_vk_WindowDestroyed();
 		return false;
 	}
+	fdraw_vk_WindowCreated();
 	fmesh_vk_WindowCreated();
 	return true;
 }
@@ -154,7 +155,7 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo ) {
 	FVid_bOnline = TRUE;
 	FVid_nFrameCounter = 1;
 	FVid_nRenderFrameCounter = 1;
-	DEVPRINTF( "fvid: the Vulkan renderer, which only clears the picture yet, at %ux%u.\n", FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
+	DEVPRINTF( "fvid: the Vulkan renderer, which doesn't draw everything yet, at %ux%u.\n", FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
 
 	_WindowResFrame = fres_GetFrame();
 	if( !_TellWindowCreated() ) {

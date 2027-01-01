@@ -6,10 +6,8 @@
 // So all of this has to work before anything can be drawn.
 //
 // Depth is 0 at the near plane and 1 at the far plane, for Vulkan as for Direct3D. The y axis
-// of the projected picture points up, as in Direct3D.
-//
-// TODO: Vulkan's y axis points down. Turn it, and move by half a pixel, where the viewport is
-// given to Vulkan (step 5e in docs/PORT_PLAN.md).
+// of the projected picture points up, as in Direct3D. Vulkan's points down, so fviewport_vk_Apply
+// turns it.
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "fviewport.h"
@@ -18,6 +16,7 @@
 #include "fres.h"
 #include "ftex.h"
 #include "fvid.h"
+#include "fvk_draw.h"
 #include "fvk_frame.h"
 #include "fxfm.h"
 
@@ -340,6 +339,47 @@ void fviewport_Clear( u32 nClearFlags, f32 fUnitRed, f32 fUnitGreen, f32 fUnitBl
 
 	const VkRect2D Area = { { (s32)_pActive->nScreenLeftX, (s32)_pActive->nScreenTopY }, { _pActive->nWidth, _pActive->nHeight } };
 	fvk_frame_Clear( Clear, Area );
+}
+
+
+void fviewport_vk_GetToPicture( const CFMtx43A &ToView, f32 (&aafToPicture)[4][4] ) {
+	FASSERT( _pActive );
+	const Projection_t &Projection = _GetProjection( _pActive );
+	for( u32 i = 0; i < 4; ++i ) {
+		const f32 *pfFrom = ToView.aa[i];
+		const f32 fW = ( i == 3 ) ? 1.0f : 0.0f;		// The last one is a position, and the others are directions
+		aafToPicture[i][0] = pfFrom[0] * Projection.fScaleX + fW * Projection.fOffsetX;
+		aafToPicture[i][1] = pfFrom[1] * Projection.fScaleY + fW * Projection.fOffsetY;
+		aafToPicture[i][2] = pfFrom[2] * Projection.fScaleZ + fW * Projection.fOffsetZ;
+		aafToPicture[i][3] = Projection.bPerspective ? pfFrom[2] : fW;
+	}
+}
+
+
+// TODO: Render targets (step 5j in docs/PORT_PLAN.md).
+bool fviewport_vk_Apply( VkCommandBuffer hCommands ) {
+	FASSERT( _pActive );
+	if( _pActive->pTexDef ) {
+		FVK_NOT_DRAWN_YET();
+		return false;
+	}
+	if( !_pActive->nWidth || !_pActive->nHeight ) {
+		return false;
+	}
+
+	// The middle of a pixel is at a whole number in Direct3D 9, and half a pixel further in Vulkan. The
+	// negative height turns the y axis.
+	VkViewport Viewport = {};
+	Viewport.x = (f32)_pActive->nScreenLeftX + 0.5f;
+	Viewport.y = (f32)_pActive->nScreenBottomY + 0.5f;
+	Viewport.width = (f32)_pActive->nWidth;
+	Viewport.height = -(f32)_pActive->nHeight;
+	Viewport.maxDepth = 1.0f;
+	vkCmdSetViewport( hCommands, 0, 1, &Viewport );
+
+	const VkRect2D Area = { { (s32)_pActive->nScreenLeftX, (s32)_pActive->nScreenTopY }, { _pActive->nWidth, _pActive->nHeight } };
+	vkCmdSetScissor( hCommands, 0, 1, &Area );
+	return true;
 }
 
 
