@@ -20,6 +20,10 @@ Canine, which is taking over from it module by module.
   Visual Studio Installer, because [it doesn't compile with v145](../port/openal/README.md).
 - The source of FFmpeg 9.1, for movies, in `..\dep_src\ffmpeg-9.1\`. Building it needs Git for Windows,
   for `sh`, and `make`, for example from `choco install make`.
+- The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home), for the Vulkan renderer, with its **Volk** and **Vulkan Memory
+  Allocator** headers. The installer lists both. The build finds it through `VULKAN_SDK`, which the installer
+  sets. It is tested with 1.4.370. Only headers are used, so 32-bit needs nothing more. In 64-bit Debug, the
+  game also uses its validation layer, which logs mistakes in the renderer.
 - Windows 10/11 SDK (d3d9 and dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -89,8 +93,8 @@ do.
    beside the exe. Without `soft_oal.dll` the game still runs, but
    without sound. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
 
-   `ma_win_vk.exe` is the game with the Vulkan renderer, which [draws nothing
-   yet](STATUS.md#step-5d-1). It uses the same settings and log file.
+   `ma_win_vk.exe` is the game with the Vulkan renderer, which [only clears the picture
+   yet](STATUS.md#step-5d-2). It uses the same settings and log file.
 
    Expect about 3,000 warnings from a full build, nearly all C4091 from the
    2003 headers.
@@ -184,7 +188,8 @@ A program makes the folder it saves to, but not the ones above it, so `C:\pictur
 .\rendertest.exe C:\pictures\scenes1
 ```
 
-`rendertest_vk.exe`, a target of its own, does the same with the Vulkan renderer. Its pictures are black for now.
+`rendertest_vk.exe`, a target of its own, does the same with the Vulkan renderer. For now, only the
+scene `clears` has a picture, and the others are black.
 
 **The game.** Plays a level without sound and without anyone at the controls, saves pictures, and quits. Mines 1
 takes about 10 seconds.

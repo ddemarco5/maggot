@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and the first part of [5d](PORT_PLAN.md#step-5d): [a second program that draws nothing](#step-5d-1) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and two of the four parts of [5d](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), and [the device and the frame](#step-5d-2) |
 
 <a id="step-1-cmake"></a>
 
@@ -728,7 +728,7 @@ What was checked:
 
 | Tool | What it does |
 |---|---|
-| `port/rendertest` | Draws fixed scenes with the engine alone, without the game. Nine need no retail data. Four have retail text and meshes, and are skipped without it |
+| `port/rendertest` | Draws fixed scenes with the engine alone, without the game. Ten need no retail data. Four have retail text and meshes, and are skipped without it |
 | `ma_win.exe pictures` (`App/ma/picturerun.cpp`) | Plays a level by itself, saves pictures of it, and quits |
 | `port/picdiff` | Compares two folders of pictures |
 
@@ -925,7 +925,7 @@ What was checked:
 ### Step 5d, part 1: a second program that draws nothing (2027-01-01)
 
 **The build makes `ma_win_vk.exe` beside `ma_win.exe`.** It is the whole game, with Canine's new renderer in place of
-Direct3D 9. The new one doesn't use Vulkan yet, so the window stays black. Sound, controls, levels and menus work.
+Direct3D 9. This part doesn't use Vulkan yet, so the window stays black. Sound, controls, levels and menus work.
 `rendertest_vk` is the same for the test scenes. The names are temporary, until
 [the switch](PORT_PLAN.md#step-5d) in part 4.
 
@@ -933,8 +933,8 @@ The new library, `render_vk`, is in `Lib/Canine/vk/`. Some of it is finished, be
 
 | File | Works | Draws nothing yet |
 |---|---|---|
-| `fvid_vk.cpp` | The window, the frame counters, the overlays at the end of a frame | Screenshots are black |
-| `fviewport_vk.cpp` | All of the maths: what is visible, and where something is on the screen | Clearing |
+| `fvid_vk.cpp` | The window, the frame counters, the overlays at the end of a frame | Screenshots were black until [part 2](#step-5d-2) |
+| `fviewport_vk.cpp` | All of the maths: what is visible, and where something is on the screen | Clearing came with [part 2](#step-5d-2) |
 | `ftex_vk.cpp` | Loading, making and finding textures, with their sizes | The pixels aren't kept |
 | `fmesh_vk.cpp` | Loading meshes, with the vertices for collisions | Meshes |
 | `fdraw_vk.cpp`, `fsh_vk.cpp`, `frenderback_vk.cpp`, `movie/fmoviedraw_vk.cpp` | | Shapes, text, materials, shadows, liquids, point sprites, movies |
@@ -970,6 +970,50 @@ before its first update. The language screen isn't ready for that. Release got p
 could have read from a null pointer. The game loop (`App/ma/gameloop.cpp`) now keeps the last picture until a new
 screen has been updated once, as on the Xbox. Checked in 64-bit Debug, in both programs: the movies run, and the main
 menu loads, without an assert. Mines 1 has the same pictures as before, in both widths.
+
+<a id="step-5d-2"></a>
+
+### Step 5d, part 2: the device and the frame (2027-01-01)
+
+**`ma_win_vk.exe` uses Vulkan now.** It picks a graphics card, clears the picture to the colours the game asks for, shows
+it in the window, and saves it in screenshots. Everything else still draws nothing, so levels are black.
+
+| File in `Lib/Canine/vk/` | What it does |
+|---|---|
+| `fvk_device.cpp` | Starts Vulkan, picks the graphics card, and has the memory allocator |
+| `fvk_swapchain.cpp` | The images that the window shows. They are made again when the window changes |
+| `fvk_frame.cpp` | The picture and its depth, clears, two frames in flight, showing, and reading back for screenshots |
+| `fvk_libs.cpp` | Compiles volk and Vulkan Memory Allocator |
+
+- **The picture has the game's own size**, and is then copied to the window, with black bars if the shape is another
+  one. The mouse follows that.
+- **The card:** it needs Vulkan 1.3. One of its own goes before one in the processor, and of two equal ones, the first
+  one that Windows gives is taken. The log has its name and driver.
+- **Without Vulkan 1.3**, the game says what is missing at the start, points to `ma_win.exe`, and quits.
+- **Vsync** waits for the monitor. Without it, pictures are shown at once. Every second refresh isn't possible in Vulkan,
+  so that counts as vsync.
+- **If the graphics card stops working**, the game logs it and ends. It doesn't try to start again.
+- **Debug builds check every call** with Vulkan's validation layer, if it is installed. Messages are in the log, after
+  `fvk: validation`. The layer only exists for 64-bit, and it is slow enough for movies to skip some frames.
+- **Vulkan Memory Allocator came earlier** than planned, because the picture needs memory already. Part 3 has the rest.
+
+What was checked:
+
+- **Clears:** the new scene `clears` fills the picture and 12 overlapping parts of it. Direct3D 9 and Vulkan make the same
+  picture to the last pixel, in 32-bit, 64-bit and Debug.
+- **The window**, with temporary code in `rendertest_vk` that read the colours back from the screen, in 64-bit Debug with
+  validation: other sizes with bars on either side, 60 sizes in 60 frames, minimising, another mode, and borderless. The
+  colours and the middle of the mouse were right each time. A screenshot works while the window is minimised. Vsync gave
+  the 144 pictures a second of the monitor.
+- **Validation:** no message in those, in the scenes, in mines 1, or from the movies to the main menu. A barrier that was
+  taken out on purpose was reported.
+- **The game:** mines 1 runs for 1,800 frames in both widths. The movies run, without skipping a frame in Release, and the
+  main menu loads.
+- **What can go wrong:** without `vulkan-1.dll`, without a driver, and with a card that is too old, the message comes up.
+  For the last one, the program asked for Vulkan 1.5 for a moment. When the card was made to fail after 200 frames, the
+  game ended by itself.
+- **Direct3D 9 is unchanged:** the 13 older scenes and mines 1 are identical in both widths.
+- **Not checked:** a card that isn't from NVIDIA, a PC with two cards, playing with the controls, and Alt+Tab in the game.
 
 <a id="screenshots"></a>
 
@@ -1017,7 +1061,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
 | Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
 | Window and display modes | `window/fwindow*`, `window/fvidmode*` | The window, focus, cursor and mode list in `dx/fdx8vid.cpp`, which keeps the device | Built and [compared](#step-5c) with the old one in the game (2026-12-31) |
-| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Draws nothing yet](#step-5d-1), only in `ma_win_vk.exe` (2027-01-01) |
+| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Only clears the picture yet](#step-5d-2), in `ma_win_vk.exe` (2027-01-01) |
 | Movies | `movie/fmovie*` | `fmovie2.h`, `dx/fdx8movie2.cpp` and Bink | Built and [tested](#step-4c) alone and in the game (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 

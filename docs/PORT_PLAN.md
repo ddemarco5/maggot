@@ -208,6 +208,12 @@ archived. The source is in `dep_src/pawn-4.2.7707` and is built into the game, s
   address where retail's scripts pass an offset into script data, so natives would
   have to accept both.
 
+### Vulkan: volk and Vulkan Memory Allocator
+
+Both come with the Vulkan SDK as source, and are built into the game. Both are under the MIT licence.
+[volk](https://github.com/zeux/volk) loads Vulkan when the game starts, so the game can say so if it isn't there.
+[Vulkan Memory Allocator](https://gpuopen.com/vulkan-memory-allocator/) divides the graphics card's memory.
+
 ### Screenshots: stb_image_write
 
 [stb_image_write](https://github.com/nothings/stb) 1.19 writes the screenshots. It is a single header, in the public
@@ -260,8 +266,8 @@ It [replaced Intel JPEG](STATUS.md#screenshots).
 
 ## Step 5: a Vulkan renderer
 
-**Planned, not started.** The rendering backend is rewritten for Vulkan, in `Lib/Canine/vk/`, under the
-[rules for a swap](#canine). It takes 17 pieces. Until the last one, the Direct3D 9 renderer stays
+**In progress:** 5a to 5c are done, and two of the four parts of 5d. The rendering backend is
+rewritten for Vulkan, in `Lib/Canine/vk/`, under the [rules for a swap](#canine). It takes 17 pieces. Until the last one, the Direct3D 9 renderer stays
 available, so that every piece can be compared with it.
 
 **There is no shim.** An earlier version of this plan put a DX8 to Vulkan translation layer, such as
@@ -488,16 +494,16 @@ Four parts, which can be reviewed on their own:
 1. *A second program that draws nothing.* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5d-1). There is no Vulkan
    in it yet. What the game needs from a renderer besides pictures is there: the window, frames, viewports, and the
    loading of textures and meshes.
-2. *The device and the frame:* starting Vulkan, picking a GPU, the swap chain, clearing, screenshots, and the
-   message for a PC without Vulkan 1.3.
-3. *Memory and uploads:* Vulkan Memory Allocator, the per-frame buffers, and uploads.
+2. *The device and the frame:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5d-2). Starting Vulkan, picking a GPU,
+   the swap chain, clearing, screenshots, and the message for a PC without Vulkan 1.3. Vulkan Memory Allocator is
+   in it too.
+3. *Memory and uploads:* the per-frame buffers, and uploads.
 4. *The switch:* the final names of the two programs, and the setting that picks one.
 
 *Test:* both programs start from either setting. The clear colour is right on screen and in a screenshot.
 Resizing, minimising and changing the mode work, without a message from the validation layers. Mines 1 loads,
 runs and quits with nothing drawn.
-*First thing to try:* that the 32-bit build finds what it needs, as the SDK here has only 64-bit libraries. Looked at
-already: volk comes as source, and `vulkan-1.dll` is there for 32-bit programs. So nothing else should be needed.
+*The 32-bit build* needs nothing more than the 64-bit SDK, because volk and the allocator come as source.
 
 <a id="step-5e"></a>
 
