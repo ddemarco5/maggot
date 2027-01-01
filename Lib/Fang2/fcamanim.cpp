@@ -19,6 +19,7 @@
 
 #include "fang.h"
 #include "fcamanim.h"
+#include "fanimload.h"
 #include "fresload.h"
 #include "fdata.h"
 
@@ -43,7 +44,7 @@ BOOL fcamanim_ModuleStartup( void ) {
 	//register the camera animation loading type
 	fres_CopyType( _ResLoadRegistration.sResType, FCAMANIM_RESTYPE );
 	_ResLoadRegistration.pszFileExtension = "cam";
-	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_PERM;
+	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_TEMP;	// PC port: was PERM, see _ResLoadCreate
 	_ResLoadRegistration.nAlignment = FCLASS_BYTE_ALIGN;
 	_ResLoadRegistration.pFcnCreate = _ResLoadCreate;
 	_ResLoadRegistration.pFcnDestroy = NULL;
@@ -81,20 +82,13 @@ static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedByt
 
 	FASSERT( pLoadedBase );
 
-	#define __FIXUP_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pLoadedBase + (u32)pointer)
-
-	FCamAnim_t *pCamAnim = (FCamAnim_t *)pLoadedBase;
-	__FIXUP_POINTER( pCamAnim->paKeyTimes, FCamAnimKeyTime_t );
-	__FIXUP_POINTER( pCamAnim->paFKeyTimeIdx, FCamAnimKeyTimeIdx_t );
-	__FIXUP_POINTER( pCamAnim->paTKeyTimeIdx, FCamAnimKeyTimeIdx_t );
-	__FIXUP_POINTER( pCamAnim->paOKeyTimeIdx, FCamAnimKeyTimeIdx_t );
-	__FIXUP_POINTER( pCamAnim->paFKeyData, FCamAnimFKey_t );
-	__FIXUP_POINTER( pCamAnim->paTKeyData, FCamAnimTKey_t );
-	__FIXUP_POINTER( pCamAnim->paOKeyData, FCamAnimOKey_t );
+	// PC port: this used to fix up the pointers in the file itself, so the file had to stay loaded
+	FCamAnim_t *pCamAnim = fanimload_BuildCam( FDiscView( pLoadedBase, nLoadedBytes ), pszResName );
+	if( pCamAnim == NULL ) {
+		return FALSE;
+	}
 
 	fres_SetBase( hRes, pCamAnim );
-
-	#undef __FIXUP_POINTER
 
 	return TRUE;
 }

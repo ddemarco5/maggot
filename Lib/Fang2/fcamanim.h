@@ -46,7 +46,7 @@
 //---------------------------------------------------------------------------------------------------------------------------
 
 // Uncompressed Time key frame
-typedef struct 
+typedef struct FCamAnimKeyTime_t
 {
 	////////////////////////////////////////////////////////////////////////////
 	// WARNING:  This structure is embedded in data exported by PASM
@@ -62,7 +62,7 @@ typedef struct
 
 
 // Uncompressed Time index key frame
-typedef struct 
+typedef struct FCamAnimKeyTimeIdx_t
 {
 	////////////////////////////////////////////////////////////////////////////
 	// WARNING:  This structure is embedded in data exported by PASM
@@ -78,7 +78,7 @@ typedef struct
 
 
 // Uncompressed Translation key frame
-typedef struct 
+typedef struct FCamAnimTKey_t
 {
 	////////////////////////////////////////////////////////////////////////////
 	// WARNING:  This structure is embedded in data exported by PASM
@@ -119,7 +119,7 @@ FCLASS_ALIGN_PREFIX struct FCamAnimOKey_t
 } FCLASS_ALIGN_SUFFIX;
 
 // Uncompressed FOV Key Frame
-typedef struct
+typedef struct FCamAnimFKey_t
 {
 	////////////////////////////////////////////////////////////////////////////
 	// WARNING:  This structure is embedded in data exported by PASM
@@ -134,7 +134,7 @@ typedef struct
 
 } FCamAnimFKey_t;
 
-typedef struct 
+typedef struct FCamAnim_t
 {
 	////////////////////////////////////////////////////////////////////////////
 	// WARNING:  This structure is embedded in data exported by PASM

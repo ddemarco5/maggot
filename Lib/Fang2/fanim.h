@@ -150,7 +150,7 @@ public:
 	}
 	
 	// Compressed translation key frame
-	typedef struct 
+	typedef struct FAnimCTKey_t
 	{
 		////////////////////////////////////////////////////////////////////////////
 		// WARNING:  This structure is embedded in data exported by PASM
@@ -177,7 +177,7 @@ public:
 	} FAnimCTKey_t;
 
 	// Uncompressed Translation key frame
-	typedef struct 
+	typedef struct FAnimTKey_t
 	{
 		////////////////////////////////////////////////////////////////////////////
 		// WARNING:  This structure is embedded in data exported by PASM
@@ -196,7 +196,7 @@ public:
 	} FAnimTKey_t;
 
 	// Compressed Orientation Key Frame
-	typedef struct 
+	typedef struct FAnimCOKey_t
 	{
 		////////////////////////////////////////////////////////////////////////////
 		// WARNING:  This structure is embedded in data exported by PASM
@@ -251,7 +251,7 @@ public:
 		f32 fScale;
 	} FAnimSKey_t;
 	
-	typedef struct 
+	typedef struct FAnimBone_t
 	{
 		char *pszName;					// ASCIIZ name of this bone
 		

@@ -7,6 +7,7 @@ set(CANINE_SOURCES
     system/fcpu.cpp
 
     # Layouts of the game's files, and a safe way to read them
+    disc/fdisc_anim.cpp
     disc/fdisc_font.cpp
     disc/fdisc_gamedata.cpp
     disc/fdisc_mesh.cpp
@@ -25,7 +26,8 @@ set(CANINE_SOURCES
     # Meshes, from the file to the structs of the engine
     mesh/fmeshload.cpp
 
-    # The same for particle effects and sound effects
+    # The same for animations, particle effects and sound effects
+    anim/fanimload.cpp
     particle/fparticleload.cpp
     sound/fsndfxload.cpp
 
@@ -36,6 +38,7 @@ set(CANINE_SOURCES
 add_library(canine STATIC ${CANINE_SOURCES})
 
 target_include_directories(canine PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/anim
     ${CMAKE_CURRENT_SOURCE_DIR}/disc
     ${CMAKE_CURRENT_SOURCE_DIR}/math
     ${CMAKE_CURRENT_SOURCE_DIR}/mesh

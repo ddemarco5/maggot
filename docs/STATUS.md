@@ -13,7 +13,7 @@ else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a) and [6](#step-2b-6) are done, [5](#step-2b-5) is done and awaiting review. 3b comes after the others |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [5](#step-2b-5) and [6](#step-2b-6) are done, [4](#step-2b-4) is done and awaiting review. 3b comes after the others |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
@@ -239,13 +239,13 @@ and the new loaders ask for 8.
 
 <a id="step-2b-5"></a>
 
-### Step 2b, piece 5: levels (2026-12-31, awaiting review)
+### Step 2b, piece 5: levels (2026-12-31)
 
 The 64-bit exe, Release and Debug, now loads mines 1 itself: the visibility data, the
 meshes and the list of objects. Then it starts to create the objects. **It still doesn't
 reach gameplay.** Both stop at the first enemy's animations. Debug fails an assertion in
 `_ResLoadCreate` (`fanim.cpp:184`), which uses the file as if it were the 64-bit structs.
-Release crashes just after that. This is piece 4, so that one is next.
+Release crashes just after that. This is [piece 4](#step-2b-4).
 
 | What | Change |
 |---|---|
@@ -272,6 +272,39 @@ Release crashes just after that. This is piece 4, so that one is next.
 - **Not checked:** visibility, portals and collisions while playing the 64-bit game. Of the
   levels, only mines 1 was run in the game.
 
+<a id="step-2b-4"></a>
+
+### Step 2b, piece 4: animations (2026-12-31, awaiting review)
+
+**The 64-bit Release exe now reaches gameplay.** It loads mines 1, and for the 45 seconds
+it ran it looked like the 32-bit build. The AI's path data is still wrong in it, though.
+The path file is used as if it were the 64-bit `CAIGraph`, which is larger than the 32-bit
+one. Release reads the wrong bytes without noticing. Debug stops at an assertion in
+`CGraphSearcher::ResolveHazardPtrs` (`AiGraphSearcher.cpp:419`) when the level starts to
+play. This is piece 7, so that one is next.
+
+| What | Change |
+|---|---|
+| Animations of bones (`.mtx`) | Canine's `anim/fanimload.cpp` checks the file and builds the `FAnim_t`. `fanim.cpp` only names it after its file, as before |
+| Animations of the camera (`.cam`) | The same file builds the `FCamAnim_t` |
+| Memory | Both kinds of files are now released after loading, like meshes, because the structs are no longer in them |
+| Fang2 headers | Structs in `fanim.h` and `fcamanim.h` that have functions got a name, for C++23 |
+
+- **Every retail file:** all 588 `.mtx` and 20 `.cam` files were loaded with the old and the
+  new code in a 32-bit test program, with the same result. The engine's own code then played
+  each one at 30 moments, and every frame was the same. The new code gives identical
+  results as x64, in the data and in the frames.
+- **Damaged input:** 365,560 files cut short or with random changes were rejected, or loaded
+  and played, without a crash. The only cuts that were accepted are in the last 3 bytes, which are
+  padding. After 608 forced failures of an allocation, the load failed as it should.
+- **32-bit game:** Release and Debug each ran mines 1 for 45 seconds or more with no crash
+  log, and the picture looks right.
+- **64-bit log:** the same as in 32-bit for Release, apart from numbers and the two missing
+  libraries.
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **Not checked:** playing the 64-bit game by hand, a camera animation in the game, and any
+  level other than mines 1.
+
 ### Canine: modules replaced so far
 
 **Canine**, our own engine, lives in `Lib/Canine/`. Small candidates for the next
@@ -283,8 +316,9 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Mesh loading | `mesh/fmeshload*` | Part of `dx/fdx8load.cpp`, which stays in the build for [the rest](#step-2b-3a) | Built and compared on all retail meshes (2026-12-31). Mines 1 runs with it in 32-bit |
 | Sound effect and particle loading | `sound/fsndfxload*`, `particle/fparticleload*` | The file reading in `fsndfx.cpp` and `fparticle.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-6) (2026-12-31). Mines 1 runs with it in 32-bit |
+| Animation loading | `anim/fanimload*` | The file reading in `fanim.cpp` and `fcamanim.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-4) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Level loading | `world/fworldload*` | The reading of visibility data and objects in `fvis.cpp` and `Fworld.cpp`, which stay in the build | Built and compared on [all retail levels](#step-2b-5) (2026-12-31). Mines 1 runs with it in 32-bit |
-| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles and levels so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5) (2026-12-31) |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels and animations so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4) (2026-12-31) |
 
 <a id="canine-maths"></a>
 

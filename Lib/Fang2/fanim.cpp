@@ -26,6 +26,7 @@
 //ARG - <<<<<
 
 #include "fanim.h"
+#include "fanimload.h"
 #include "fresload.h"
 #include "fdata.h"
 #include "fclib.h"
@@ -115,7 +116,7 @@ BOOL fanim_ModuleStartup( void ) {
 
 	fres_CopyType( _ResLoadRegistration.sResType, FANIM_RESNAME );
 	_ResLoadRegistration.pszFileExtension = "mtx";
-	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_PERM;
+	_ResLoadRegistration.nMemType = FRESLOAD_MEMTYPE_TEMP;	// PC port: was PERM, see _ResLoadCreate
 	_ResLoadRegistration.nAlignment = FCLASS_BYTE_ALIGN;
 	_ResLoadRegistration.pFcnCreate = _ResLoadCreate;
 	_ResLoadRegistration.pFcnDestroy = NULL;
@@ -152,44 +153,17 @@ void fanim_ModuleShutdown( void ) {
 // Animation Resource Object:
 //-------------------------------------------------------------------------------------------------------------------
 static BOOL _ResLoadCreate( FResHandle_t hRes, void *pLoadedBase, u32 nLoadedBytes, cchar *pszResName ) {
-	nLoadedBytes;
-
 	FASSERT( pLoadedBase );
 
-	u32 i;
-	#define __FIXUP_POINTER( pointer, type )	if (pointer) pointer = (type *)((u32)pLoadedBase + (u32)pointer)
-
-	FAnim_t *pAnim = (FAnim_t *)pLoadedBase;
-	__FIXUP_POINTER( pAnim->pBoneArray, FAnimBone_t );
-	fclib_strncpy( pAnim->szName, pszResName, FANIM_ANIMNAME_LEN );
-
-//	if ( pAnim->nFlags & FANIM_BONEFLAGS_8BIT_FRAMECOUNT )
-//	{
-//		pAnim->nFlags &= ~FANIM_BONEFLAGS_8BIT_FRAMECOUNT;
-//	}
-
-	FAnimBone_t *pBone = pAnim->pBoneArray;
-	for ( i = 0; i < pAnim->nBoneCount; i++, pBone++ )
-	{
-		__FIXUP_POINTER( pBone->pszName, char );
-		__FIXUP_POINTER( pBone->paSKeyUnitTime, void );
-		__FIXUP_POINTER( pBone->paTKeyUnitTime, void );
-		__FIXUP_POINTER( pBone->paOKeyUnitTime, void );
-		__FIXUP_POINTER( pBone->paSKeyData, void );
-		__FIXUP_POINTER( pBone->paTKeyData, void );
-		__FIXUP_POINTER( pBone->paOKeyData, void );
-
-		if ( pAnim->nFlags & FANIM_BONEFLAGS_8BIT_FRAMECOUNT )
-		{
-			FASSERT( pBone->nSKeyCount < 256 );
-			FASSERT( pBone->nTKeyCount < 256 );
-			FASSERT( pBone->nOKeyCount < 256 );
-		}
+	// PC port: this used to fix up the pointers in the file itself, so the file had to stay loaded
+	FAnim_t *pAnim = fanimload_Build( FDiscView( pLoadedBase, nLoadedBytes ), pszResName );
+	if( pAnim == NULL ) {
+		return FALSE;
 	}
 
-	fres_SetBase( hRes, pAnim );
+	fclib_strncpy( pAnim->szName, pszResName, FANIM_ANIMNAME_LEN );
 
-	#undef __FIXUP_POINTER
+	fres_SetBase( hRes, pAnim );
 
 	return TRUE;
 }
