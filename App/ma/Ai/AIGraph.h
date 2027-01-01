@@ -51,8 +51,8 @@ typedef BOOL (*AIGraph_LOSTestFunc)(const CFVec3A &rRayStart, const CFVec3A &rRa
 void AIGraph_SetLOSTestFunc(AIGraph_LOSTestFunc pFunc);
 
 
-// PC port: retail ships 5. A .gt file is the CAIGraph object itself, so this
-// count sets the on-disk stride: the 28-byte vert header plus 5 edges of 20
+// PC port: retail ships 5. The verts of a .gt file are used where they were loaded, so
+// this count sets the on-disk stride: the 28-byte vert header plus 5 edges of 20
 // bytes is the 128-byte GraphVert the shipped graphs are built around (6 gives
 // 148, padded to 160, and every array lookup lands in the wrong place).
 // Verified against WEDMmines01.gt - 271 verts and 628 edges decode with every
@@ -334,7 +334,7 @@ public:
 	FINLINE GraphVert	*GetEdgeSrcVert(GraphEdge* pEdge)				{ u16 uVertId = (u16) (((GraphVert*)pEdge) - m_paVerts); FASSERT(uVertId > 0 && uVertId < GetNumVerts()); return m_paVerts + uVertId;}
 	FINLINE GraphVert	*GetEdgeDestVert(GraphEdge* pEdge)				{ return m_paVerts + pEdge->m_nNextVertId;}
 
-	BOOL				PointerizeBinaryData(void);
+	BOOL				UseFile(void *pFile, u32 nFileBytes);	//PC port: replaces PointerizeBinaryData
 	u32					IdentifySubGraphs(void);
 	void				BindWithAccessData(CAIGraphDataAccess* pAIGraphDataAccess) { m_pAIGraphDataAccess = pAIGraphDataAccess;}
 

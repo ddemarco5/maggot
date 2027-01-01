@@ -26,6 +26,8 @@
 #include "fmath.h"
 #include "fres.h"
 #include "fvis.h"
+#include "fclib.h"
+#include "fdisc_aigraph.h"
 #include "Apenew.h"
 #if AIGRAPH_EDITOR_ENABLED
 #include "AIUtil.h"
@@ -1136,7 +1138,7 @@ CAIGraph::CAIGraph(void)
   m_nNumPoi(0),
   m_nMaxPoi(0),
   m_paPoi(NULL),
-  m_bMemoryOwner(FALSE),
+  m_pAIGraphDataAccess(NULL),		// PC port: was m_bMemoryOwner, which is only half of this in 64-bit
   m_pVertAllocBuff(NULL),
   m_pPoiAllocBuff(NULL),
   m_nNumHazardNames(0),
@@ -1165,7 +1167,7 @@ CAIGraph::CAIGraph(u16 nPreAllocVerts, void* pMemory)
   m_nNumPoi(0),
   m_nMaxPoi(0),
   m_paPoi(NULL),
-  m_bMemoryOwner(FALSE),
+  m_pAIGraphDataAccess(NULL),		// PC port: was m_bMemoryOwner, which is only half of this in 64-bit
   m_pVertAllocBuff(NULL),
   m_pPoiAllocBuff(NULL),
   m_nNumHazardNames(0),
@@ -1230,40 +1232,50 @@ u16	CAIGraph::GetEdgeId(const GraphEdge *pE)  //Creepy, but it works
 }  
 
 
-BOOL CAIGraph::PointerizeBinaryData(void)
+// PC port: a .gt file used to be cast to a CAIGraph, and this filled in its pointers. That only
+// works for a 32-bit build. Now the graph is an object of its own, and only the verts, the poi
+// and the names stay in the file, which has to stay loaded and may be written to.
+// Returns FALSE and leaves the graph as it was if the file is damaged or there isn't enough memory.
+BOOL CAIGraph::UseFile(void *pFile, u32 nFileBytes)
 {
-	m_paVerts = (GraphVert*) (((u8*)this) + sizeof(CAIGraph));
-	m_paPoi = (CGraphPoi*) ((u8*)m_paVerts + sizeof(GraphVert)*m_nNumVerts);
-	m_papszHazardNames = (char**) (((u8*)m_paPoi) + sizeof(CGraphPoi)*m_nNumPoi);
+	static_assert(AIGRAPH_NUM_EDGES_PER_VERT == FDISC_AIGRAPH_EDGES_PER_VERT, "fdisc_aigraph.h is wrong");
+	static_assert(VERT_SLOT_FREE == FDISC_AIGRAPH_FREE_VERT && POI_SLOT_FREE == FDISC_AIGRAPH_FREE_POI, "fdisc_aigraph.h is wrong");
+	static_assert(sizeof(GraphEdge) == sizeof(FDiscAiEdge) && sizeof(GraphVert) == sizeof(FDiscAiVert) && sizeof(CGraphPoi) == sizeof(FDiscAiPoi), "fdisc_aigraph.h is wrong");
+	static_assert(offsetof(GraphEdge, m_fLength) == offsetof(FDiscAiEdge, fLength) && offsetof(GraphEdge, m_nHazardId) == offsetof(FDiscAiEdge, nHazard), "fdisc_aigraph.h is wrong");
+	static_assert(offsetof(GraphVert, m_nNumEdges) == offsetof(FDiscAiVert, nEdges) && offsetof(GraphVert, m_aEdgeSlots) == offsetof(FDiscAiVert, aEdges), "fdisc_aigraph.h is wrong");
+	static_assert(offsetof(CGraphPoi, m_uFlags) == offsetof(FDiscAiPoi, nFlags), "fdisc_aigraph.h is wrong");
 
-	char* pSrc = (char*) (((u8*)m_papszHazardNames) + sizeof(cchar*)*m_nNumHazardNames);
-	for (s32 i = 0; i < m_nNumHazardNames; i++)
+	FDiscAiGraph Disc;
+	if (!fdisc_ReadAiGraph(FDiscView(pFile, nFileBytes), Disc))
 	{
-		m_papszHazardNames[i] = pSrc;
+		return FALSE;
+	}
 
-		if (i < m_nNumHazardNames-1)
+	char** papszHazardNames = NULL;
+	if (Disc.pHeader->nHazardNames)
+	{
+		papszHazardNames = (char**) fres_AlignedAlloc(sizeof(char*)*Disc.pHeader->nHazardNames, sizeof(char*));
+		if (!papszHazardNames)
 		{
-			while (*pSrc != '\0') pSrc++;
+			return FALSE;
 		}
-		pSrc++;
+
+		char* pszName = (char*) Disc.pszHazardNames;
+		for (u32 i = 0; i < Disc.pHeader->nHazardNames; i++)
+		{
+			papszHazardNames[i] = pszName;
+			pszName += fclib_strlen(pszName)+1;
+		}
 	}
 
-	if (m_nNumVerts == 0)
-	{
-	   m_paVerts = NULL;
-	}
-
-	if (m_nNumPoi == 0)
-	{
-	   m_paPoi = NULL;
-	}
-
-	if (m_nNumHazardNames == 0)
-	{
-	   m_papszHazardNames = NULL;
-	}
-
-	m_bMemoryOwner = FALSE;
+	m_nNumVerts = Disc.pHeader->nVerts;
+	m_nMaxVerts = Disc.pHeader->nMaxVerts;
+	m_paVerts = m_nNumVerts ? (GraphVert*) Disc.pVerts : NULL;
+	m_nNumPoi = Disc.pHeader->nPois;
+	m_nMaxPoi = Disc.pHeader->nMaxPois;
+	m_paPoi = m_nNumPoi ? (CGraphPoi*) Disc.pPois : NULL;
+	m_nNumHazardNames = Disc.pHeader->nHazardNames;
+	m_papszHazardNames = papszHazardNames;
 	return TRUE;
 }
 
@@ -4141,7 +4153,7 @@ BOOL CAIGraphDataAccess::InitEdgeToPoiLookup(void)
 		GraphVert* pV = m_pGraph->GetVert(i);
 		if (pV->m_nVertSlotStatus == VERT_SLOT_FREE)
 		{
-			uEdgeCount+=6; //skip unused edge slots
+			uEdgeCount+=AIGRAPH_NUM_EDGES_PER_VERT; //skip unused edge slots.  PC port: was 6, which ran past the end of the array
 			continue;
 		}
 

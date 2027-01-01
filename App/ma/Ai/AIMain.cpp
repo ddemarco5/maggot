@@ -120,6 +120,14 @@ BOOL _InitPathFinding(const char* pszLevelFilename)
 	FASSERT(pszLevelFilename); //you better give me a good level name!
 	fclib_strcpy(szGraphFileName, pszLevelFilename);
 	fclib_strcat(szGraphFileName, ".gt");
+
+	// PC port: the graph used to be the file itself, if there was one. See CAIGraph::UseFile
+	aimain_pAIGraph = APE_NEW CAIGraph();
+	if (!aimain_pAIGraph)
+	{
+		goto _ExitInitPathFindingWithError;
+	}
+
 	hFile = ffile_Open( szGraphFileName, FFILE_OPEN_RONLY );
 	if (FFILE_IS_VALID_HANDLE(hFile))
 	{
@@ -133,45 +141,11 @@ BOOL _InitPathFinding(const char* pszLevelFilename)
 		ffile_Close( hFile );
 		FASSERT(nCount == nSizeBytes);
 
-		// PC port: a .gt is the CAIGraph object itself, and its trailing arrays
-		// are addressed with this build's sizeof() values. The retail discs were
-		// written by a newer graph compiler (file version 0x0c against 0x0a
-		// here), so the blob can be smaller than the object it gets cast to and
-		// PointerizeBinaryData() would hand out pointers into unallocated
-		// memory. Check the file actually covers what the counts claim, and
-		// fall back to the empty graph below when it does not - the level still
-		// loads, without pathfinding.
-		aimain_pAIGraph = (CAIGraph*) aimain_pGraphFileData;
-
-		BOOL bGraphFits = ( nSizeBytes >= (s32)sizeof(CAIGraph) );
-
-		if (bGraphFits)
+		// PC port: a damaged file leaves the graph empty. The level still loads then, without pathfinding.
+		if (nCount != nSizeBytes || !aimain_pAIGraph->UseFile(aimain_pGraphFileData, nSizeBytes))
 		{
-			u32 uNeededBytes = sizeof(CAIGraph)
-							 + sizeof(GraphVert) * (u32)aimain_pAIGraph->GetNumVerts()
-							 + sizeof(CGraphPoi) * (u32)aimain_pAIGraph->GetNumPoi();
-
-			bGraphFits = ( uNeededBytes <= (u32)nSizeBytes );
+			DEVPRINTF( "aimain: could not use '%s' (%d bytes) - continuing without pathfinding.\n", szGraphFileName, nSizeBytes );
 		}
-
-		if (bGraphFits)
-		{
-			aimain_pAIGraph->PointerizeBinaryData();
-		}
-		else
-		{
-			DEVPRINTF( "aimain: '%s' does not match this build's graph layout (%d bytes) - continuing without pathfinding.\n",
-					   szGraphFileName, nSizeBytes );
-			DEVPRINTF( "aimain:   this build: sizeof(CAIGraph)=%u sizeof(GraphVert)=%u sizeof(CGraphPoi)=%u\n",
-					   (u32)sizeof(CAIGraph), (u32)sizeof(GraphVert), (u32)sizeof(CGraphPoi) );
-			DEVPRINTF( "aimain:   file claims verts=%u poi=%u\n",
-					   (u32)aimain_pAIGraph->GetNumVerts(), (u32)aimain_pAIGraph->GetNumPoi() );
-			aimain_pAIGraph = APE_NEW CAIGraph();
-		}
-	}
-	else
-	{	//there isn't any graph for this level.
-		aimain_pAIGraph = APE_NEW CAIGraph();
 	}
 
 
@@ -201,9 +175,8 @@ void _UninitPathFinding(void)
 	{
 	//	fres_Free(aimain_pGraphFileData);
 		aimain_pGraphFileData = NULL;
-		aimain_pAIGraph = NULL;
 	}
-	else if (aimain_pAIGraph)
+	if (aimain_pAIGraph)		// PC port: was else if
 	{
 		APE_DELETE(aimain_pAIGraph); aimain_pAIGraph = NULL;
 	}

@@ -13,7 +13,7 @@ else is still upstream's code on Direct3D 9. The game compiles as 32-bit and
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
-| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [5](#step-2b-5) and [6](#step-2b-6) are done, [4](#step-2b-4) is done and awaiting review. 3b comes after the others |
+| 2 | Compile as 64-bit | **In progress.** [2a, compile and link](#step-2a), is done (2026-12-31). 2b, make it run, is [split into eight pieces](PORT_PLAN.md#2b-pieces); pieces [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [4](#step-2b-4), [5](#step-2b-5) and [6](#step-2b-6) are done, [7](#step-2b-7) is done and awaiting review. That leaves 8, and then 3b |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | Not started |
 | 4 | DX8 -> Vulkan shim | Not started. Which shim is still open |
 
@@ -274,14 +274,14 @@ Release crashes just after that. This is [piece 4](#step-2b-4).
 
 <a id="step-2b-4"></a>
 
-### Step 2b, piece 4: animations (2026-12-31, awaiting review)
+### Step 2b, piece 4: animations (2026-12-31)
 
 **The 64-bit Release exe now reaches gameplay.** It loads mines 1, and for the 45 seconds
 it ran it looked like the 32-bit build. The AI's path data is still wrong in it, though.
 The path file is used as if it were the 64-bit `CAIGraph`, which is larger than the 32-bit
 one. Release reads the wrong bytes without noticing. Debug stops at an assertion in
 `CGraphSearcher::ResolveHazardPtrs` (`AiGraphSearcher.cpp:419`) when the level starts to
-play. This is piece 7, so that one is next.
+play. This is [piece 7](#step-2b-7).
 
 | What | Change |
 |---|---|
@@ -305,6 +305,43 @@ play. This is piece 7, so that one is next.
 - **Not checked:** playing the 64-bit game by hand, a camera animation in the game, and any
   level other than mines 1.
 
+<a id="step-2b-7"></a>
+
+### Step 2b, piece 7: AI path data (2026-12-31, awaiting review)
+
+**The 64-bit exe, Release and Debug, now runs mines 1 with the right path data.** Ten other
+levels also load and run in 64-bit Release. This was the last piece that fixes how a file is
+loaded. What's left of 2b is pointers cut to 32 bits (piece 8) and the shader registers (3b),
+which both still work because of the [2 GB limit](PORT_PLAN.md#2gb-limit).
+
+| What | Change |
+|---|---|
+| Path files (`.gt`) | Canine's `disc/fdisc_aigraph.h` describes the file and checks it. The game's `CAIGraph` used to be the file itself. Now it's an object of its own (`CAIGraph::UseFile`), and only the points, connections and names stay in the file's memory |
+| Damaged path files | The level still loads, without pathfinding, as before. The check now also covers the connections, not only the size of the file |
+| A pointer half cleared | The `CAIGraph` constructor set a `BOOL` that shares its memory with a pointer, which in 64-bit left half of the pointer as it was |
+| An old bug | `CAIGraphDataAccess::InitEdgeToPoiLookup` skipped 6 connections for each unused point. There are 5 since metal-arms-pc changed that to match retail. The table it fills in was wrong, and in one retail level it was written past its end, by 27 entries. Nothing uses the table yet |
+
+- **Every retail file:** all 55 `.gt` files were loaded with the old and the new code in a
+  32-bit test program, with the same result, also from the game's own functions that look up
+  points and connections. The new code gives identical results as x64.
+- **Damaged input:** 151,250 files cut short or with random changes were rejected or used
+  without going outside the file. Every one that was cut short was rejected. After 11 forced
+  failures of an allocation, the graph stayed empty, as it should.
+- **Mines 1:** all four builds ran it for 28 seconds or more with no crash log, and the
+  64-bit pictures look right. The 32-bit and 64-bit logs are the same, apart from numbers and the two
+  missing libraries.
+- **Other levels:** `wedmmines02`, `wewccomm_01`, `weshhangr01`, `wewzzombi01`, `wewhchase01`,
+  `wessstatn02`, `wemccity_01`, `we01multi01`, `wesccorros1` and `werrreactr1` each ran for 20
+  seconds in Release, in 64-bit and in 32-bit. None crashed, and the logs match in the same way.
+  In one 64-bit run of `weshhangr01` an enemy attacked, which adds a line. Three more runs
+  didn't have it.
+- **Script error in `wewhchase01`:** "Can't load Yellow RAT mesh on this level" shows in 32-bit
+  as well. The test starts a level by its file name, as a generic level, so the game doesn't
+  know that it's the one with yellow RATs.
+- **Builds:** all four, 0 errors, no warnings from the new files.
+- **Not checked:** playing the 64-bit game by hand, how enemies find their way over a longer
+  time, and the other 47 levels.
+
 ### Canine: modules replaced so far
 
 **Canine**, our own engine, lives in `Lib/Canine/`. Small candidates for the next
@@ -318,7 +355,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Sound effect and particle loading | `sound/fsndfxload*`, `particle/fparticleload*` | The file reading in `fsndfx.cpp` and `fparticle.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-6) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Animation loading | `anim/fanimload*` | The file reading in `fanim.cpp` and `fcamanim.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-4) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Level loading | `world/fworldload*` | The reading of visibility data and objects in `fvis.cpp` and `Fworld.cpp`, which stay in the build | Built and compared on [all retail levels](#step-2b-5) (2026-12-31). Mines 1 runs with it in 32-bit |
-| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels and animations so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4) (2026-12-31) |
+| Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations and AI paths so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7) (2026-12-31) |
 
 <a id="canine-maths"></a>
 

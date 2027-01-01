@@ -7,6 +7,7 @@ set(CANINE_SOURCES
     system/fcpu.cpp
 
     # Layouts of the game's files, and a safe way to read them
+    disc/fdisc_aigraph.cpp
     disc/fdisc_anim.cpp
     disc/fdisc_font.cpp
     disc/fdisc_gamedata.cpp

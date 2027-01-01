@@ -293,7 +293,7 @@ far in:
 - the AI graph (`App/ma/Ai/AIGraph.cpp`)
 
 The engine loaders go to Canine. The AI graph is game code, so it is fixed
-where it is, in the same way.
+where it is, in the same way. Canine only describes and checks its file.
 
 **Game data tables assumed structs have no gaps.** Fixed in
 [piece 2](STATUS.md#step-2b-2). 90 tables in the game describe a struct field by
@@ -322,11 +322,11 @@ needs them as it starts. Each is reviewed and committed on its own.
 | 2 | Game data tables: the file layout and the gaps, fixed in the shared copying code rather than table by table | `fgamedata.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-2) |
 | 3a | Meshes, and the collision data in them | Canine's `mesh/fmeshload.cpp`, `dx/fdx8load.cpp`, `fshaders.cpp`, `fRenderSort.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-3a) |
 | 3b | Shader registers. They hold pointers in 32-bit slots, so the slots have to widen. Also [moves to Canine](#3b-moves) | `fsh.h`, `fshaders.cpp`, `dx/fdx8sh.cpp`, `Fmesh.cpp`, `fRenderSort.cpp` | Put off: comes after the other pieces, and before the 2 GB limit is lifted |
-| 4 | Animations and camera animations | Canine's `anim/fanimload.cpp`, `fanim.cpp`, `fcamanim.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-4) |
+| 4 | Animations and camera animations | Canine's `anim/fanimload.cpp`, `fanim.cpp`, `fcamanim.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-4) |
 | 5 | World and visibility data | Canine's `world/fworldload.cpp`, `fresload.cpp`, `Fworld.cpp`, `fvis.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-5) |
 | 6 | Sound banks, sound effects and particles | Canine's `sound/fsndfxload.cpp` and `particle/fparticleload.cpp`, `dx/fdx8audio.cpp`, `fsndfx.cpp`, `fparticle.cpp` | Done. See [STATUS.md](STATUS.md#step-2b-6) |
-| 7 | AI pathfinding data. A level should mostly run from here | `App/ma/Ai/AIGraph.cpp`, `AIMain.cpp` | Next: the 64-bit Release build already plays mines 1, but with wrong path data, and Debug stops here |
-| 8 | Pointers cut to 32 bits: about 1,230 lines in 124 files, so several commits. The script natives' casts wait for [step 3](#pawn). Also the heap's default alignment, which is 4 bytes | Throughout | |
+| 7 | AI pathfinding data. A level should mostly run from here | Canine's `disc/fdisc_aigraph.cpp`, `App/ma/Ai/AIGraph.cpp`, `AIMain.cpp` | Done, awaiting review. See [STATUS.md](STATUS.md#step-2b-7) |
+| 8 | Pointers cut to 32 bits: about 1,230 lines in 124 files, so several commits. The script natives' casts wait for [step 3](#pawn). Also the heap's default alignment, which is 4 bytes | Throughout | Next |
 
 More may turn up as the game gets further.
 
