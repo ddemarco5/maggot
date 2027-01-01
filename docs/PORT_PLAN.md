@@ -483,10 +483,21 @@ and controllers, which need the window handle.
 frames in flight, the per-frame buffers, uploads, clearing, and reading the picture back for screenshots. All
 other functions of the interface draw nothing. Then the second program and the switch. A PC without Vulkan 1.3
 gets a clear message that names the setting.
+Four parts, which can be reviewed on their own:
+
+1. *A second program that draws nothing.* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5d-1). There is no Vulkan
+   in it yet. What the game needs from a renderer besides pictures is there: the window, frames, viewports, and the
+   loading of textures and meshes.
+2. *The device and the frame:* starting Vulkan, picking a GPU, the swap chain, clearing, screenshots, and the
+   message for a PC without Vulkan 1.3.
+3. *Memory and uploads:* Vulkan Memory Allocator, the per-frame buffers, and uploads.
+4. *The switch:* the final names of the two programs, and the setting that picks one.
+
 *Test:* both programs start from either setting. The clear colour is right on screen and in a screenshot.
 Resizing, minimising and changing the mode work, without a message from the validation layers. Mines 1 loads,
 runs and quits with nothing drawn.
-*First thing to try:* that the 32-bit build finds what it needs, as the SDK here has only 64-bit libraries.
+*First thing to try:* that the 32-bit build finds what it needs, as the SDK here has only 64-bit libraries. Looked at
+already: volk comes as source, and `vulkan-1.dll` is there for 32-bit programs. So nothing else should be needed.
 
 <a id="step-5e"></a>
 

@@ -287,68 +287,80 @@ set(MA_WIN_SOURCES
     win/StdAfx.cpp
     win/VidMode.cpp
     win/WinPrintf.cpp
-    win/ma_win.rc
     ${PROJECT_SOURCE_DIR}/port/crashlog/crashlog.cpp
 )
-
-add_executable(ma_win WIN32 ${MA_SOURCES} ${MA_WIN_SOURCES})
-
-target_include_directories(ma_win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ma_win PRIVATE maggot_settings fang2win render_dx9 pawn)
-
-# The game reads the converted scripts from data/scripts beside it. Without the retail data
-# this target doesn't exist, and levels run without scripts.
-if(TARGET scripts)
-    add_dependencies(ma_win scripts)
-endif()
-
-set_target_properties(ma_win PROPERTIES
-    CXX_STANDARD 14
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-    VS_JUST_MY_CODE_DEBUGGING $<CONFIG:Debug>
-    # <build folder>/<Debug or Release>/ma_win.exe. The game looks for its data
-    # in ../../assets from there, so don't add a level.
-    RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/$<CONFIG>
-    VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:ma_win>)
 
 # MFC as a DLL. It pulls in the Windows import libraries it needs by itself.
 set(CMAKE_MFC_FLAG 2)
 set(CMAKE_C_STANDARD_LIBRARIES "")
 set(CMAKE_CXX_STANDARD_LIBRARIES "")
-target_compile_definitions(ma_win PRIVATE _AFXDLL)
+
+# Compiled once, and linked into the programs below.
+add_library(ma_game OBJECT ${MA_SOURCES} ${MA_WIN_SOURCES})
+target_include_directories(ma_game PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ma_game PRIVATE maggot_settings fang2win pawn)
+target_compile_definitions(ma_game PRIVATE _AFXDLL)
+set_target_properties(ma_game PROPERTIES
+    CXX_STANDARD 14
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    VS_JUST_MY_CODE_DEBUGGING $<CONFIG:Debug>)
 
 # ScreenGrab.cpp includes stb_image_write.h.
-target_include_directories(ma_win SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/port/stb)
+target_include_directories(ma_game SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/port/stb)
 
-# FFmpeg (movies) isn't one of the files below: it has to be installed on the player's computer. Its
-# DLLs are loaded when they are first used. Otherwise Windows wouldn't start the game without them,
-# and the game couldn't say what it needs (see fmovie2_GetProblem).
-target_link_libraries(ma_win PRIVATE delayimp)
-target_link_options(ma_win PRIVATE
-    /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avcodec>
-    /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avformat>
-    /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avutil>)
-# Visual Studio runs the game with the FFmpeg it was built with.
-set_target_properties(ma_win PROPERTIES
-    VS_DEBUGGER_ENVIRONMENT "PATH=${FFmpeg_BIN_DIR};%PATH%")
+# The game with one of the renderers, render_dx9 or render_vk.
+function(ma_add_program name renderer)
+    add_executable(${name} WIN32 win/ma_win.rc)
+    target_link_libraries(${name} PRIVATE maggot_settings ma_game fang2win ${renderer} pawn)
 
-# Runtime files that go beside the executable: OpenAL Soft (sound) and the port's own
-# art.
+    # The game reads the converted scripts from data/scripts beside it. Without the retail data
+    # this target doesn't exist, and levels run without scripts.
+    if(TARGET scripts)
+        add_dependencies(${name} scripts)
+    endif()
+
+    set_target_properties(${name} PROPERTIES
+        LINKER_LANGUAGE CXX
+        # <build folder>/<Debug or Release>/ma_win.exe. The game looks for its data
+        # in ../../assets from there, so don't add a level.
+        RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/$<CONFIG>
+        VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:${name}>)
+    target_compile_definitions(${name} PRIVATE _AFXDLL)
+
+    # FFmpeg (movies) isn't one of the files below: it has to be installed on the player's computer. Its
+    # DLLs are loaded when they are first used. Otherwise Windows wouldn't start the game without them,
+    # and the game couldn't say what it needs (see fmovie2_GetProblem).
+    target_link_libraries(${name} PRIVATE delayimp)
+    target_link_options(${name} PRIVATE
+        /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avcodec>
+        /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avformat>
+        /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avutil>)
+    # Visual Studio runs the game with the FFmpeg it was built with.
+    set_target_properties(${name} PROPERTIES
+        VS_DEBUGGER_ENVIRONMENT "PATH=${FFmpeg_BIN_DIR};%PATH%")
+
+    add_dependencies(${name} ma_files)
+endfunction()
+
+# Runtime files that go beside the programs: OpenAL Soft (sound) and the port's own art.
 #
 # fdx8openal.cpp loads OpenAL at run time, as soft_oal.dll. Under its usual name, OpenAL32.dll,
 # it could get another one that is installed in Windows.
-set_property(TARGET ma_win APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:OpenAL::OpenAL>)
-add_custom_command(TARGET ma_win POST_BUILD
+set(MA_RUN_DIR ${PROJECT_BINARY_DIR}/$<CONFIG>)
+add_custom_target(ma_files
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${MA_RUN_DIR}/data
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         $<TARGET_FILE:OpenAL::OpenAL>
-        $<TARGET_FILE_DIR:ma_win>/soft_oal.dll
-    COMMENT "Staging soft_oal.dll"
-    VERBATIM)
-add_custom_command(TARGET ma_win POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:ma_win>/data
+        ${MA_RUN_DIR}/soft_oal.dll
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${PROJECT_SOURCE_DIR}/port/menuart/quitword.tga
-        $<TARGET_FILE_DIR:ma_win>/data
-    COMMENT "Staging data/"
+        ${MA_RUN_DIR}/data
+    COMMENT "Staging soft_oal.dll and data/"
     VERBATIM)
+
+ma_add_program(ma_win render_dx9)
+
+# TODO: The names change with the setting that chooses between them (step 5d, part 4, in
+# docs/PORT_PLAN.md). Until then, this one is only for testing.
+ma_add_program(ma_win_vk render_vk)

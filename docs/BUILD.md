@@ -84,10 +84,13 @@ do.
    ```
 
    `ma_win.exe` and its `.pdb` land in `..\build\<Configuration>\`, everything
-   else elsewhere in `..\build\`. A post-build step copies
+   else elsewhere in `..\build\`. The build also copies
    `soft_oal.dll` (OpenAL Soft, sound output) and `data\quitword.tga` (the menu's Quit row)
    beside the exe. Without `soft_oal.dll` the game still runs, but
    without sound. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
+
+   `ma_win_vk.exe` is the game with the Vulkan renderer, which [draws nothing
+   yet](STATUS.md#step-5d-1). It uses the same settings and log file.
 
    Expect about 3,000 warnings from a full build, nearly all C4091 from the
    2003 headers.
@@ -181,6 +184,8 @@ A program makes the folder it saves to, but not the ones above it, so `C:\pictur
 .\rendertest.exe C:\pictures\scenes1
 ```
 
+`rendertest_vk.exe`, a target of its own, does the same with the Vulkan renderer. Its pictures are black for now.
+
 **The game.** Plays a level without sound and without anyone at the controls, saves pictures, and quits. Mines 1
 takes about 10 seconds.
 
@@ -212,8 +217,8 @@ three programs return 0 if all is well, so a script can use them.
 - `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\pawn\`, `port\shasm\`,
   `port\scriptconv\`, `port\picdiff\`, `port\rendertest\` - one `CMakeLists.txt` each. To add or remove a source
   file, edit the list in the one it belongs to.
-  Windows-only sources are in a list of their own, and so is the Direct3D 9 renderer: the library `render_dx9`,
-  in `Lib\Fang2\CMakeLists.txt`
+  Windows-only sources are in a list of their own. The renderers are two libraries: `render_dx9`, in
+  `Lib\Fang2\CMakeLists.txt`, and `render_vk`, in `Lib\Canine\CMakeLists.txt`
 - `CMakePresets.json` - the commands above
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until [step 5](PORT_PLAN.md#step-5)
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)

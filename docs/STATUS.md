@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), and [5c, the window](#step-5c) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and the first part of [5d](PORT_PLAN.md#step-5d): [a second program that draws nothing](#step-5d-1) |
 
 <a id="step-1-cmake"></a>
 
@@ -920,6 +920,53 @@ What was checked:
 - **Without resets**, the 13 scenes and mines 1 are identical to before.
 - **Not checked:** Ctrl+Alt+Del, a UAC prompt, and Alt+Tab while a level is loading or a movie plays.
 
+<a id="step-5d-1"></a>
+
+### Step 5d, part 1: a second program that draws nothing (2027-01-01)
+
+**The build makes `ma_win_vk.exe` beside `ma_win.exe`.** It is the whole game, with Canine's new renderer in place of
+Direct3D 9. The new one doesn't use Vulkan yet, so the window stays black. Sound, controls, levels and menus work.
+`rendertest_vk` is the same for the test scenes. The names are temporary, until
+[the switch](PORT_PLAN.md#step-5d) in part 4.
+
+The new library, `render_vk`, is in `Lib/Canine/vk/`. Some of it is finished, because the game needs it to run:
+
+| File | Works | Draws nothing yet |
+|---|---|---|
+| `fvid_vk.cpp` | The window, the frame counters, the overlays at the end of a frame | Screenshots are black |
+| `fviewport_vk.cpp` | All of the maths: what is visible, and where something is on the screen | Clearing |
+| `ftex_vk.cpp` | Loading, making and finding textures, with their sizes | The pixels aren't kept |
+| `fmesh_vk.cpp` | Loading meshes, with the vertices for collisions | Meshes |
+| `fdraw_vk.cpp`, `fsh_vk.cpp`, `frenderback_vk.cpp`, `movie/fmoviedraw_vk.cpp` | | Shapes, text, materials, shadows, liquids, point sprites, movies |
+
+- **The log lists what is missing:** a function that should draw logs its name the first time, like
+  `fvk: not drawn yet: fdraw_PrimList`.
+- **Full screen is a window that covers the monitor.** Vulkan doesn't have to take the screen over, as Direct3D 9
+  does. So Alt+Tab can't lose the device, and the monitor keeps its own resolution.
+- **The game is compiled once**, and linked into both programs (`ma_game` in `App/ma/CMakeLists.txt`).
+
+What was checked:
+
+- **The same game:** with temporary code in both programs, the position, direction and health of everything in the
+  level was compared every 20 frames. Mines 1 is the same to the last bit for 1,800 frames, in 32-bit and 64-bit
+  Release. So is coliseum 1 for 900 frames, in 64-bit. The logs of mines 1 only differ in the renderer's own lines,
+  times, addresses and some sizes of memory.
+- **The viewports:** 20 of them in all three types, with 400 points and spheres each. Places on the screen, sizes and
+  visibility are identical. One angle differs in its last digit, in 32-bit.
+- **Debug:** mines 1 runs in 64-bit without asserts.
+- **The start:** the three logo movies run to their end, and the main menu loads, in 64-bit Release. Full screen
+  covers the second monitor. Closing the window ends the game.
+- **Direct3D 9 is unchanged:** all 13 scenes, and mines 1 at frames 1, 2, 60, 300, 600 and 1800, are identical in
+  both widths. Mines 1 is too in 64-bit Debug.
+- **No Direct3D in it:** the compiler's records show that `render_vk` reads no Direct3D header. From `dx/` it only gets
+  `fdx8data.h`, which `fdata.h` includes for everyone. That has structs of the game's files.
+- **Not checked:** playing with the controls, split screen, and Alt+Tab.
+
+**Found on the way, and not fixed:** both Debug programs stop at the start, before the logo movies, with an assert in
+`wpr_languageselect.cpp`, line 394. They only get past it with `SKIP LEVEL SELECT=1`. The port draws more often than
+the game updates, and here a screen is drawn before its first update. Release got past it in our runs, but the same
+could happen there, and then the code would read from a null pointer.
+
 <a id="screenshots"></a>
 
 ### Screenshots without Intel JPEG (2026-12-31)
@@ -966,6 +1013,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
 | Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
 | Window and display modes | `window/fwindow*`, `window/fvidmode*` | The window, focus, cursor and mode list in `dx/fdx8vid.cpp`, which keeps the device | Built and [compared](#step-5c) with the old one in the game (2026-12-31) |
+| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Draws nothing yet](#step-5d-1), only in `ma_win_vk.exe` (2027-01-01) |
 | Movies | `movie/fmovie*` | `fmovie2.h`, `dx/fdx8movie2.cpp` and Bink | Built and [tested](#step-4c) alone and in the game (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 

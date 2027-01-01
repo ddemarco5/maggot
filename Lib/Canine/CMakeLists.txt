@@ -47,8 +47,8 @@ set(CANINE_SOURCES
     window/fvidmode_win.cpp
     window/fwindow_win.cpp
 
-    # Movies. What draws them is in the renderer: fmoviedraw_dx9.cpp is built with render_dx9
-    # (Lib/Fang2/CMakeLists.txt).
+    # Movies. What draws them is in the renderer: fmoviedraw_vk.cpp is below, and fmoviedraw_dx9.cpp
+    # is built with render_dx9 (Lib/Fang2/CMakeLists.txt).
     movie/fmovie2.cpp
     movie/fmoviefile.cpp
     movie/fmoviesound.cpp
@@ -82,6 +82,26 @@ target_link_libraries(canine PRIVATE
 
 # The headers are shared with Fang2 and the game, so they stay valid C++14.
 set_target_properties(canine PROPERTIES
+    CXX_STANDARD 23
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+    VS_JUST_MY_CODE_DEBUGGING $<CONFIG:Debug>)
+
+# The Vulkan renderer. A program links either this or render_dx9 (Lib/Fang2/CMakeLists.txt), which
+# define the same functions.
+add_library(render_vk STATIC
+    movie/fmoviedraw_vk.cpp
+    vk/fdraw_vk.cpp
+    vk/fmesh_vk.cpp
+    vk/frenderback_vk.cpp
+    vk/fsh_vk.cpp
+    vk/ftex_vk.cpp
+    vk/fvid_vk.cpp
+    vk/fviewport_vk.cpp
+)
+target_include_directories(render_vk PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vk)
+target_link_libraries(render_vk PRIVATE maggot_settings fang2win)
+set_target_properties(render_vk PROPERTIES
     CXX_STANDARD 23
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
