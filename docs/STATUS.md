@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a). Next: [5b](PORT_PLAN.md#step-5b) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), and [the first of three parts](#step-5b-1) of [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b) |
 
 <a id="step-1-cmake"></a>
 
@@ -758,6 +758,37 @@ What was checked:
 - **Not checked:** other levels, MSAA, and another graphics card. The player stands still in a picture run, so
   nobody shoots. The scenes have no liquids, shadows, fog or lightmaps yet: the pieces that need them add them.
 
+<a id="step-5b-1"></a>
+
+### Step 5b, part 1: mesh structs without Direct3D (2026-12-31)
+
+**The mesh loader, the collision code and the level code no longer include Direct3D.** They only need to know what
+is in a mesh's buffers, which is now in `Lib/Canine/mesh/fmeshbuffers.h`.
+
+| Where | What changed |
+|---|---|
+| `mesh/fmeshbuffers.h` (new) | Strips, clusters, vertex formats, and how many vertices and indices there are. `FMeshBuffers::pRenderMesh` points to the rest |
+| `dx/fdx8mesh.h` | Defines `FRenderMesh` for Direct3D 9: the vertex and index buffers. The Vulkan renderer will define its own. The old names of the other structs are typedefs, so the drawing code hardly changed |
+| `dx/fdx8load.cpp` | Makes the `FRenderMesh` after Canine has built the mesh |
+| `mesh/fmeshload.cpp` | Checks the vertex formats with `fmeshbuffers.h`. `fdx8vb.cpp` doesn't compile if its own structs have other sizes |
+| `dx/fdx8mesh_coll.cpp` | Only includes the new header. It's in `dx/`, but has nothing to do with Direct3D, so part 3 keeps it in the shared code |
+
+- **Textures needed nothing.** `ftex.h` already has only a pointer to `FTexData_t`, which `dx/fdx8tex.h` defines.
+- **Fields that nothing read are gone** from the mesh in memory: the flags, the bounding sphere, the offset of the
+  buffers in the file, the pointer back to the mesh, and the Xbox's push buffer.
+- So these structs no longer look like the ones in the file. `fdisc_mesh.h` now checks the offsets that were
+  checked against them.
+
+What was checked:
+
+- **The pictures of 5a:** all 13 scenes, and mines 1 at frames 1, 2, 60, 300, 600 and 1800, are identical in 32-bit
+  and 64-bit Release. So is one picture with the camera in another place, in 64-bit.
+- **64-bit Debug:** the scenes, and mines 1 at frames 60 and 600, are the same as in Debug before. No asserts.
+- **Who still reads `d3d9.h`**, from the compiler's records: apart from `dx/`, the shim and the movie drawing, it's
+  `fang.cpp`, `frenderer.cpp` and `fRenderSort.cpp` in the engine, and `game.cpp`, `gameloop.cpp` and
+  `screenshot.cpp` in the game. The launcher's files read Direct3D 10 headers, but those come from MFC.
+- **Not checked:** other levels, and running out of memory while a mesh loads.
+
 <a id="screenshots"></a>
 
 ### Screenshots without Intel JPEG (2026-12-31)
@@ -796,7 +827,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 |---|---|---|---|
 | Maths | `math/fmath*` | `fmath*` (not `fmath_rand.cpp`), `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Built and compared (2026-12-31). Mines 1 runs with it in 32-bit |
 | CPU detection | `system/fcpu*` | `fcpu.h`, `dx/fdx8cpu.cpp` | Built and [tested alone](#step-2a) (2026-12-31). Mines 1 runs with it in 32-bit |
-| Mesh loading | `mesh/fmeshload*`, `mesh/fmeshreg*` | Most of `dx/fdx8load.cpp`, which stays in the build for [the rest](#step-2b-3b), and the code in `fshaders.cpp`, which keeps its tables | Built and compared on all retail meshes (2026-12-31). Mines 1 runs with it in 32-bit |
+| Mesh loading | `mesh/fmeshload*`, `mesh/fmeshreg*`, `mesh/fmeshbuffers.h` | Most of `dx/fdx8load.cpp`, which stays in the build for [the rest](#step-2b-3b), and the code in `fshaders.cpp`, which keeps its tables | Built and compared on all retail meshes (2026-12-31). Mines 1 runs with it in 32-bit |
 | Sound effect and particle loading | `sound/fsndfxload*`, `particle/fparticleload*` | The file reading in `fsndfx.cpp` and `fparticle.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-6) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Animation loading | `anim/fanimload*` | The file reading in `fanim.cpp` and `fcamanim.cpp`, which stay in the build | Built and compared on [all retail files](#step-2b-4) (2026-12-31). Mines 1 runs with it in 32-bit |
 | Level loading | `world/fworldload*` | The reading of visibility data and objects in `fvis.cpp` and `Fworld.cpp`, which stay in the build | Built and compared on [all retail levels](#step-2b-5) (2026-12-31). Mines 1 runs with it in 32-bit |

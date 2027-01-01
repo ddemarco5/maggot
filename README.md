@@ -85,8 +85,9 @@ and shader validator.
 - `Lib/Canine/` - our own engine, next to `Lib/Fang2/`. It has the maths so
   far; see [`FIRST.md`](Lib/Canine/FIRST.md) for small modules to do next
 - `port/` - the port's own code and tools: the DirectX 8-on-9 layer, a
-  shader assembler and validator, crash logging, OpenAL Soft, and the
-  retail-data tools
+  shader assembler and validator, test scenes and a tool that
+  [compares pictures](docs/BUILD.md#comparing-pictures), crash logging,
+  OpenAL Soft, and the retail-data tools
 - `docs/` - the plan, status, build notes and retail data audit
 - `CMakeLists.txt`, `CMakePresets.json` - the build. Each library has its own
   `CMakeLists.txt` listing what is compiled

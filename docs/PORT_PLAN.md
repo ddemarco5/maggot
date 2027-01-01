@@ -455,14 +455,17 @@ the run to frames that do. Change one blend mode on purpose, and the compare too
 **5b: Direct3D out of the shared code.** Everything that both programs share has to compile without a
 Direct3D header. Three parts, which can be reviewed on their own:
 
-- *The structs of meshes, vertex buffers and textures.* They get a neutral header in Canine, with an opaque
-  pointer for what belongs to the renderer. `mesh/fmeshload.cpp`, `Fworld.cpp` and the collision files use that.
+- *The structs of meshes and vertex buffers.* **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5b-1). They have
+  a neutral header in Canine, `mesh/fmeshbuffers.h`, with an opaque pointer to `FRenderMesh`, which each renderer
+  defines for itself. Textures already worked like that: only the renderer knows what is in `FTexData_t`.
 - *Names and calls.* The fill mode and fog colour in `frenderer`, the calls to `fdx8xfm`, `fdx8tex` and `fdx8vb`
   in `fRenderSort.cpp`, and the macros in `Fdraw.cpp` that lead to `fdx8draw_*`.
 - *The build.* The old backend, `fmoviedraw_dx9.cpp` and `dx9shim.cpp` become a library of their own.
   `fdx8.cpp` is split: the list of modules to start stays shared, and the Direct3D state goes.
 
-*Test:* the pictures of 5a don't change, in both builds. A search finds no Direct3D header outside that library.
+*Test:* the pictures of 5a don't change, in both builds. The compiler's records (`*CL.read.1.tlog`, in the
+build folder) show no `d3d9.h` outside that library. A search in the sources isn't enough, because one header
+can bring in another.
 
 <a id="step-5c"></a>
 
