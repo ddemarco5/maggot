@@ -923,6 +923,70 @@ static void _DrawPointSprites( void ) {
 //////////////////////////////////////////////////////////////////////////////////////
 // Scenes with retail data
 
+// The glow around lights: near and far, small, fading, in the size of the level, and with textures. The distance
+// is only what the light is told. All of them are at the same place in depth, so that they fit in the grid.
+static void _DrawGlows( void ) {
+	enum { _DEFAULT, _GRADIENT, _CHECK, _EMPTY };
+	static const struct { f32 fDistance, fScale, fFade; u32 nFlags; f32 fDeltaScale; u32 nTexture; BOOL bHidden; } aGlows[] = {
+		// The default texture, from near to far. The last one is too far away
+		{ 20.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 50.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 90.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 148.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 170.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 110.0f, 0.5f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+
+		// Fading in, hidden and fading out, hidden, and with a size in the level
+		{ 110.0f, 1.0f, 0.2f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 110.0f, 1.0f, 0.6f, 0, 1.0f, _DEFAULT, TRUE },
+		{ 110.0f, 1.0f, 0.0f, 0, 1.0f, _DEFAULT, TRUE },
+		{ 20.0f, 6.0f, 1.0f, FLIGHT_FLAG_CORONA_WORLDSPACE, 0.0f, _DEFAULT, FALSE },
+		{ 60.0f, 4.0f, 1.0f, FLIGHT_FLAG_CORONA_WORLDSPACE, 0.4f, _DEFAULT, FALSE },
+		{ 100.0f, 1.0f, 1.0f, FLIGHT_FLAG_CORONA_WORLDSPACE, 1.0f, _DEFAULT, FALSE },
+
+		// Textures. Two lights with the same one must not have a light with the default one between them: Direct3D
+		// would draw the second with the default one too. That is the original game's mistake, and the game has no such lights.
+		{ 110.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+		{ 110.0f, 1.0f, 1.0f, 0, 1.0f, _GRADIENT, FALSE },
+		{ 110.0f, 1.0f, 1.0f, 0, 1.0f, _GRADIENT, FALSE },
+		{ 110.0f, 1.0f, 1.0f, 0, 1.0f, _CHECK, FALSE },
+		{ 110.0f, 1.0f, 1.0f, 0, 1.0f, _EMPTY, FALSE },
+		{ 110.0f, 1.0f, 1.0f, 0, 1.0f, _DEFAULT, FALSE },
+	};
+	const f32 fZ = 100.0f;
+	const f32 fUnitsPerPixel = 2.0f * fZ * (f32)tan( _pDeepView->fHalfFOVY ) / (f32)FVid_Mode.nPixelsDown;
+	CFTexInst EmptyTex;
+	CFTexInst *const apTextures[4] = { NULL, &_GradientTex, &_CheckTex, &EmptyTex };
+
+	_BeginFlat();
+	_DrawStripes( _GetCell( 0, 1, 1 ), 2.0f );
+	frenderer_Pop();
+
+	_BeginDeep( FRENDERER_DRAW );
+	for( u32 i = 0; i < sizeof( aGlows ) / sizeof( aGlows[0] ); i++ ) {
+		const Cell_t Cell = _GetCell( i, 6, 3 );
+		CFLight Light;
+		Light.InitOmniLight( Cell.fX * fUnitsPerPixel, Cell.fY * fUnitsPerPixel, fZ, 10.0f );
+		Light.SetColor( 1.0f, 0.8f, 0.5f );
+		Light.SetIntensity( 0.9f );
+		Light.m_nFlags |= FLIGHT_FLAG_ENABLE | FLIGHT_FLAG_CORONA | aGlows[i].nFlags;
+		Light.m_fCoronaScale = aGlows[i].fScale;
+		Light.m_fDeltaScale = aGlows[i].fDeltaScale;
+		Light.m_fFade = aGlows[i].fFade;
+		Light.m_pCoronaTex = apTextures[aGlows[i].nTexture];
+
+		// Here is no level to look for something in the way. It is never this light's turn, and so it stays as it is:
+		// 0x40 is for a light that can be seen.
+		Light.m_nRayCastPhase = aGlows[i].bHidden ? 1 : 0x41;
+		Light.RenderCorona( &CFMtx43A::m_IdentityMtx, aGlows[i].fDistance * aGlows[i].fDistance, 0 );
+
+		// A light deletes its texture.
+		Light.m_pCoronaTex = NULL;
+	}
+	frenderer_Pop();
+}
+
+
 static BOOL _LoadText( void ) {
 	return ftext_IsFontLoaded( "tfharialw$" ) || ftext_Load( '1', "tfharialw$" ) != FTEXT_ERROR;
 }
@@ -1112,6 +1176,7 @@ const Scene_t Scenes_aScenes[] = {
 	{ "clears",			FALSE,	_LoadClears,		_DrawClears },
 	{ "rendertarget",	FALSE,	_LoadRenderTarget,	_DrawRenderTarget },
 	{ "pointsprites",	FALSE,	NULL,				_DrawPointSprites },
+	{ "glows",			FALSE,	NULL,				_DrawGlows },
 	{ "text",			TRUE,	_LoadText,			_DrawText },
 	{ "meshes",			TRUE,	_LoadOpaqueMeshes,	_DrawMeshes },
 	{ "meshes_blended",	TRUE,	_LoadOtherMeshes,	_DrawMeshes },

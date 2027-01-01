@@ -8,7 +8,11 @@
 
 #include "fsh.h"
 
+#include <vector>
+
+#include "fclib.h"
 #include "fshadow.h"
+#include "ftex.h"
 #include "fvk.h"
 
 
@@ -23,7 +27,43 @@ namespace {
 
 bool _bFogEnabled;		// The game saves this and sets it again
 
+// For a light without a texture of its own: bright in the middle, and black at the edge of a circle
+constexpr u32 _ATTEN_MAP_SIDE = 256;
+CFTexInst _AttenMap;
+
+bool _MakeAttenMap( void ) {
+	std::vector<u32> Texels( _ATTEN_MAP_SIDE * _ATTEN_MAP_SIDE );
+	for( u32 i = 0; i < Texels.size(); ++i ) {
+		constexpr f32 _UNITS_PER_TEXEL = 2.0f / (f32)( _ATTEN_MAP_SIDE - 1 );
+		const f32 fX = (f32)( i % _ATTEN_MAP_SIDE ) * _UNITS_PER_TEXEL - 1.0f;
+		const f32 fY = (f32)( i / _ATTEN_MAP_SIDE ) * _UNITS_PER_TEXEL - 1.0f;
+		const u32 nLight = 255 - (u32)( FMATH_MIN( 1.0f, fX * fX + fY * fY ) * 255.0f );
+		Texels[i] = nLight * 0x01010101u;
+	}
+
+	FTexInfo_t Info = {};
+	fclib_strncpy( Info.szName, "_attenmap", FDATA_TEXNAME_LEN );
+	Info.nTexFmt = FTEX_FMT_A8R8G8B8;
+	Info.nLodCount = 1;
+	Info.nTexelsAcross = Info.nTexelsDown = _ATTEN_MAP_SIDE;
+	_AttenMap.SetToDefaults();
+	_AttenMap.SetTexDef( ftex_CreateTexture( &Info, Texels.data(), nullptr ) );
+	return _AttenMap.GetTexDef() != nullptr;
+}
+
 }	// namespace
+
+
+// The textures go with the window by themselves, as they are resources.
+BOOL fsh_vk_WindowCreated( void ) {
+	return _MakeAttenMap();
+}
+
+
+// In this renderer, it is a CFTexInst.
+void *fsh_GetAttenMap( void ) {
+	return &_AttenMap;
+}
 
 
 //////////////////////////////////////////////////////////////////////////////////////

@@ -94,7 +94,7 @@ do.
    without sound. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
 
    <a id="renderer"></a>There are two programs because there are two renderers. `ma_win_dx9.exe` has Direct3D 9, and
-   `ma_win.exe` has Vulkan, which [only draws shapes yet](STATUS.md#step-5e-2). Start either one: if the
+   `ma_win.exe` has Vulkan, which [only draws shapes and text yet](STATUS.md#step-5e-3). Start either one: if the
    other one has the renderer to use, it [starts that](STATUS.md#step-5d-4). That is Direct3D 9, unless
    `ma_win.ini` says something else:
 
@@ -199,7 +199,7 @@ A program makes the folder it saves to, but not the ones above it, so `C:\pictur
 ```
 
 `rendertest_vk.exe`, a target of its own, does the same with the Vulkan renderer. It can't draw everything yet.
-[STATUS.md](STATUS.md#step-5e-2) says which scenes have to match.
+[STATUS.md](STATUS.md#step-5e-3) says which scenes have to match.
 
 **The game.** Plays a level without sound and without anyone at the controls, saves pictures, and quits. Mines 1
 takes about 10 seconds.

@@ -17,7 +17,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and [5d, the Vulkan device](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), [the device and the frame](#step-5d-2), [memory and uploads](#step-5d-3), and [the switch](#step-5d-4). Of [5e](PORT_PLAN.md#step-5e): [shapes without textures](#step-5e-1) and [textures](#step-5e-2) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), [5d, the Vulkan device](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), [the device and the frame](#step-5d-2), [memory and uploads](#step-5d-3), and [the switch](#step-5d-4). And [5e](PORT_PLAN.md#step-5e): [shapes without textures](#step-5e-1), [textures](#step-5e-2), and [text and glows](#step-5e-3) |
 
 <a id="step-1-cmake"></a>
 
@@ -1060,7 +1060,7 @@ renderer to use, it starts that and ends.
 
 | Program | Renderer | Name until now |
 |---|---|---|
-| `ma_win.exe` | Vulkan, which [only draws shapes with and without textures yet](#step-5e-2) | `ma_win_vk.exe` |
+| `ma_win.exe` | Vulkan, which [only draws shapes and text yet](#step-5e-3) | `ma_win_vk.exe` |
 | `ma_win_dx9.exe` | Direct3D 9 | `ma_win.exe` |
 
 - **The setting** is `RENDERER` under `[VIDEO]` in `ma_win.ini`. It can be `dx9` or `vulkan`.
@@ -1181,6 +1181,57 @@ What was checked:
 - **Not checked:** the loading screen, which on PC is a movie with text over it, graphics cards of other makers, and the
   two effects that use generated coordinates in the game, which are shockwaves and a shell around a bot.
 
+<a id="step-5e-3"></a>
+
+### Step 5e, part 3: text and the glow around lights (2027-01-01)
+
+**Vulkan draws all text, and the glow around lights.** That was the last part of [5e](PORT_PLAN.md#step-5e). Meshes are
+still missing, so there is no level yet. The rows of the main menu are meshes too, and come with
+[5g](PORT_PLAN.md#step-5g).
+
+- **Text** is in `fdraw_vk.cpp`. The letters go straight to the graphics card. The old code borrows the memory for them
+  from a pool, which other effects share.
+- **The glow** is in `fcorona_vk.cpp`. It fades out when something is between the camera and the light. The numbers are
+  the ones of the original game.
+- **The texture for lights without one of their own** is made in `fsh_vk.cpp`, as before. The spotlights of
+  [5l](PORT_PLAN.md#step-5l) need it too.
+- **Shapes and text have no fog, and never had any.** The original turns off Direct3D's own fog, and only works out a
+  colour for it that nothing uses. The fog in the levels is drawn in another way, in [5j](PORT_PLAN.md#step-5j).
+
+`rendertest` has a new scene, `glows`: near and far lights, fading, a fixed size in the level, and with textures.
+
+| Scene | Against Direct3D 9 |
+|---|---|
+| `glows`, `text` | The same |
+| The scenes of [part 1](#step-5e-1) and [part 2](#step-5e-2) | As before |
+| `lights`, `meshes`, `meshes_blended`, `pointsprites`, `rendertarget` | Need meshes, point sprites or render targets |
+
+The old code was compared with the original source. The move to Direct3D 9 made no mistakes here, so nothing in that
+renderer changed. Two things look like mistakes of the original game itself:
+
+- **The wrong texture for a glow.** If two lights have the same texture, and one without a texture is drawn between
+  them, the second gets the default one too. Vulkan draws the right one, and Direct3D 9 still does it like the original.
+  It can hardly ever show: only one object, `gwdmdetpack`, has a glow without its own texture.
+- **Lights that shine in one direction** compare it with the wrong numbers of the camera to see if they are turned
+  towards it. The GameCube version does the same, so both renderers keep it.
+
+Only mines 2 has glows in the level itself, 36 of them. Three objects have one, and so do some effects that the code
+makes, such as rockets.
+
+What was checked:
+
+- **The scenes:** the Vulkan pictures are the same in 32-bit, 64-bit and 64-bit Debug.
+- **Whether a light can be seen:** in the first 900 frames of mines 2, both renderers decided the same for each light, and
+  faded it by the same amount. That was logged 12,415 times.
+- **The glow in mines 2:** all of them are too far away to show in those frames. With a shorter distance, just for this
+  test, the glow was on its lamp.
+- **Text in mines 2:** the box with "Transmission from Colonel Alloy" is the same as with Direct3D 9, in 5 pictures.
+- **Mines 1 with Vulkan** is the same as after part 2. It has no text or glow in these pictures.
+- **Direct3D 9:** the older scenes and mines 1 are the same as before, in 32-bit and 64-bit.
+- **Validation:** no message in the scenes, in mines 1 and 2, and in the main menu.
+- **Not checked:** the glow of rockets and bots, the text of the pause screen, the loading screen, and graphics cards of
+  other makers.
+
 <a id="screenshots"></a>
 
 ### Screenshots without Intel JPEG (2026-12-31)
@@ -1227,7 +1278,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
 | Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
 | Window and display modes | `window/fwindow*`, `window/fvidmode*` | The window, focus, cursor and mode list in `dx/fdx8vid.cpp`, which keeps the device | Built and [compared](#step-5c) with the old one in the game (2026-12-31) |
-| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Only draws shapes yet, with and without textures](#step-5e-2), in `ma_win.exe` (2027-01-01) |
+| Renderer, for Vulkan | `vk/*`, `movie/fmoviedraw_vk.cpp` | Nothing yet. It will replace the library `render_dx9` | [Only draws shapes, text and glows yet](#step-5e-3), in `ma_win.exe` (2027-01-01) |
 | Movies | `movie/fmovie*` | `fmovie2.h`, `dx/fdx8movie2.cpp` and Bink | Built and [tested](#step-4c) alone and in the game (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 

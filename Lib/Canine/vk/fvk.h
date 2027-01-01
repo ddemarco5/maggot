@@ -36,6 +36,9 @@ extern void ftex_vk_WindowDestroyed( void );
 // Tells fdraw.cpp what the graphics card can do. It ignores any state that isn't in there.
 extern void fdraw_vk_WindowCreated( void );
 
+// Makes the textures that come with the engine.
+extern BOOL fsh_vk_WindowCreated( void );
+
 // Registers the loader for meshes.
 extern BOOL fmesh_vk_ModuleStartup( void );
 extern void fmesh_vk_WindowCreated( void );

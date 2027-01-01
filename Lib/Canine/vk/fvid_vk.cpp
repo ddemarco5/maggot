@@ -74,6 +74,11 @@ void _StopVulkan( void ) {
 }
 
 
+void _TellWindowDestroyed( void ) {
+	fviewport_vk_WindowDestroyed();
+	ftex_vk_WindowDestroyed();
+}
+
 // The modules that need to know about the window, in the order they start.
 bool _TellWindowCreated( void ) {
 	if( !ftex_vk_WindowCreated() ) {
@@ -83,14 +88,13 @@ bool _TellWindowCreated( void ) {
 		ftex_vk_WindowDestroyed();
 		return false;
 	}
+	if( !fsh_vk_WindowCreated() ) {
+		_TellWindowDestroyed();
+		return false;
+	}
 	fdraw_vk_WindowCreated();
 	fmesh_vk_WindowCreated();
 	return true;
-}
-
-void _TellWindowDestroyed( void ) {
-	fviewport_vk_WindowDestroyed();
-	ftex_vk_WindowDestroyed();
 }
 
 

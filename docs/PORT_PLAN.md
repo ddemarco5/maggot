@@ -267,7 +267,7 @@ It [replaced Intel JPEG](STATUS.md#screenshots).
 
 ## Step 5: a Vulkan renderer
 
-**In progress:** 5a to 5d are done, and parts 1 and 2 of 5e. The rendering backend is rewritten for Vulkan, in `Lib/Canine/vk/`, under
+**In progress:** 5a to 5e are done. The rendering backend is rewritten for Vulkan, in `Lib/Canine/vk/`, under
 the [rules for a swap](#canine). It takes 17 pieces. Until the last one, the Direct3D 9 renderer stays
 available, so that every piece can be compared with it.
 
@@ -368,7 +368,8 @@ stay in the build, in a library of their own, and get their deprecation comment 
 | No pipelines | Made when first needed and kept by key. A pipeline cache on disk, plus a list of the ones seen before, makes them during loading. 5p checks for stutter |
 | Texture stages and colour functions of `fdraw` | One shader, whose variants come from **specialization constants**. Only for things with a few possible values, never for colours or sizes |
 | Alpha test | `discard` in the shader. Variants without it keep the early depth test |
-| Linear fog, generated texture coordinates, texture matrices | In the shader. For `fdraw`, the processor calculates the texture coordinates, because it copies those vertices anyway |
+| Generated texture coordinates, texture matrices | In the shader. For `fdraw`, the processor calculates the texture coordinates, because it copies those vertices anyway |
+| Direct3D's own fog | Not needed. The original never turns it on. All fog is the fog pass ([5j](#step-5j)) |
 | Shader constants | One large buffer per frame, and an offset for each draw. Small numbers, such as texture indices, go in push constants |
 | `SetTexture` | All textures are in one big table, and a draw gives their index |
 | Locking a dynamic vertex buffer | The same kind of per-frame buffer |
@@ -520,7 +521,7 @@ runs and quits with nothing drawn.
 
 <a id="step-5e"></a>
 
-**5e: textures, shapes and text.** In three parts, with shapes first, because textures need something to be drawn on:
+**5e: textures, shapes and text. Done** (2027-01-01). In three parts, with shapes first, because textures need something to be drawn on:
 
 1. *Shapes without textures:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5e-1). The first real pipelines,
    viewports and matrices, 12 blend modes, 8 alpha tests, 8 depth tests, and stencil. Lines are one pixel wide: on PC,
@@ -528,7 +529,8 @@ runs and quits with nothing drawn.
 2. *Textures:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5e-2). All formats and mipmaps, filters,
    wrapping, anisotropy, and textures the game writes to. Also the other 10 colour functions, and generated texture
    coordinates. No format has to be converted: the compressed ones are a requirement for the graphics card.
-3. *Text, fog and the glow around lights.*
+3. *Text and the glow around lights:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5e-3). Fog was planned here
+   too, but shapes and text never had any.
 
 *Test:* for part 1, a scene of lines and shapes at each 1/16 of a pixel. It shows whether the half pixel is right, and
 it has to be right here. For part 2, a scene for every format and filter, and a sheet with every colour function against

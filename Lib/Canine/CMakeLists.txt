@@ -91,6 +91,7 @@ set_target_properties(canine PROPERTIES
 # define the same functions.
 add_library(render_vk STATIC
     movie/fmoviedraw_vk.cpp
+    vk/fcorona_vk.cpp
     vk/fdraw_vk.cpp
     vk/fmesh_vk.cpp
     vk/frenderback_vk.cpp

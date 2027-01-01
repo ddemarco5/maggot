@@ -3,7 +3,7 @@
 //
 // The states are only remembered when they are set, and given to the card with each shape.
 //
-// TODO: Text, fog, and the glow around lights (step 5e in docs/PORT_PLAN.md).
+// The engine's fog (frenderer_Fog_Enable) is not for these. The original game never turned it on in Direct3D.
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "fdraw.h"
@@ -11,6 +11,7 @@
 #include "fdata.h"
 #include "frenderback.h"
 #include "frenderer.h"
+#include "ftext.h"
 #include "fvid.h"
 #include "fviewport.h"
 #include "fvk_draw.h"
@@ -224,7 +225,8 @@ u32 _CopyVertices( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, cons
 }
 
 
-void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount ) {
+// With the states as they are now
+void _DrawVertices( FDrawPrimType_e nPrimType, const CFMtx43A &ModelToView, const FVkFrameData_t &Vertices, u32 nVertices ) {
 	// This is the only function without a texture. The one that is set can be old then.
 	Constants_t Constants = {};
 	if( _State.nColorFunc != FDRAW_COLORFUNC_DECAL_AI && !ftex_vk_Get( _State.Texture, &Constants.Texture ) ) {
@@ -245,15 +247,11 @@ void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *
 	Key.anVariant[1] = _State.nColorFunc;
 	const VkPipeline hPipeline = fvk_pipeline_Get( Key );
 
-	CFMtx43A ModelToView;
-	fxfm_vk_GetModelToView( &ModelToView );
 	fviewport_vk_GetToPicture( ModelToView, Constants.aafToPicture );
 	Constants.fDepthBias = _State.fDepthBias;
 	Constants.nAlphaReference = _State.nAlphaReference;
 
-	FVkFrameData_t Vertices;
-	const u32 nVertices = hPipeline ? _CopyVertices( nPrimType, paVertices, paIndices, nCount, ModelToView, &Vertices ) : 0;
-	const VkCommandBuffer hCommands = nVertices ? fvk_frame_BeginDrawing() : VK_NULL_HANDLE;
+	const VkCommandBuffer hCommands = hPipeline ? fvk_frame_BeginDrawing() : VK_NULL_HANDLE;
 	if( !hCommands || !fviewport_vk_Apply( hCommands ) ) {
 		return;
 	}
@@ -273,6 +271,16 @@ void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *
 	vkCmdSetStencilWriteMask( hCommands, VK_STENCIL_FACE_FRONT_AND_BACK, Stencil.writeMask );
 	vkCmdSetStencilReference( hCommands, VK_STENCIL_FACE_FRONT_AND_BACK, Stencil.reference );
 	vkCmdDraw( hCommands, nVertices, 1, 0, 0 );
+}
+
+void _Draw( FDrawPrimType_e nPrimType, const FDrawVtx_t *paVertices, const u16 *paIndices, u32 nCount ) {
+	CFMtx43A ModelToView;
+	fxfm_vk_GetModelToView( &ModelToView );
+	FVkFrameData_t Vertices;
+	const u32 nVertices = _CopyVertices( nPrimType, paVertices, paIndices, nCount, ModelToView, &Vertices );
+	if( nVertices ) {
+		_DrawVertices( nPrimType, ModelToView, Vertices, nVertices );
+	}
 }
 
 }	// namespace
@@ -419,15 +427,52 @@ void fdraw_SetLineWidth( f32 fWidth ) {
 }
 
 
-// The glow around a light
-void fdraw_RenderCorona( const CFMtx43A *pCamera, CFLight *pLight, float fCamDistSq, u32 nFlags, u32 nPhase ) {
-	FVK_NOT_DRAWN_YET();
-}
-
-
+// What ftext.cpp and the renderer share, without a header
+extern FText_FTextPrintfLetter_t *FText_paoPrintfLetters;
+extern void ftext_CalculateLetterCoordinates( FText_FTextPrintfLetter_t *pLetter, f32 *pfUpperLeftX, f32 *pfUpperRightX,
+											  f32 *pfLowerLeftX, f32 *pfLowerRightX, f32 *pfUpperY, f32 *pfLowerY );
 extern void ftext_DrawTexturePageCharacters( FDataFntFile_Font_t *pFont, u32 nTexturePageIdx );
 
-// All letters of this frame that are on one texture of a font
+// All letters of this frame that are on one texture of a font. ftext.cpp has set the other states.
 void ftext_DrawTexturePageCharacters( FDataFntFile_Font_t *pFont, u32 nTexturePageIdx ) {
-	FVK_NOT_DRAWN_YET();
+	constexpr u32 _VERTICES_PER_LETTER = 6;
+	constexpr f32 _Z = 1.0f;
+	const u32 nLetters = pFont->pauTextLengthPerTexturePages[nTexturePageIdx];
+	FVkFrameData_t Vertices;
+	if( !nLetters || !fvk_memory_AllocFrameData( nLetters * _VERTICES_PER_LETTER * sizeof( FVkDrawVtx_t ), sizeof( f32 ), &Vertices ) ) {
+		return;
+	}
+
+	FVkDrawVtx_t *pDest = (FVkDrawVtx_t *)Vertices.pData;
+	u32 nFound = 0;
+	for( u32 i = 0; i < Fang_ConfigDefs.nText_MaxCharsPerFrame && nFound < nLetters; ++i ) {
+		FText_FTextPrintfLetter_t &Letter = FText_paoPrintfLetters[i];
+		if( Letter.hFont != pFont->oHandle || pFont->paoFntLetters[Letter.uFntLetterIdx].uTexurePage != nTexturePageIdx ) {
+			continue;
+		}
+
+		const FDataFntFile_Letter_t &Shape = pFont->paoFntLetters[Letter.uFntLetterIdx];
+		const u32 nColor = (u32)Letter.oColor.nAlpha << 24 | (u32)Letter.oColor.nRed << 16 | (u32)Letter.oColor.nGreen << 8 | Letter.oColor.nBlue;
+		f32 fUpperLeftX, fUpperRightX, fLowerLeftX, fLowerRightX, fUpperY, fLowerY;
+		ftext_CalculateLetterCoordinates( &Letter, &fUpperLeftX, &fUpperRightX, &fLowerLeftX, &fLowerRightX, &fUpperY, &fLowerY );
+		const FVkDrawVtx_t UpperLeft = { fUpperLeftX, fUpperY, _Z, nColor, Shape.fUVUpperLeftX, Shape.fUVUpperLeftY };
+		const FVkDrawVtx_t UpperRight = { fUpperRightX, fUpperY, _Z, nColor, Shape.fUVLowerRightX, Shape.fUVUpperLeftY };
+		const FVkDrawVtx_t LowerLeft = { fLowerLeftX, fLowerY, _Z, nColor, Shape.fUVUpperLeftX, Shape.fUVLowerRightY };
+		const FVkDrawVtx_t LowerRight = { fLowerRightX, fLowerY, _Z, nColor, Shape.fUVLowerRightX, Shape.fUVLowerRightY };
+		*pDest++ = UpperLeft;
+		*pDest++ = UpperRight;
+		*pDest++ = LowerLeft;
+		*pDest++ = UpperRight;
+		*pDest++ = LowerLeft;
+		*pDest++ = LowerRight;
+		++nFound;
+	}
+	if( !nFound ) {
+		return;
+	}
+
+	fdraw_SetTexture( &pFont->paoTexInsts[nTexturePageIdx] );
+	CFMtx43A ModelToView;
+	fxfm_vk_GetModelToView( &ModelToView );
+	_DrawVertices( FDRAW_PRIMTYPE_TRILIST, ModelToView, Vertices, nFound * _VERTICES_PER_LETTER );
 }
