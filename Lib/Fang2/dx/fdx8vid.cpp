@@ -1531,6 +1531,16 @@ BOOL fwindow_HaveFocus( void )
 	return fdx8vid_HaveFocus();
 }
 
+void fwindow_EnableCursor( BOOL bEnable )
+{
+	fdx8vid_EnableCursor( bEnable );
+}
+
+BOOL fwindow_ClientToRenderPixels( s32 nClientX, s32 nClientY, f32 *pfX, f32 *pfY )
+{
+	return fdx8vid_ClientToRenderPixels( nClientX, nClientY, pfX, pfY );
+}
+
 
 //
 //

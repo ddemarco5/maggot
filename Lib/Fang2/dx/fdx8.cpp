@@ -32,63 +32,9 @@
 #include "fsh.h"
 #include "fdx8vb.h"
 
-#include "fsysinfo.h"
 #include "fmath.h"
-#include "fperf.h"
-#include "fres.h"
-#include "fresload.h"
-#include "fcolor.h"
-#include "fcpu.h"
-#include "ftimer.h"
-#include "fboxfilter.h"
-#include "fviewport.h"
-#include "frenderer.h"
-#include "fdraw.h"
-#include "fmesh.h"
-#include "fworld.h"
-#include "fanim.h"
-#include "fcamanim.h"
-#include "ftext.h"
-#include "ffile.h"
-#include "fcoll.h"
-#include "fpad.h"
-#include "fpadio.h"
-//#include "fdev.h"
 #include "fpsprite.h"
-#include "fshadow.h"
-#include "fsound.h"
-#include "faudio.h"
-#include "fstorage.h"
-#include "FScriptSystem.h"
-#include "FMotionObj.h"
-#include "fforce.h"
-#include "fcamera.h"
-#include "fstringtable.h"
-#include "fgamedata.h"
-#include "fsndfx.h"
-#include "fparticle.h"
-#include "fRenderSort.h"
-#include "famem.h"
-#include "fwire.h"
-#include "fverlet.h"
-#include "smoketrail.h"
-#include "fdebris.h"
-#include "fmovie2.h"
-#include "fliquid.h"
-#include "fexception.h"
-#include "fvtxpool.h"
-#include "fexplosion.h"
-#include "FCheckPoint.h"
-#include "falignedpool.h"
-#include "flightpool.h"
-#include "flightgroup.h"
-#include "fdatastreaming.h"
-#include "fdecal.h"
-
-// !!Nate
-#if !defined(_FANGDEF_PRODUCTION_BUILD) && defined(_FANGDEF_PLATFORM_XB)
-#include "fserver.h"
-#endif
+#include "frenderback.h"	// PC port
 
 IDirect3D8			*FDX8_pD3D;
 IDirect3DDevice8	*FDX8_pDev;
@@ -153,88 +99,23 @@ typedef BOOL _ModuleStartupFcn( void );
 typedef void _ModuleShutdownFcn( void );
 
 
-static BOOL _bStartedUp;
-
-
+// PC port: the modules of this renderer. The shared ones are in fmodules.cpp, which starts
+// these after fmesh. The window calls them in this order too.
 static const struct {
 	_ModuleStartupFcn *pFcnStartup;
 	_ModuleShutdownFcn *pFcnShutdown;
 } _aModuleArray[] = {
 	// IMPORTANT: These are in a very specific order. Rearrange at your own risk!
 
-	fres_ModuleStartup,				fres_ModuleShutdown,
-	famem_ModuleStartup,			famem_ModuleShutdown,
-	CFStringTable::ModuleStartup,	CFStringTable::ModuleShutdown,
-	smoketrail_InitSystem,			smoketrail_UninitSystem,
-	CFDebrisDef::ModuleStartup,		CFDebrisDef::ModuleShutdown,
-	CFDebrisMeshSet::ModuleStartup,	CFDebrisMeshSet::ModuleShutdown,
-	CFDebrisGroup::ModuleStartup,	CFDebrisGroup::ModuleShutdown,
-	fsysinfo_ModuleStartup,			fsysinfo_ModuleShutdown,
-	fmath_ModuleStartup,			fmath_ModuleShutdown,
-	fboxfilter_ModuleStartup,		fboxfilter_ModuleShutdown,
-	fcpu_ModuleStartup,				fcpu_ModuleShutdown,
-	ftimer_ModuleStartup,			ftimer_ModuleShutdown,
-	ffile_ModuleStartup,			ffile_ModuleShutdown,
-	fresload_ModuleStartup,			fresload_ModuleShutdown,
-	CFSoundGroup::ModuleStartup,	CFSoundGroup::ModuleShutdown,
-	fgamedata_ModuleStartup,		fgamedata_ModuleShutdown,
-	faudio_ModuleStartup,			faudio_ModuleShutdown,
-	fvid_ModuleStartup,				fvid_ModuleShutdown,
-	fperf_ModuleStartup,			fperf_ModuleShutdown,
-	fcolor_ModuleStartup,			fcolor_ModuleShutdown,
-	ftex_ModuleStartup,				ftex_ModuleShutdown,
-	fviewport_ModuleStartup,		fviewport_ModuleShutdown,
 	fdx8viewport_ModuleStartup,		fdx8viewport_ModuleShutdown,
-	frenderer_ModuleStartup,		frenderer_ModuleShutdown,
-	fxfm_ModuleStartup,				fxfm_ModuleShutdown,
 	fdx8xfm_ModuleStartup,			fdx8xfm_ModuleShutdown,
 	fdx8vb_ModuleStartup,			fdx8vb_ModuleShutdown,
 	fsh_ModuleStartup,				fsh_ModuleShutdown,
-	fdraw_ModuleStartup,			fdraw_ModuleShutdown,
-	fvtxpool_ModuleStartup,			fvtxpool_ModuleShutdown,
 	fdx8draw_ModuleStartup,			fdx8draw_ModuleShutdown,
 	fdx8load_ModuleStartup,			fdx8load_ModuleShutdown,
-	fmesh_ModuleStartup,			fmesh_ModuleShutdown,
 	fdx8mesh_ModuleStartup,			fdx8mesh_ModuleShutdown,
 	fpsprite_ModuleStartup,			fpsprite_ModuleShutdown,
-	fworld_ModuleStartup,			fworld_ModuleShutdown,
-	CFLightPool::ModuleStartup,		CFLightPool::ModuleShutdown,
-	CFLightGroupMgr::ModuleStartup,	CFLightGroupMgr::ModuleShutdown,
-	fanim_ModuleStartup,			fanim_ModuleShutdown,
-	fcamanim_ModuleStartup,			fcamanim_ModuleShutdown,
-	fcoll_ModuleStartup,			fcoll_ModuleShutdown,
-//	fdev_ModuleStartup,				fdev_ModuleShutdown,
-	floop_ModuleStartup,			floop_ModuleShutdown,
-	fpad_ModuleStartup,				fpad_ModuleShutdown,
-	fpadio_ModuleStartup,			fpadio_ModuleShutdown,
-	fforce_ModuleStartup,			fforce_ModuleShutdown,
-	fmovie2_ModuleStartup,			fmovie2_ModuleShutdown,
-	//Shadow stuff here.
-	fshadow_ModuleStartup,			fshadow_ModuleShutdown,
 	fdx8shadow_ModuleStartup,		fdx8shadow_ModuleShutdown,
-	ftext_ModuleStartup,			ftext_ModuleShutdown,
-	CFStreamMgr::ModuleStartup,		CFStreamMgr::ModuleShutdown,
-	fexception_ModuleStartup,		fexception_ModuleShutdown,
-	fstorage_ModuleStartup,			fstorage_ModuleShutdown,
-	CFScriptSystem::ModuleStartup,	CFScriptSystem::ModuleShutdown,
-//	CFScalarObj::ModuleStartup,		CFScalarObj::ModuleShutdown,
-	CFMotionObj::ModuleStartup,		CFMotionObj::ModuleShutdown,
-	fcamera_ModuleStartup,			fcamera_ModuleShutdown,
-	fsndfx_ModuleStartup,			fsndfx_ModuleShutdown,
-	fparticle_ModuleStartup,		fparticle_ModuleShutdown,
-	frs_ModuleStartup,				frs_ModuleShutdown,
-	CFWire::ModuleStartup,			CFWire::ModuleShutdown,
-	CFVerlet::ModuleStartup,		CFVerlet::ModuleShutdown,
-	fliquid_ModuleStartup,			fliquid_ModuleShutdown,
-	fexplosion_ModuleStartup,		fexplosion_ModuleShutdown,
-	CFDecal::ModuleStartup,			CFDecal::ModuleShutdown,
-	CFCheckPoint::ModuleStartup,	CFCheckPoint::ModuleShutdown,
-	falignedpool_ModuleStartup,		falignedpool_ModuleShutdown,
-
-// !!Nate
-#if !defined(_FANGDEF_PRODUCTION_BUILD) && defined(_FANGDEF_PLATFORM_XB)
-	fserver_ModuleStartup,			fserver_ModuleShutdown,
-#endif
 
 	NULL,							NULL
 };
@@ -246,28 +127,11 @@ static void _ClearStateMemory( void );
 
 
 
-BOOL fdx8_Startup( void ) {
+BOOL frenderback_ModuleStartup( void ) {
 	s32 i;
-
-	FASSERT( !_bStartedUp );
 
 	_ClearVariables();
 	_ClearStateMemory();
-
-#if FANG_PLATFORM_XB
-	////
-	//
-	XDEVICE_PREALLOC_TYPE aoInitDeviceType[] =
-	{
-		{ XDEVICE_TYPE_GAMEPAD,			FPADIO_MAX_DEVICES },
-		{ XDEVICE_TYPE_MEMORY_UNIT,		8 }
-	};
-	XInitDevices( sizeof( aoInitDeviceType ) / sizeof( XDEVICE_PREALLOC_TYPE ), aoInitDeviceType );
-// Normaly we should wait for the devices to become available before continuing.
-// Sleep( 500 );
-	//
-	////
-#endif
 
 	for( i=0; _aModuleArray[i].pFcnStartup; i++ ) {
 		if( _aModuleArray[i].pFcnStartup() == FALSE ) {
@@ -278,15 +142,11 @@ BOOL fdx8_Startup( void ) {
 		}
 	}
 
-	_bStartedUp = TRUE;
-
 	return TRUE;
 }
 
-void fdx8_Shutdown( void ) {
+void frenderback_ModuleShutdown( void ) {
 	s32 i;
-
-	FASSERT( _bStartedUp );
 
 	for( i=0; _aModuleArray[i].pFcnStartup; i++ );
 
@@ -296,8 +156,12 @@ void fdx8_Shutdown( void ) {
 
 	_ClearVariables();
 	_ClearStateMemory();
+}
 
-	_bStartedUp = FALSE;
+
+// PC port
+void frenderback_ResetState( void ) {
+	fdx8_InitD3DState();
 }
 
 

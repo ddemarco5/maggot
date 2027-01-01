@@ -37,7 +37,8 @@
 #endif
 
 #if FANG_PLATFORM_DX
-	#include "dx/fdx8.h"
+	#include "fmodules.h"	// PC port: was dx/fdx8.h
+	#include <windows.h>	// PC port: came with fdx8.h
 	#include <signal.h>
 	#include <stdio.h>
 #elif FANG_PLATFORM_PS2
@@ -248,7 +249,7 @@ BOOL fang_Startup( void ) {
 	FASSERT( !_bStartedUp );
 
 	#if FANG_PLATFORM_DX
-		if( !fdx8_Startup() ) {
+		if( !fmodules_Startup() ) {
 			return FALSE;
 		}
 	#elif FANG_PLATFORM_PS2
@@ -280,7 +281,7 @@ void fang_Shutdown( void ) {
 	fres_ReleaseFrame( _ResFrame );
 
 	#if FANG_PLATFORM_DX
-		fdx8_Shutdown();
+		fmodules_Shutdown();
 	#elif FANG_PLATFORM_PS2
 		fps2_Shutdown();
 	#elif FANG_PLATFORM_GC

@@ -99,7 +99,7 @@ they are rewritten.
   the pivot a drop-in still has to share names, parameters and type layouts.
 - **Same observable behaviour.** Same results, same retail data, same
   `ModuleStartup`/`ModuleShutdown` pair, since the startup table in
-  `Lib/Fang2/dx/fdx8.cpp` calls them by name and in order.
+  `Lib/Fang2/fmodules.cpp` calls them by name and in order.
 - **C++23 inside, C++14 at the edge.** Canine's `.cpp` files are written in
   C++23. Headers that Fang2 or the game include stay valid C++14, because that
   code still builds as C++14.
@@ -452,8 +452,8 @@ the run to frames that do. Change one blend mode on purpose, and the compare too
 
 <a id="step-5b"></a>
 
-**5b: Direct3D out of the shared code.** Everything that both programs share has to compile without a
-Direct3D header. Three parts, which can be reviewed on their own:
+**5b: Direct3D out of the shared code. Done** (2026-12-31). Everything that both programs share has
+to compile without a Direct3D header. Three parts, which can be reviewed on their own:
 
 - *The structs of meshes and vertex buffers.* **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5b-1). They have
   a neutral header in Canine, `mesh/fmeshbuffers.h`, with an opaque pointer to `FRenderMesh`, which each renderer
@@ -461,13 +461,9 @@ Direct3D header. Three parts, which can be reviewed on their own:
 - *Names and calls.* **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5b-2). What the shared code calls in a
   renderer, and had no header for, is in `render/frenderback.h` in Canine. The game asks `window/fwindow.h` for the
   window handle and the focus.
-- *The build.* The old backend, `fmoviedraw_dx9.cpp` and `dx9shim.cpp` become a library of their own.
-  `fdx8.cpp` is split: the list of modules to start stays shared, and the Direct3D state goes. `fang.cpp` calls it,
-  and is the last shared file outside `dx/` that reads a Direct3D header.
-  Some files in `dx/` aren't part of the renderer and stay shared: sound, pads, keyboard and mouse, files, storage,
-  the timer, system info and mesh collisions. Five of them include `fdx8.h` and need nothing from it but a macro.
-  The keyboard and mouse need the cursor functions of `fdx8vid.h` too, which go to `fwindow.h`. The crash screen
-  (`fxbexception.cpp`) resets the Direct3D state before it draws, which needs a function in `frenderback.h`.
+- *The build.* **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5b-3). The old renderer, `fmoviedraw_dx9.cpp`
+  and `dx9shim.cpp` are a library of their own, `render_dx9`. The list of modules to start moved from `fdx8.cpp` to
+  `fmodules.cpp`, which is shared. Each renderer starts its own modules.
 
 *Test:* the pictures of 5a don't change, in both builds. The compiler's records (`*CL.read.1.tlog`, in the
 build folder) show no `d3d9.h` outside that library. A search in the sources isn't enough, because one header
@@ -483,7 +479,7 @@ and controllers, which need the window handle.
 
 <a id="step-5d"></a>
 
-**5d: device, frame and switch.** In `Lib/Canine/vk/`: start Vulkan and pick a GPU, memory, the swap chain, two
+**5d: device, frame and switch.** A library beside `render_dx9`, in `Lib/Canine/vk/`: start Vulkan and pick a GPU, memory, the swap chain, two
 frames in flight, the per-frame buffers, uploads, clearing, and reading the picture back for screenshots. All
 other functions of the interface draw nothing. Then the second program and the switch. A PC without Vulkan 1.3
 gets a clear message that names the setting.

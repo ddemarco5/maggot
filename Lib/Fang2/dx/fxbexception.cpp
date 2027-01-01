@@ -24,7 +24,10 @@
 #include "ffile.h"
 #include "fclib.h"
 #include "fvid.h"
-#include "fdx8.h"
+#if FANG_PLATFORM_XB
+	#include "fdx8.h"
+#endif
+#include "frenderback.h"	// PC port
 #include "fviewport.h"
 #include "fexception.h"
 
@@ -478,7 +481,7 @@ long _fexception_Handler( struct _EXCEPTION_POINTERS *pExceptionInfo )
 		fvid_End();
 	}
 
-	fdx8_InitD3DState();
+	frenderback_ResetState();	// PC port: was fdx8_InitD3DState
 	while(1)
 	{
 		fvid_Swap();

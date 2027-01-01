@@ -6,8 +6,8 @@
 // game runs without audio.
 //////////////////////////////////////////////////////////////////////////////////////
 
+#include <windows.h>	// PC port: came with fdx8.h
 #include "fang.h"
-#include "fdx8.h"
 #include "fclib.h"
 #include "fdx8openal.h"
 

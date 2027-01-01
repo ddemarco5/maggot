@@ -10,7 +10,7 @@
 #include "fclib.h"
 #include "fpadio.h"
 #include "fkbm.h"
-#include "fdx8vid.h"
+#include "fwindow.h"
 #include "fvid.h"
 #include "ftext.h"	// PC port: menu pointer drawing
 
@@ -185,7 +185,7 @@ static BOOL _IsMenuPointerActive( void ) {
 }
 
 static BOOL _SamplePointer( f32 *pfX, f32 *pfY ) {
-	HWND hWnd = FVid_bOnline ? fdx8vid_GetWindowHandle() : NULL;
+	HWND hWnd = FVid_bOnline ? (HWND)fwindow_GetHandle() : NULL;
 	POINT oPoint;
 	RECT oClient;
 	if( !hWnd || !_IsOurWindowForeground() || !GetCursorPos( &oPoint ) || !ScreenToClient( hWnd, &oPoint ) ||
@@ -195,7 +195,7 @@ static BOOL _SamplePointer( f32 *pfX, f32 *pfY ) {
 	if( oPoint.x < 0 || oPoint.y < 0 || oPoint.x >= oClient.right || oPoint.y >= oClient.bottom ) {
 		return FALSE;
 	}
-	return fdx8vid_ClientToRenderPixels( oPoint.x, oPoint.y, pfX, pfY );
+	return fwindow_ClientToRenderPixels( oPoint.x, oPoint.y, pfX, pfY );
 }
 
 // ftext draw hook: the pointer follows the mouse every rendered frame.
@@ -602,7 +602,7 @@ void fkbm_BeginFrame( void ) {
 	_bCaptureRequested = FALSE;
 
 	if( bWant ) {
-		HWND hWnd = fdx8vid_GetWindowHandle();
+		HWND hWnd = (HWND)fwindow_GetHandle();
 		RECT oRect;
 		if( hWnd && GetClientRect( hWnd, &oRect ) ) {
 			POINT oTL = { oRect.left, oRect.top }, oBR = { oRect.right, oRect.bottom };
@@ -612,7 +612,7 @@ void fkbm_BeginFrame( void ) {
 			ClipCursor( &oScreen );
 		}
 		if( !_bCaptured ) {
-			fdx8vid_EnableCursor( FALSE );
+			fwindow_EnableCursor( FALSE );
 			_bCaptured = TRUE;
 		}
 	} else if( _bCaptured ) {
@@ -626,7 +626,7 @@ void fkbm_BeginFrame( void ) {
 	if( FVid_bOnline ) {
 		s32 nShow = ( !_bCaptured && !_IsMenuPointerActive() && ( FVid_Mode.nFlags & FVID_MODEFLAG_WINDOWED ) ) ? 1 : 0;
 		if( nShow != _nOSCursorShown ) {
-			fdx8vid_EnableCursor( nShow );
+			fwindow_EnableCursor( nShow );
 			_nOSCursorShown = nShow;
 		}
 	}

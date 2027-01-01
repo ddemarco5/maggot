@@ -25,12 +25,14 @@
 #include <xinput.h>
 
 #include "fang.h"
-#include "fdx8.h"
 #include "fmath.h"
 #include "fres.h"
 #include "fclib.h"
 #include "fpadio.h"
 #include "fkbm.h"
+
+// PC port: was in fdx8.h, which has all of Direct3D. DirectInput needs only this.
+#define FDX8_SAFE_RELEASE(p)	{ if(p) { (p)->Release(); (p)=NULL; } }
 
 
 

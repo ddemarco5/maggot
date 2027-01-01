@@ -43,9 +43,9 @@ set(CANINE_SOURCES
     script/fscripthandle.cpp
     script/fscriptvm.cpp
 
-    # Movies
+    # Movies. What draws them is in the renderer: fmoviedraw_dx9.cpp is built with render_dx9
+    # (Lib/Fang2/CMakeLists.txt).
     movie/fmovie2.cpp
-    movie/fmoviedraw_dx9.cpp
     movie/fmoviefile.cpp
     movie/fmoviesound.cpp
 )

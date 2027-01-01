@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), and two of three parts of [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), and [names and calls](#step-5b-2) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), and [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3) |
 
 <a id="step-1-cmake"></a>
 
@@ -817,6 +817,42 @@ What was checked:
   `fang.cpp`, the shim and the movie drawing.
 - **Not checked:** switching away from the game and back. The two functions for the focus and the handle only pass
   on what the old ones return.
+
+<a id="step-5b-3"></a>
+
+### Step 5b, part 3: the old renderer in its own library (2026-12-31)
+
+**Which renderer a program has now depends only on the library it links.** `render_dx9` has all of the Direct3D 9
+renderer: 13 files of `Lib/Fang2/dx/`, `fmoviedraw_dx9.cpp` and `dx9shim.cpp`. The Vulkan renderer will be a second
+library like it.
+
+| What | Where it is now |
+|---|---|
+| The list of modules to start | New file `Lib/Fang2/fmodules.cpp`, from `dx/fdx8.cpp`. It's shared |
+| The renderer's own modules | `dx/fdx8.cpp` starts nine of them, in the order they had. The shared list calls that once, through `frenderback.h` |
+| State of Direct3D | Still in `dx/fdx8.cpp` |
+| Mouse cursor | The keyboard and mouse code asks `fwindow.h`, instead of `fdx8vid.h` |
+| Crash screen | Resets the renderer through `frenderback.h`. It's an Xbox screen, and the PC doesn't use it |
+| `sas_user.h` | Moved from `port/dx9shim/` to `Lib/Fang2/`, because the game and the engine include it, and it has nothing to do with Direct3D |
+
+- **The start order changed a little.** The renderer's modules now start together, after `fmesh`. Before, shared
+  ones came between them. The window still calls them in the same order, which is what matters: the shaders, for
+  example, need the viewports first.
+- **The stand-in headers for DirectX 8** are now visible to `render_dx9` only. If shared code includes one, it doesn't
+  compile.
+- **What Vulkan has to define** is known: the engine and the game use 147 functions and variables of `render_dx9`,
+  from the linker's symbols in 64-bit Release. None has a Direct3D name.
+
+What was checked:
+
+- **The pictures of 5a:** all 13 scenes, and mines 1 at frames 1, 2, 60, 300, 600 and 1800, are identical in 32-bit
+  and 64-bit Release.
+- **64-bit Debug:** the scenes, and mines 1 at frames 60 and 600, are the same as in Debug before. No asserts.
+- **A normal start** of the 64-bit game gets to mines 1, with sound, pads and the key bindings.
+- **Who reads `d3d9.h`**, from the compiler's records: only `render_dx9`, in both widths. MFC reads
+  `d3d9types.h` and Direct3D 10 headers by itself, so those show up for the launcher and two engine files.
+- **Not checked:** the mouse in menus and in play, and switching away from the game and back. The new functions
+  only pass on what the old ones return. [5c](PORT_PLAN.md#step-5c) tests all of this.
 
 <a id="screenshots"></a>
 

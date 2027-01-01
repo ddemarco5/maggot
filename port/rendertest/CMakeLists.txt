@@ -17,7 +17,7 @@ add_executable(rendertest EXCLUDE_FROM_ALL
     ${PROJECT_SOURCE_DIR}/port/crashlog/crashlog.cpp)
 target_include_directories(rendertest PRIVATE ${GAME_WIN_DIR})
 target_include_directories(rendertest SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/port/stb)
-target_link_libraries(rendertest PRIVATE maggot_settings fang2win pawn delayimp)
+target_link_libraries(rendertest PRIVATE maggot_settings fang2win render_dx9 pawn delayimp)
 set_target_properties(rendertest PROPERTIES
     CXX_STANDARD 14
     CXX_STANDARD_REQUIRED ON

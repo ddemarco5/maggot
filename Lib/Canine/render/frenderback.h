@@ -13,6 +13,15 @@
 #include "fdraw.h"
 
 
+// Starts and stops the modules that only the renderer knows, and fsh and fpsprite, which are
+// in the renderer too. fmodules.cpp starts fvid and ftex itself, because it needs them sooner.
+extern BOOL frenderback_ModuleStartup( void );
+extern void frenderback_ModuleShutdown( void );
+
+// Puts the graphics card in a known state, whatever was being drawn. For the crash screen.
+extern void frenderback_ResetState( void );
+
+
 // The states of fdraw. Fdraw.cpp remembers them, and only calls these when one changes.
 // The values mean the same as for the function in fdraw.h with the same name.
 // _Open is called before fdraw is used, and _Close when something else draws.

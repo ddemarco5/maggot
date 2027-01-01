@@ -48,6 +48,7 @@ set(FANG2_SOURCES
     Fmesh.cpp
     fmesh_coll.cpp
     fmeshpool.cpp
+    fmodules.cpp
     fmotion.cpp
     FMotionObj.cpp
     FMulPath1.cpp
@@ -105,35 +106,44 @@ set(FANG2_SOURCES
     smoketrail.cpp
 )
 
-# DirectX and Windows
+# Windows
 set(FANG2_WIN_SOURCES
-    dx/fdx8.cpp
     dx/fDX8AMem.cpp
     dx/fdx8anim.cpp
     dx/fdx8audio.cpp
     dx/fdx8openal.cpp
-    dx/fdx8draw.cpp
     dx/fdx8file.cpp
     dx/fxbforce.cpp
-    dx/fdx8load.cpp
     dx/fdx8loop.cpp
-    dx/fdx8mesh.cpp
     dx/fdx8mesh_coll.cpp
     dx/fdx8padio.cpp
+    dx/fdx8storage.cpp
+    dx/fdx8sysinfo.cpp
+    dx/fdx8timer.cpp
+    dx/fxbexception.cpp
+    dx/fdx8kbm.cpp
+)
+
+# The Direct3D 9 renderer, a library of its own (render_dx9, below). Nothing above may include a
+# Direct3D header, because those files are shared with the Vulkan renderer. What they call in a
+# renderer is in headers without Direct3D, like fvid.h and Canine's render/frenderback.h.
+#
+# TODO: Goes when Vulkan can do everything this one does (step 5q in docs/PORT_PLAN.md).
+set(RENDER_DX9_SOURCES
+    dx/fdx8.cpp
+    dx/fdx8draw.cpp
+    dx/fdx8load.cpp
+    dx/fdx8mesh.cpp
     dx/fdx8psprite.cpp
     dx/fdx8sh.cpp
     dx/fdx8shadow.cpp
-    dx/fdx8storage.cpp
-    dx/fdx8sysinfo.cpp
     dx/fdx8tex.cpp
     dx/fdx8text.cpp
-    dx/fdx8timer.cpp
     dx/fdx8vb.cpp
     dx/fdx8vid.cpp
     dx/fdx8viewport.cpp
     dx/fdx8xfm.cpp
-    dx/fxbexception.cpp
-    dx/fdx8kbm.cpp
+    ${PROJECT_SOURCE_DIR}/Lib/Canine/movie/fmoviedraw_dx9.cpp
     ${PROJECT_SOURCE_DIR}/port/dx9shim/dx9shim.cpp
 )
 
@@ -150,15 +160,25 @@ set_target_properties(fang2win PROPERTIES
 
 if(WIN32)
     target_sources(fang2win PRIVATE ${FANG2_WIN_SOURCES})
-    target_include_directories(fang2win
-        PUBLIC  ${PROJECT_SOURCE_DIR}/port/dx9shim)     # stands in for the DX8 SDK headers
 
     # fdx8loop.cpp and fdx8padio.cpp include MFC headers.
     target_compile_definitions(fang2win PRIVATE _AFXDLL)
 
     target_link_libraries(fang2win PRIVATE
         OpenAL::OpenAL
-        d3d9 dinput8 dxguid winmm ws2_32)
+        dinput8 dxguid winmm ws2_32)
+
+    # The engine and the renderer call each other, so a program links both. Which renderer it links
+    # is what makes it the Direct3D 9 program.
+    add_library(render_dx9 STATIC ${RENDER_DX9_SOURCES})
+    target_include_directories(render_dx9
+        PRIVATE ${PROJECT_SOURCE_DIR}/port/dx9shim)     # stands in for the DX8 SDK headers
+    target_link_libraries(render_dx9 PRIVATE maggot_settings fang2win d3d9)
+    set_target_properties(render_dx9 PROPERTIES
+        CXX_STANDARD 14
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+        VS_JUST_MY_CODE_DEBUGGING $<CONFIG:Debug>)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -204,8 +224,8 @@ if(WIN32)
     fang2_add_shader(${SHADER_SRC_DIR}/fdxsh_psprite.vsh win/fdxsh_psprite.cvs VertexShader)
 
     add_custom_target(fang2_shaders DEPENDS ${SHADER_OUTPUTS})
-    add_dependencies(fang2win fang2_shaders)
-    target_include_directories(fang2win PRIVATE ${SHADER_OUT_DIR})
+    add_dependencies(render_dx9 fang2_shaders)
+    target_include_directories(render_dx9 PRIVATE ${SHADER_OUT_DIR})
 
     # Run after editing a shader: the game does not report one that Direct3D
     # rejects.

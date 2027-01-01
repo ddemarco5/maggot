@@ -212,7 +212,8 @@ three programs return 0 if all is well, so a script can use them.
 - `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\pawn\`, `port\shasm\`,
   `port\scriptconv\`, `port\picdiff\`, `port\rendertest\` - one `CMakeLists.txt` each. To add or remove a source
   file, edit the list in the one it belongs to.
-  Windows-only sources are in a list of their own
+  Windows-only sources are in a list of their own, and so is the Direct3D 9 renderer: the library `render_dx9`,
+  in `Lib\Fang2\CMakeLists.txt`
 - `CMakePresets.json` - the commands above
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until [step 5](PORT_PLAN.md#step-5)
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)

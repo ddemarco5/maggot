@@ -294,7 +294,7 @@ set(MA_WIN_SOURCES
 add_executable(ma_win WIN32 ${MA_SOURCES} ${MA_WIN_SOURCES})
 
 target_include_directories(ma_win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ma_win PRIVATE maggot_settings fang2win pawn)
+target_link_libraries(ma_win PRIVATE maggot_settings fang2win render_dx9 pawn)
 
 # The game reads the converted scripts from data/scripts beside it. Without the retail data
 # this target doesn't exist, and levels run without scripts.

@@ -84,8 +84,6 @@ extern const D3DMATRIX		FDX8_MatrixIdentity;
 	extern char				FDX8_szXBEName[ MAX_PATH+1 ];
 #endif
 
-extern BOOL fdx8_Startup( void );
-extern void fdx8_Shutdown( void );
 extern void fdx8_InitD3DState( void );
 
 
