@@ -112,5 +112,5 @@ the Pentium-era CPU types and cache details are gone.
 
 ## Leave for later
 
-The script VM ([Pawn](../../docs/PORT_PLAN.md#pawn)), the data loaders,
-movies and sound all belong in Canine too, but none of them is an easy start.
+The script VM ([Pawn](../../docs/PORT_PLAN.md#pawn)), the data loaders
+and sound all belong in Canine too, but none of them is an easy start.

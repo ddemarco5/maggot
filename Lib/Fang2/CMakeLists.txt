@@ -137,14 +137,6 @@ set(FANG2_WIN_SOURCES
     ${PROJECT_SOURCE_DIR}/port/dx9shim/dx9shim.cpp
 )
 
-# Bink, which plays the movies, only exists as 32-bit. A 64-bit build has none
-# until Canine plays them with FFmpeg.
-if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-    list(APPEND FANG2_WIN_SOURCES dx/fdx8movie2.cpp)
-else()
-    list(APPEND FANG2_WIN_SOURCES dx/fdx8movie2_none.cpp)
-endif()
-
 add_library(fang2win STATIC ${FANG2_SOURCES})
 
 target_include_directories(fang2win PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -159,8 +151,7 @@ set_target_properties(fang2win PROPERTIES
 if(WIN32)
     target_sources(fang2win PRIVATE ${FANG2_WIN_SOURCES})
     target_include_directories(fang2win
-        PUBLIC  ${PROJECT_SOURCE_DIR}/port/dx9shim      # stands in for the DX8 SDK headers
-        PRIVATE ${PROJECT_SOURCE_DIR}/Lib/Bink)
+        PUBLIC  ${PROJECT_SOURCE_DIR}/port/dx9shim)     # stands in for the DX8 SDK headers
 
     # fdx8loop.cpp and fdx8padio.cpp include MFC headers.
     target_compile_definitions(fang2win PRIVATE _AFXDLL)
@@ -168,9 +159,6 @@ if(WIN32)
     target_link_libraries(fang2win PRIVATE
         OpenAL::OpenAL
         d3d9 dinput8 dxguid winmm dsound msacm32 ws2_32)
-    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-        target_link_libraries(fang2win PRIVATE ${PROJECT_SOURCE_DIR}/Lib/Bink/binkw32.lib)
-    endif()
 endif()
 
 # ---------------------------------------------------------------------------

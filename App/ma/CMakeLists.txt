@@ -322,12 +322,24 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
     # build saves TGA screenshots instead.
     target_link_directories(ma_win PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/win)
 
-    # Bink and Intel JPEG carry no SAFESEH data.
+    # Intel JPEG carries no SAFESEH data.
     target_link_options(ma_win PRIVATE /SAFESEH:NO)
 endif()
 
-# Runtime files that go beside the executable: OpenAL Soft (sound), Bink (movies, 32-bit
-# only) and the port's own art.
+# FFmpeg (movies) isn't one of the files below: it has to be installed on the player's computer. Its
+# DLLs are loaded when they are first used. Otherwise Windows wouldn't start the game without them,
+# and the game couldn't say what it needs (see fmovie2_GetProblem).
+target_link_libraries(ma_win PRIVATE delayimp)
+target_link_options(ma_win PRIVATE
+    /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avcodec>
+    /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avformat>
+    /DELAYLOAD:$<TARGET_FILE_NAME:FFmpeg::avutil>)
+# Visual Studio runs the game with the FFmpeg it was built with.
+set_target_properties(ma_win PROPERTIES
+    VS_DEBUGGER_ENVIRONMENT "PATH=${FFmpeg_BIN_DIR};%PATH%")
+
+# Runtime files that go beside the executable: OpenAL Soft (sound) and the port's own
+# art.
 #
 # fdx8openal.cpp loads OpenAL at run time, as soft_oal.dll. Under its usual name, OpenAL32.dll,
 # it could get another one that is installed in Windows.
@@ -338,14 +350,6 @@ add_custom_command(TARGET ma_win POST_BUILD
         $<TARGET_FILE_DIR:ma_win>/soft_oal.dll
     COMMENT "Staging soft_oal.dll"
     VERBATIM)
-if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-    add_custom_command(TARGET ma_win POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${PROJECT_SOURCE_DIR}/App/pasm2/binkw32.dll
-            $<TARGET_FILE_DIR:ma_win>
-        COMMENT "Staging binkw32.dll"
-        VERBATIM)
-endif()
 add_custom_command(TARGET ma_win POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:ma_win>/data
     COMMAND ${CMAKE_COMMAND} -E copy_if_different

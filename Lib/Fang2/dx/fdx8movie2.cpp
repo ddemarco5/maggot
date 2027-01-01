@@ -1,3 +1,5 @@
+// DEPRECATED: replaced by Lib/Canine/movie. Not built; kept for reference until the
+// Canine pivot.
 //////////////////////////////////////////////////////////////////////////////////////
 // fdx8movie2.cpp - PC/XBox implementation of Fang movie interface.
 //

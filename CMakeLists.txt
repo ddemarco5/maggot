@@ -4,7 +4,7 @@
 #   cmake --preset win32                  32-bit
 #   cmake --build --preset release
 #
-#   cmake --preset x64                    64-bit, no movies yet
+#   cmake --preset x64                    64-bit
 #   cmake --build --preset x64-release
 #
 # CMake 4.2 is the first version that knows Visual Studio 2026.
@@ -101,7 +101,7 @@ if(NOT OpenAL_FOUND)
         "docs/BUILD.md.")
 endif()
 
-# Nothing uses FFmpeg yet. It is for the movies.
+# For the movies
 find_package(FFmpeg COMPONENTS avcodec avformat avutil)
 if(NOT FFmpeg_FOUND)
     message(FATAL_ERROR "FFmpeg isn't in ${shared_libs_dir} or anywhere else CMake looks. Build it "

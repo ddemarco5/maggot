@@ -126,7 +126,7 @@ easy ones to begin with are described in
 | CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Was inline assembly that still tested for an 8086, 286 and 386 | Canine. **Done**, see [STATUS.md](STATUS.md#step-2a) |
 | Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Tied to Windows. Its assembly is gone | Canine, early |
 | Aligned pool, random numbers, system info | `falignedpool`, `fmath_rand`, `fsysinfo` | Small and easy to check | Canine, early |
-| Movies | `fmovie2.h`, `dx/fdx8movie2.cpp` | Bink is 32-bit only | Canine, in [step 4](#step-4), using [FFmpeg](#ffmpeg) |
+| Movies | `fmovie2.h`, `dx/fdx8movie2.cpp` | Bink is 32-bit only | [Done](STATUS.md#step-4c): Canine, using [FFmpeg](#ffmpeg) |
 | Renderer | `dx/fdx8sh`, `dx/fdx8tex`, `dx/fdx8vid`, `dx/fdx8mesh`, `dx/fdx8draw` and others | Written against DirectX 8 | Canine, in [step 5](#step-5) |
 | Sound | `faudio`, `dx/fdx8audio.cpp`, `dx/fdx8openal.cpp` | Tied to Windows, and over 5,300 lines | Canine, after [step 4](#step-4). See [OpenAL Soft](#openal) |
 | Heaps and pools | `fheap`, `fres`, `fdatapool`, `dx/fDX8AMem` | Addresses kept or compared as `u32` | Decide when there; much of it looks simple |
@@ -174,27 +174,26 @@ has code for that version, and it decodes the sound format they use.
 All 39 have been decoded, and the result is [the same as Bink's](STATUS.md#step-4b), apart from a few
 single pixels and the loudest peaks in the sound.
 
-What it takes:
+How Canine uses it, [since 4c](STATUS.md#step-4c):
 
-- **More than libavcodec.** The `.bik` container is read by libavformat, and
-  both need libavutil. Converting the picture to RGB and the sound to what
-  OpenAL accepts can be done with libswscale and libswresample, or by us.
-- **A Canine module behind `fmovie2.h`**, keeping its functions as they are. The
-  existing code that draws a frame to the screen can mostly be reused.
-- **Our own timing.** Bink decides when the next frame is due, skips late frames
-  and keeps sound in step. FFmpeg only decodes, so Canine has to do this, using
-  the sound position as the clock. This is the main part of the work.
-- **Sound through OpenAL.** Bink plays its sound through DirectSound today.
+- **FFmpeg only decodes.** libavformat reads the `.bik` container and libavcodec decodes it. Canine
+  converts the picture to RGB and the sound to 16 bits itself, so libswscale and libswresample
+  aren't needed.
+- **Our own timing.** Canine decides when the next frame is due and skips late ones, with the
+  position of the sound as the clock.
+- **Sound through OpenAL**, with Bink's volume curve.
+- **The player's own FFmpeg.** The game doesn't come with FFmpeg's DLLs. It expects them to be installed,
+  checks for them and the Bink decoder when it starts, and says so if they are missing.
 
-Which build to use:
+Which build we compile with:
 
 - **Version:** 9.1, the latest stable release (2026-11-20). The source is in
   `dep_src/ffmpeg-9.1`.
 - **Our own build, with just the Bink parts.** [Its README](../port/ffmpeg/README.md) says how it is
   made and how the game's build finds it.
 - **Licence:** FFmpeg is LGPL 2.1 or later by default. Keep it that way: build
-  without `--enable-gpl` and `--enable-nonfree`, link to it as DLLs, and follow
-  the [project's checklist](https://ffmpeg.org/legal.html) when distributing.
+  without `--enable-gpl` and `--enable-nonfree`, and link to it as DLLs. If a build is ever handed
+  out with them, follow the [project's checklist](https://ffmpeg.org/legal.html).
 
 ### Scripts: Pawn
 
@@ -258,15 +257,15 @@ build finds it with `find_package`, like any other dependency.
 |---|---|---|
 | 4a | Build OpenAL Soft and use it in both builds | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4a) |
 | 4b | Build libavcodec and libavformat, with the libavutil they need. Decode all 39 retail movies with them, outside the game | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4b) |
-| 4c | Play movies with them, from a Canine module behind `fmovie2.h`, and take Bink out of the build | Not started |
+| 4c | Play movies with them, from a Canine module behind `fmovie2.h`, and take Bink out of the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-4c) |
 | 4d | Remove DirectSound, so that OpenAL is the only way to play sound | Not started |
 
-**DirectSound goes last**, because Bink plays its sound through it. Two things rely on it today:
+**DirectSound goes last**, because Bink played its sound through it. Two things rely on it today:
 
 - **The fallback** for when OpenAL doesn't start. After 4d the game runs without sound then, and the
   log says why. It must not stop or crash.
 - **The "Classic" choice in the sound settings.** It goes too, and a saved `Classic` setting
-  becomes `Automatic`.
+  becomes `Automatic`. Until then, movies are silent with `Classic`.
 
 **Done when:** both builds play sound through our OpenAL Soft and all movies through FFmpeg, with
 picture and sound in step, and Bink and DirectSound are out of the build.
@@ -393,7 +392,7 @@ Fang2 headers. In VS 2022 the C++23 flag is `/std:c++23preview`.
   and don't build without it. Get legal advice before distributing Canine alone.
 - **Legal.** The source is proprietary and came with no licence. See the Legal
   section of the [README](../README.md) before distributing any build.
-- **Middleware.** Bink and Intel JPEG are proprietary binaries that ship in
-  this repository. [Step 4](#step-4) is the chance to remove Bink. Its replacement, FFmpeg,
-  is under the LGPL, like OpenAL Soft, so keep both as separate DLLs with their licences
+- **Middleware.** Bink and Intel JPEG are proprietary binaries in this repository. The build
+  doesn't use Bink any more, but its files are still here. Its replacement, FFmpeg, doesn't come with
+  the game. OpenAL Soft does, and is under the LGPL, so keep it a separate DLL with its licence
   alongside.

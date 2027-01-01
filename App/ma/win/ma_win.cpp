@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "ma_win.h"
 #include "ma_winDlg.h"
+#include "fmovie2.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -101,6 +102,11 @@ BOOL CMa_winApp::InitInstance()
 		}
 		::MessageBox( NULL, "This app is already running.\nIt could not be found to activate it, however.", "App Already Running", MB_OK );
 		return FALSE;
+	}
+
+	// PC port: the movies need FFmpeg, which the game doesn't come with.
+	if( cchar *pszProblem = fmovie2_GetProblem() ) {
+		::MessageBox( NULL, CString( pszProblem ) + "\n\nThe game will run without movies.", "Movies", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND );
 	}
 
 	CMa_winDlg dlg;

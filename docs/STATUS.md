@@ -8,14 +8,14 @@ holds the goals and the steps; this file holds where things actually stand.
 Forked from metal-arms-pc at `ae8acae`. The build is now CMake with Visual
 Studio 2026, and Canine has replaced [some of the engine](#canine-modules). The rest
 is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **The
-32-bit build is the reference**; the 64-bit one has no movies yet.
+32-bit build is the reference.**
 
 | # | Step | State |
 |---|---|---|
 | 1 | Compile with CMake | **Done** (2026-12-31). See [what was checked](#step-1-cmake) |
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
-| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Started. [4a, OpenAL Soft](#step-4a), and [4b, building FFmpeg](#step-4b), are done (2026-12-31) |
+| 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | Started. [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), and [4c, playing the movies](#step-4c), are done (2026-12-31) |
 | 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | Not started |
 
 <a id="step-1-cmake"></a>
@@ -65,7 +65,7 @@ What changed, apart from the maths:
 | `new` in every engine class | Takes `size_t`. The Debug check on `delete[]` no longer cuts pointers to 32 bits |
 | Window and MFC calls | Pointer-sized versions of the same calls and handlers |
 | Crash logger | Walks 64-bit stacks as well |
-| Movies | The 64-bit build plays none (`dx/fdx8movie2_none.cpp`), because Bink is 32-bit only. The game's own handling of missing movies skips them |
+| Movies | The 64-bit build played none until [4c](#step-4c), because Bink is 32-bit only |
 | Screenshots | The 64-bit build saves TGA, because Intel JPEG is 32-bit only |
 | Sound | The 64-bit build had no OpenAL Soft DLL, so it used DirectSound until [4a](#step-4a) |
 
@@ -616,7 +616,7 @@ game or the engine changed.
 ### Step 4b: our own FFmpeg (2026-12-31)
 
 **FFmpeg decodes all 39 retail movies, and the result is nearly the same as Bink's, bit for bit.**
-The game doesn't use it yet. That is [4c](PORT_PLAN.md#step-4).
+The game uses it since [4c](#step-4c).
 
 | Where | What |
 |---|---|
@@ -638,7 +638,52 @@ A test program decoded every movie with our DLLs. The 32-bit one did the same wi
 - **Speed:** about half a millisecond for a frame, 3.6 at most.
 - **Two more things 4c can rely on:** sound comes out as floating point, and the picture as YUV 4:2:0 in
   limited range.
-- **Not checked:** playing them. No movie has been watched or listened to.
+- **Not checked here:** playing them. That is [4c](#step-4c).
+
+<a id="step-4c"></a>
+
+### Step 4c: movies played by FFmpeg (2026-12-31)
+
+**Both builds play the movies with FFmpeg, and Bink is out of the build.** The player is a new Canine
+module, and nothing that calls it changed.
+
+| Where | What |
+|---|---|
+| `movie/fmovie2*` | The functions the game calls, and the timing |
+| `movie/fmoviefile*` | Reads and decodes a file with FFmpeg, and converts the picture to RGB |
+| `movie/fmoviesound*` | Plays the sound with OpenAL |
+| `movie/fmoviedraw*` | Draws the picture with Direct3D 9. It goes when the [Vulkan renderer](PORT_PLAN.md#step-5) comes |
+
+Old `dx/fdx8movie2.cpp` is kept, marked and unbuilt. `dx/fdx8movie2_none.cpp`, our stand-in for 64-bit, is
+gone. Bink's files are still in the repository, but nothing uses them.
+
+- **The game doesn't come with FFmpeg.** The player has to have it [installed](BUILD.md#ffmpeg). When the
+  game starts, it looks for the three DLLs and the Bink decoder. If anything is missing, a message box
+  and the log say what, and the game runs without movies. So that it can start at all then, the DLLs are
+  loaded when they are first used.
+- **Timing.** The position of the sound is the clock, and late frames are skipped. Movies without sound
+  use the computer's clock.
+- **Same volume and colours as Bink**, which were measured from `binkw32.dll`: a volume of 0.5 gives a
+  gain of 0.315, and the colours are BT.601.
+
+What was checked:
+
+- **Timing, outside the game.** A test program played movies with the module's own code, and compared each
+  picture with the sound's position. Over a whole movie of 26 seconds the picture was between 29 ms
+  behind the sound and 5 ms ahead in both widths, which is within one frame, and no frame was skipped.
+- **Stalls.** After the program stood still for 0.5 and for 4 seconds, picture and sound were in step
+  again. Pausing, looping, movies without sound and playing without OpenAL work too.
+- **Volume.** The sound of a logo movie at 0.25 was recorded, and is as loud as Bink's curve says.
+- **In the game, Release in both widths:** the logo movies, the loading screen and the first level's intro
+  movie. No frames were skipped, and there was no crash, also when the game was closed during a movie. The
+  64-bit Debug build was run through the loading screen and the intro movie.
+- **FFmpeg missing, and FFmpeg without the Bink decoder:** the 64-bit game shows the message, and then runs to
+  the menu.
+- **Found on the way, and not new:** a Debug build that is started with `play` stops at an assertion in
+  `wpr_languageselect.cpp` (line 394). The build from before this change does the same.
+- **Watched and listened to:** the maintainer followed the test runs, and the movies looked and sounded good.
+- **Not checked:** the attract movie, movies started by scripts, and pausing in the game.
+- **Until 4d:** with the sound setting `Classic`, or when OpenAL doesn't start, movies are silent.
 
 <a id="canine-modules"></a>
 
@@ -658,6 +703,7 @@ swaps are in [`FIRST.md`](../Lib/Canine/FIRST.md).
 | Script conversion | `script/fscriptconv*` | Nothing. [New](#step-3a), for Pawn | Built and compared on all retail scripts (2026-12-31). Used during the build |
 | Running scripts | `script/fscriptvm*` | The loading and calling in `FScript.cpp` and `FScriptInst.cpp`, which stay in the build. The VM itself is [Pawn](#step-3b) | Built and compared with the old VM in mines 1 (2026-12-31) |
 | Script handles | `script/fscripthandle*` | Nothing. [New](#step-3c): natives used to cast pointers to cells | Built and compared on all retail scripts and in mines 1 (2026-12-31) |
+| Movies | `movie/fmovie*` | `fmovie2.h`, `dx/fdx8movie2.cpp` and Bink | Built and [tested](#step-4c) alone and in the game (2026-12-31) |
 | Disc file layouts | `disc/fdisc_*` | Nothing whole: the loaders use it to read their files. Textures, fonts, game data, meshes, sounds, particles, levels, animations, AI paths and scripts so far | Built and compared on all retail files: [textures, fonts](#step-2b-1), [game data](#step-2b-2), [meshes](#step-2b-3a), [sounds and particles](#step-2b-6), [levels](#step-2b-5), [animations](#step-2b-4), [AI paths](#step-2b-7), [scripts](#step-3a) (2026-12-31) |
 
 <a id="canine-maths"></a>

@@ -1,7 +1,10 @@
 # FFmpeg
 
-Decodes the game's movies, which are Bink files. Nothing in the game uses it yet:
-[piece 4c](../../docs/PORT_PLAN.md#step-4) of the plan adds the player.
+Decodes the game's movies, which are Bink files. `Lib/Canine/movie` plays them with it.
+
+**The game doesn't come with these DLLs.** It expects FFmpeg to be installed on the player's computer, in a
+folder on the `PATH`, and [says so](../../docs/BUILD.md#ffmpeg) if it isn't there. This build is for
+compiling the game and for trying it out.
 
 **We build it ourselves,** in 32-bit and 64-bit, from the unmodified source in `dep_src/ffmpeg-9.1`,
 beside the repository. Run this once, before configuring the game:

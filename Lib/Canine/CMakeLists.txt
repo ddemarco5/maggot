@@ -42,6 +42,12 @@ set(CANINE_SOURCES
     script/fscriptconv.cpp
     script/fscripthandle.cpp
     script/fscriptvm.cpp
+
+    # Movies
+    movie/fmovie2.cpp
+    movie/fmoviedraw_dx9.cpp
+    movie/fmoviefile.cpp
+    movie/fmoviesound.cpp
 )
 
 add_library(canine STATIC ${CANINE_SOURCES})
@@ -51,6 +57,7 @@ target_include_directories(canine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/disc
     ${CMAKE_CURRENT_SOURCE_DIR}/math
     ${CMAKE_CURRENT_SOURCE_DIR}/mesh
+    ${CMAKE_CURRENT_SOURCE_DIR}/movie
     ${CMAKE_CURRENT_SOURCE_DIR}/particle
     ${CMAKE_CURRENT_SOURCE_DIR}/script
     ${CMAKE_CURRENT_SOURCE_DIR}/sound
@@ -59,7 +66,13 @@ target_include_directories(canine PUBLIC
 
 # Canine and Fang2 use each other's modules. CMake allows such a cycle between
 # static libraries.
-target_link_libraries(canine PRIVATE maggot_settings fang2win)
+target_link_libraries(canine PRIVATE
+    maggot_settings
+    fang2win
+    OpenAL::OpenAL
+    FFmpeg::avcodec
+    FFmpeg::avformat
+    FFmpeg::avutil)
 
 # The headers are shared with Fang2 and the game, so they stay valid C++14.
 set_target_properties(canine PROPERTIES

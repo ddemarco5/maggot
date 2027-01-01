@@ -25,9 +25,9 @@ The first five steps, in this order:
 | # | Step | State |
 |---|---|---|
 | 1 | Set up CMake and compile successfully with it | Done |
-| 2 | Compile as 64-bit | Done: it runs, without movies for now |
+| 2 | Compile as 64-bit | Done |
 | 3 | Move the script VM to Pawn | Done |
-| 4 | Build OpenAL and FFmpeg ourselves for 32-bit and 64-bit, and play the movies with FFmpeg | In progress: both are built, movies are next |
+| 4 | Build OpenAL and FFmpeg ourselves for 32-bit and 64-bit, and play the movies with FFmpeg | In progress: both are in use, and DirectSound is next to go |
 | 5 | Replace the rendering backend with Vulkan | Not started |
 
 [`docs/PORT_PLAN.md`](docs/PORT_PLAN.md) has what each step involves, what is
@@ -38,7 +38,8 @@ C++23 come later.
 
 Apart from the build and the modules Canine has replaced, the code is still what
 was forked: a Windows program that draws through Direct3D 9. It builds and runs as
-32-bit and 64-bit. The 64-bit build has no movies yet.
+32-bit and 64-bit. The movies need FFmpeg, which has to be
+[installed](docs/BUILD.md#ffmpeg) on the computer.
 
 ## What works
 

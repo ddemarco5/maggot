@@ -1,10 +1,8 @@
 # Building maggot
 
-The build is CMake, for Windows. The 32-bit build is the complete one. The
-[64-bit build](#64-bit) runs too, but without movies. There are two engine
-libraries, linked together: Fang2, the original, and Canine, which is taking over
-from it module by module. FFmpeg is found and checked, but not used yet: it
-[will replace](PORT_PLAN.md#step-4) Bink for movies.
+The build is CMake, for Windows. It builds the game as 32-bit and as
+[64-bit](#64-bit). There are two engine libraries, linked together: Fang2, the original, and
+Canine, which is taking over from it module by module.
 
 ## Prerequisites
 
@@ -87,9 +85,9 @@ do.
 
    `ma_win.exe` and its `.pdb` land in `..\build\<Configuration>\`, everything
    else elsewhere in `..\build\`. A post-build step copies
-   `binkw32.dll` (movies), `soft_oal.dll` (OpenAL Soft, sound output) and
-   `data\quitword.tga` (the menu's Quit row) beside the exe. Without
-   `soft_oal.dll` the game still runs, on the DirectSound path.
+   `soft_oal.dll` (OpenAL Soft, sound output) and `data\quitword.tga` (the menu's Quit row)
+   beside the exe. Without `soft_oal.dll` the game still runs, on the DirectSound path, but the
+   movies are silent. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
 
    Expect about 3,000 warnings from a full build, nearly all C4091 from the
    2003 headers.
@@ -117,7 +115,20 @@ do.
    It should report `0/123 shaders failed validation`; a failing vertex shader
    is narrowed to its first rejected instruction.
 
-5. Runtime: `ma_win.exe` finds `..\..\assets\mettlearms_xb.mst` by itself.
+5. <a id="ffmpeg"></a>Put FFmpeg on the `PATH`. The game doesn't come with it, and expects it to be
+   installed on the computer: `avcodec-63.dll`, `avformat-63.dll` and `avutil-61.dll`, which are
+   FFmpeg 9.x, with the Bink decoder enabled and of the same width as the game. Without them, the game
+   says what is missing when it starts, and runs without movies. To use the ones from step 1 in
+   the current terminal, for the 32-bit game:
+
+   ```powershell
+   $env:PATH = "$(Resolve-Path ..\shared_libs\x86\bin);$env:PATH"
+   ```
+
+   For the 64-bit game, use `x64` instead of `x86`. Visual Studio does this by itself when it
+   starts the game.
+
+6. Runtime: `ma_win.exe` finds `..\..\assets\mettlearms_xb.mst` by itself.
    Loose `.wvs` streams and movies are read from the master file's directory.
    `ma_win.ini` sits beside the exe; the log is teed to `ma_win.log` (previous
    run kept as `ma_win.prev.log`); crash and hang reports go to `crash.log` /
@@ -144,7 +155,7 @@ cmake --build --preset x64-debug
 ```
 
 Output lands in `..\build-x64\<Configuration>\`. `soft_oal.dll` is copied beside the exe.
-Bink is 32-bit only, so the build plays no movies, and it saves screenshots as TGA.
+The movies need the 64-bit [FFmpeg](#ffmpeg) on the `PATH`. Screenshots are saved as TGA.
 
 Expect about 3,000 warnings here too. C4302, C4311 and C4312 are errors: they mark a
 place that cuts a pointer to 32 bits. If a script needs the object,

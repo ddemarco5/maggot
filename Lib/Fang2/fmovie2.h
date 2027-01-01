@@ -1,3 +1,7 @@
+// DEPRECATED: replaced by Lib/Canine/movie/fmovie2.h. Not built; kept for reference
+// until the Canine pivot.
+#include "../Canine/movie/fmovie2.h"
+#if 0
 //////////////////////////////////////////////////////////////////////////////////////
 // fmovie2.h - Fang movie player v2.
 //
@@ -102,3 +106,4 @@ extern BOOL fmovie2_TimeToDraw( void );
 #endif // _FMOVIE2_H_
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+#endif
