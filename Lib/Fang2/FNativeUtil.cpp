@@ -19,6 +19,7 @@
 
 #include "FNativeUtil.h"
 #include "fres.h"
+#include "fscriptvm.h"
 
 //// Utility functions.
 //
@@ -33,7 +34,7 @@
     cell *pString;
 
     // Get the real address of the string.
-    amx_GetAddr(amx, params, &pString);
+    pString = fscriptvm_GetAddress(amx, params);
 
     // Find out how long the string is in characters.
     amx_StrLen(pString, (int *)&nLen);
@@ -41,7 +42,7 @@
 	pszDest = (char *)(fres_Alloc(nLen + 1));
 
     // Now convert the Small String into a C type null terminated string
-    amx_GetString(pszDest, pString);
+    amx_GetString(pszDest, pString, FALSE, nLen + 1);
 
     return(pszDest);
 }
@@ -55,14 +56,22 @@
 	cell *pString;
 
     // Get the real address of the string.
-    amx_GetAddr(pAMX, oParam, &pString);
+    // PC port: Pawn has no amx_GetAddr, so this comes from Canine.
+    pString = fscriptvm_GetAddress(pAMX, oParam);
+	if(pString == NULL)
+	{
+		FASSERT_NOW;
+		pszDestString[0] = '\0';
+		return;
+	}
 
     // Find out how long the string is in characters.
     amx_StrLen(pString, (int *)(&uLen));
 	FASSERT(uMaxStringSize >= uLen);
 
     // Now convert the Small String into a C type null terminated string
-    amx_GetString(pszDestString, pString);
+    // PC port: and cut it off if it is too long. It used to write past the buffer.
+    amx_GetString(pszDestString, pString, FALSE, uMaxStringSize + 1);
 }
 
 //

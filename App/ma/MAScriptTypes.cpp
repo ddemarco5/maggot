@@ -65,7 +65,7 @@
 #include "fxshockwave.h"	// PC port: FX_StompRing
 #include "difficulty.h"	// PC port: Misc_GetDifficulty
 
-cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams);
+cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, const cell *aParams);
 extern BOOL AIBrain_TalkModeCB( u32 uTalkModeCBControl, void *pvData1, void *pvData2 );
 
 
@@ -515,7 +515,7 @@ void CMAScriptTypes::UninitLevel()
 /////////////////////////////////////////////////////////////////////////////////////////////
 // CEntity functions.
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Find(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_Find", 1 );
 	char szEntityName[100];
@@ -537,7 +537,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Find(AMX *pAMX, cell *aParams)
 	return((cell)(pE));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindInWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindInWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_FindInWorld", 1 );
 	char szEntityName[100];
@@ -559,7 +559,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindInWorld(AMX *pAMX, cell *aParams
 
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindOutWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindOutWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_FindOutWorld", 1 );
 	char szEntityName[100];
@@ -581,14 +581,14 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_FindOutWorld(AMX *pAMX, cell *aParam
 
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsValid(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsValid(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsValid", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
 	return((cell)(pE != NULL));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsNamed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsNamed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsNamed", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -604,7 +604,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsNamed(AMX *pAMX, cell *aParams)
 	return(pE->Name() && fclib_stricmp(pE->Name(), szEntityName) == 0);
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsBot(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsBot(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsBot", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -617,7 +617,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsBot(AMX *pAMX, cell *aParams)
 	return((cell)((pE->TypeBits() & ENTITY_BIT_BOT) != 0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDoor(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDoor(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsDoor", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -630,7 +630,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDoor(AMX *pAMX, cell *aParams)
 	return((cell)((pE->TypeBits() & ENTITY_BIT_DOOR) != 0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsMesh(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsMesh(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsMesh", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -643,7 +643,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsMesh(AMX *pAMX, cell *aParams)
 	return((cell)((pE->TypeBits() & ENTITY_BIT_MESHENTITY) != 0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsSwitch(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsSwitch(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsSwitch", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -656,7 +656,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsSwitch(AMX *pAMX, cell *aParams)
 	return((cell)((pE->TypeBits() & ENTITY_BIT_SWITCH) != 0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_EnableTripwire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_EnableTripwire(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_EnableTripwire", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -671,7 +671,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_EnableTripwire(AMX *pAMX, cell *aPar
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_AddToWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_AddToWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_AddToWorld", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -694,7 +694,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_AddToWorld(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_RemoveFromWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_RemoveFromWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_RemoveFromWorld", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -709,7 +709,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_RemoveFromWorld(AMX *pAMX, cell *aPa
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsInWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsInWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsInWorld", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -724,7 +724,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsInWorld(AMX *pAMX, cell *aParams)
 	return((cell)bIs);
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTargetable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTargetable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsTargetable", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -737,7 +737,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTargetable(AMX *pAMX, cell *aParam
 	return((cell)(pE->IsTargetable()));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsHittable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsHittable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsHittable", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -750,7 +750,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsHittable(AMX *pAMX, cell *aParams)
 	return((cell)(!pE->IsInvincible()));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsActionable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsActionable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsActionable", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -763,7 +763,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsActionable(AMX *pAMX, cell *aParam
 	return((cell)(pE->IsActionable()));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTripwire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTripwire(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsTripwire", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -776,7 +776,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsTripwire(AMX *pAMX, cell *aParams)
 	return((cell)(pE->IsTripper()));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetNormHealth(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetNormHealth(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetNormHealth", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -792,7 +792,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetNormHealth(AMX *pAMX, cell *aPara
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetNormHealth(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetNormHealth(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_GetNormHealth", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -805,7 +805,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetNormHealth(AMX *pAMX, cell *aPara
 	return( ConvertF32ToCell( pE->NormHealth() ) );
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetTargetable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetTargetable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetTargetable", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -821,7 +821,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetTargetable(AMX *pAMX, cell *aPara
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SnapToE(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SnapToE(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SnapToE", 2 );
 	CEntity *pE1 = (CEntity *)(aParams[1]);
@@ -844,7 +844,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SnapToE(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_GetPos", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -865,7 +865,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_GetPos(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_TouchOfDeath(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_TouchOfDeath(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_TouchOfDeath", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
@@ -883,7 +883,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_TouchOfDeath(AMX *pAMX, cell *aParam
 // first parameter is handle to entity.
 // if second parameter is TRUE, entity can be damaged,
 // if FALSE, entity cannot be damaged.
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetDamageable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetDamageable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetDamageable", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
@@ -902,7 +902,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetDamageable(AMX *pAMX, cell *aPara
 // tells if entity can be damaged or not.
 // first parameter is handle to entity.
 // returns TRUE if entity can be damaged, FALSE if entity cannot be damaged.
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDamageable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDamageable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsDamageable", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
@@ -924,7 +924,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_IsDamageable(AMX *pAMX, cell *aParam
 // 0=no damage, 1=max damage, >1=more than max damage.
 //
 // E_Blast entity_handle norm_intensity
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Blast(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Blast(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_Blast", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);	  //the obj
@@ -962,7 +962,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_Blast(AMX *pAMX, cell *aParams)
 }
 
 
-cell CMAST_EntityWrapper::E_DistanceBetween(AMX *pAMX, cell *aParams)
+cell CMAST_EntityWrapper::E_DistanceBetween(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_DistanceBetween", 2 );
 
@@ -990,7 +990,7 @@ cell CMAST_EntityWrapper::E_DistanceBetween(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_AlarmNetFind(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_AlarmNetFind(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_AlarmNetFind", 1 );
 
@@ -1014,7 +1014,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_AlarmNetFind(AMX *pAMX, cell *aPar
 
 
 
-cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOnAlarmNet(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOnAlarmNet(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_TurnOnAlarm", 2 );
 	CAlarmNet* pNet = (CAlarmNet*) (aParams[1]);	  //the alarmNetname
@@ -1036,7 +1036,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOnAlarmNet(AMX *pAMX, cell *aP
 }
 
 
-cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOffAlarmNet(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOffAlarmNet(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_TurnOffAlarmNet", 1 );
 	CAlarmNet* pNet = (CAlarmNet*) (aParams[1]);	  //the alarmNetname
@@ -1052,7 +1052,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_TurnOffAlarmNet(AMX *pAMX, cell *a
 }
 
 
-cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_IsAlarmNetOn(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_IsAlarmNetOn(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_IsAlarmOn", 1 );
 	CAlarmNet* pNet = (CAlarmNet*) (aParams[1]);	  //the alarmNetname
@@ -1066,7 +1066,7 @@ cell AMX_NATIVE_CALL CMAST_AlarmNetWrapper::E_IsAlarmNetOn(AMX *pAMX, cell *aPar
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SpawnNetFind(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SpawnNetFind(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SpawnSysFindNet", 1 );
 
@@ -1091,20 +1091,20 @@ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SpawnNetFind(AMX *pAMX, cell *aPar
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_TurnOnSpawnNet(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_TurnOnSpawnNet(AMX *pAMX, const cell *aParams)
 {
 
 	return (cell) 0;
 }
 
 
- cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_TurnOffSpawnNet(AMX *pAMX, cell *aParams)
+ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_TurnOffSpawnNet(AMX *pAMX, const cell *aParams)
 {
 	return (cell) 0;
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_GetSpawnNetDefCon(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_GetSpawnNetDefCon(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetSpawnNetDefCon", 2 );
 	CSpawnNet* pNet = (CSpawnNet*) (aParams[1]);	  //the Net
@@ -1118,7 +1118,7 @@ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_GetSpawnNetDefCon(AMX *pAMX, cell 
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SetSpawnNetDefCon(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SetSpawnNetDefCon(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetSpawnNetDefCon", 2 );
 	CSpawnNet* pNet = (CSpawnNet*) (aParams[1]);	  //the Net
@@ -1140,7 +1140,7 @@ cell AMX_NATIVE_CALL CMAST_SpawnSysWrapper::E_SetSpawnNetDefCon(AMX *pAMX, cell 
 
 
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetExplodArmor(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetExplodArmor(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetExplodArmor", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -1159,7 +1159,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetExplodArmor(AMX *pAMX, cell *aPar
 
 
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetFlameArmor(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetFlameArmor(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetFlameArmor", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -1178,7 +1178,7 @@ cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetFlameArmor(AMX *pAMX, cell *aPara
 
 
 
-cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetBulletArmor(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_EntityWrapper::E_SetBulletArmor(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "E_SetBulletArmor", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -1242,7 +1242,7 @@ void CMAST_MeshEntityWrapper::UninitLevel()
 	m_uNumAcquired = 0;
 }
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Acquire(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_Acquire", 0 );
 	CMeshEntity *pME = fnew CMeshEntity;
@@ -1258,14 +1258,14 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Acquire(AMX *pAMX, cell *aParam
 	return((cell)(pME));
 }
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Release(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Release(AMX *pAMX, const cell *aParams)
 {
 	// REPAIR: This should be getting returned to the pool.
 	return(0);
 }
 
 // looks like this call is not exposed to .inc files and is not used -cjm
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Find(AMX *pAMX, const cell *aParams)
 {
 	char szEntityName[100];
 	FillStringFromCell(szEntityName, 99, pAMX, aParams[1]);
@@ -1273,25 +1273,25 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Find(AMX *pAMX, cell *aParams)
 }
 
 // looks like this call is not exposed to .inc files and is not used -cjm
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_IsValid(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_IsValid(AMX *pAMX, const cell *aParams)
 {
 	// This simply checks to see if the CMeshEntity pointer is NULL.
 	return((CMeshEntity *)(aParams[1]) != NULL);
 }
 
 // looks like this call is not exposed to .inc files and is not used -cjm
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AddToWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AddToWorld(AMX *pAMX, const cell *aParams)
 {
 	return CMAST_EntityWrapper::E_AddToWorld(pAMX, aParams);
 }
 
 // looks like this call is not exposed to .inc files and is not used -cjm
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_RemoveFromWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_RemoveFromWorld(AMX *pAMX, const cell *aParams)
 {
 	return CMAST_EntityWrapper::E_RemoveFromWorld(pAMX, aParams);
 }
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init1(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_Init1", 2 );
 	// MeshEntities init by mesh name, so we need to get the name from the mesh
@@ -1322,7 +1322,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init1(AMX *pAMX, cell *aParams)
 
 
 // This init takes a mesh and an animation name as parameters.
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init2(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init2(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_Init2", 3 );
 	// MeshEntities init by mesh name, so we need to get the name from the mesh
@@ -1359,7 +1359,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_Init2(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AnimSelect(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AnimSelect(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_AnimSelect", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1383,7 +1383,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_AnimSelect(AMX *pAMX, cell *aPa
 }
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimSpeed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimSpeed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimSpeed", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1406,7 +1406,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimSpeed(AMX *pAMX, cell *a
 }
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimSpeed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimSpeed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_GetAnimSpeed", 1 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1429,7 +1429,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimSpeed(AMX *pAMX, cell *a
 }
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimClamp(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimClamp(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimClamp", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1453,7 +1453,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimClamp(AMX *pAMX, cell *a
 
 
 // ME_EnableAnim( mesh_entity, TRUE/FALSE )
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_EnableAnim(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_EnableAnim(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_EnableAnim", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1476,7 +1476,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_EnableAnim(AMX *pAMX, cell *aPa
 }
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetUnitAnimPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetUnitAnimPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_GetUnitAnimPos", 1 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1507,7 +1507,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetUnitAnimPos(AMX *pAMX, cell 
 
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_GetAnimPos", 1 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1537,7 +1537,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_GetAnimPos(AMX *pAMX, cell *aPa
 
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetUnitAnimPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetUnitAnimPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetUnitAnimPos", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1567,7 +1567,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetUnitAnimPos(AMX *pAMX, cell 
 
 
 
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimPos", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1598,7 +1598,7 @@ cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAnimPos(AMX *pAMX, cell *aPa
 // first parameter is pointer to mesh entity.
 // if second parameter is TRUE, mesh entity will remain awake, 
 // if FALSE, mesh entity will stop when outside active volume (default behavior).
-cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAlwaysWork(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_MeshEntityWrapper::ME_SetAlwaysWork(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "ME_SetAnimPos", 2 );
 	CMeshEntity *pME = (CMeshEntity *)(aParams[1]);
@@ -1693,7 +1693,7 @@ void CMAST_BotWrapper::UninitLevel()
 
 /////////////////////////////////////////////////////////////
 // General CBot functions.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Find(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Find", 1 );
 	char szEntityName[100];
@@ -1716,25 +1716,25 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Find(AMX *pAMX, cell *aParams)
 	return((cell)(pEntity));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsValid(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsValid(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsValid", 1 );
 	return((cell)(aParams[1] != NULL));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AddToWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AddToWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_AddToWorld", 1 );
 	return CMAST_EntityWrapper::E_AddToWorld(pAMX, aParams);
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_RemoveFromWorld(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_RemoveFromWorld(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_RemoveFromWorld", 1 );
 	return CMAST_EntityWrapper::E_RemoveFromWorld(pAMX, aParams);
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDeadOrDying(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDeadOrDying(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsDeadOrDying", 1 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -1744,7 +1744,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDeadOrDying(AMX *pAMX, cell *aParam
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDead(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDead(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsDead", 1 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -1753,7 +1753,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsDead(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GetPlayer(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GetPlayer(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GetPlayer", 0 );
 	CEntity *pE = CPlayer::m_pCurrent->m_pEntityCurrent;
@@ -1763,7 +1763,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GetPlayer(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWait(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWait(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobWait", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -1786,7 +1786,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWait(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWaitAndLook(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWaitAndLook(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobWaitAndLook", 3 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -1819,7 +1819,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWaitAndLook(AMX *pAMX, cell *aPara
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWander(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWander(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobWander", 8 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -1836,7 +1836,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobWander(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobPatrol(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobPatrol(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_JobPatrol", 4 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -1861,7 +1861,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_JobPatrol(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GoalGotoPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GoalGotoPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GoalGotoPos", 5 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -1910,9 +1910,10 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GoalGotoPos(AMX *pAMX, cell *aParams)
 //					nWhenToStartLook,	6	//(0-100) percent of the way to goal that the bot will begin looking at hELookAt
 //					BOOL nReactions);	7	//(DISABLE_AI_REACTIONS,ENABLE_AI_REACTIONS,ENABLE_ATTACK_ON_THE_WAY)
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GotoE", 7 );
+	cell nEventWhenDone = aParams[3];		// PC port: Pawn's parameters are read-only
 	CBot *pBot = (CBot *)(aParams[1]);
 	CEntity *pEDest = (CEntity *)(aParams[2]);
 	CEntity *pELookAt = (CEntity *)(aParams[5]);
@@ -1928,10 +1929,10 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 		return((cell)(0));
 	}
 
-	if(aParams[3] < 0 || aParams[3] > 1 )
+	if(nEventWhenDone < 0 || nEventWhenDone > 1 )
 	{
 		SCRIPT_ERROR("Bot_GotoE() : bEventWhenDone should be DONT_TRIGGER or DO_TRIGGER." );
-		aParams[3] = 0;
+		nEventWhenDone = 0;
 	}
 
 
@@ -1950,7 +1951,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 	{
 		uGotoFlags |= GOTOFLAG_RETURN_FIRE_OK;
 	}
-	if (aParams[3])
+	if (nEventWhenDone)
 	{
 		uGotoFlags |= GOTLFLAG_TRIGGER_SCRIPT_EVENT_AT_END;
 	}
@@ -1984,7 +1985,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoE(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoEO(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoEO(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GotoEO", 6 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2040,7 +2041,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GotoEO(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Attack(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Attack(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Attack", 3 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -2071,7 +2072,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Attack(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePt(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePt(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FacePt", 5 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -2102,7 +2103,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePt(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FaceE(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FaceE(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FaceE", 5 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -2132,7 +2133,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FaceE(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadTalk(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadTalk(AMX *pAMX, const cell *aParams)
 {
 	// PC port: retail's scripts call this with five arguments - the talk file,
 	// how many instances to make (both as here), then three more this source
@@ -2161,7 +2162,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadTalk(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Talk(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Talk(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Talk", 4 );
 
@@ -2200,7 +2201,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_Talk(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePlayer(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePlayer(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FacePlayer", 4 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -2231,7 +2232,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FacePlayer(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FollowLeader(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FollowLeader(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FollowLeader", 3 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -2256,7 +2257,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FollowLeader(AMX *pAMX, cell *aParams
 }
 
 
-cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_SetBuddyCtrl", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);	
@@ -2284,7 +2285,7 @@ cell AMX_NATIVE_CALL Bot_SetBuddyCtrl(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetBaseSpeed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetBaseSpeed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_SetBaseSpeed", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2309,7 +2310,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetBaseSpeed(AMX *pAMX, cell *aParams
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOnPercep(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOnPercep(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_TurnOnPercep", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2333,7 +2334,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOnPercep(AMX *pAMX, cell *aParams
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOffPercep(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOffPercep(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_TurnOffPercep", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2357,7 +2358,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnOffPercep(AMX *pAMX, cell *aParam
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UsePercep(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UsePercep(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_UsePercep", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2381,7 +2382,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UsePercep(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IgnorePercep(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IgnorePercep(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IgnorePercep", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2405,7 +2406,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IgnorePercep(AMX *pAMX, cell *aParams
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepOn(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepOn(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPercepOn",2  );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2429,7 +2430,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepOn(AMX *pAMX, cell *aParams)
 
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepInUse(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepInUse(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPercepInUse", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2451,7 +2452,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsPercepInUse(AMX *pAMX, cell *aParam
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_EnableUnarmedPlayerRule(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_EnableUnarmedPlayerRule(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_EnableUnarmedPlayerRule", 0 );
 	ai_EnableUnarmedPlayerRule();
@@ -2459,7 +2460,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_EnableUnarmedPlayerRule(AMX *pAMX, cel
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_DisableUnarmedPlayerRule(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_DisableUnarmedPlayerRule(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_DisableUnarmedPlayerRule", 0 );
 	ai_DisableUnarmedPlayerRule();
@@ -2467,14 +2468,14 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_DisableUnarmedPlayerRule(AMX *pAMX, ce
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_IsUnarmedPlayerRuleEnabled(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_IsUnarmedPlayerRuleEnabled(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_IsUnarmedPlayerRuleEnabled", 0 );
 	return (cell) ai_IsUnarmedPlayerRuleEnabled();
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountEnemiesNear(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountEnemiesNear(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_CountEnemiesNear", 3 );
 
@@ -2496,7 +2497,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountEnemiesNear(AMX *pAMX, cell *aPar
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountFriendsNear(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountFriendsNear(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Ai_CountFriendsNear", 3 );
 
@@ -2518,7 +2519,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Ai_CountFriendsNear(AMX *pAMX, cell *aPar
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_CanSeeBot(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_CanSeeBot(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_CanSeeBot", 2 );
 
@@ -2558,7 +2559,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_CanSeeBot(AMX *pAMX, cell *aParams)
 	return (cell) bCanSee;
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ClrAttackSpecs(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ClrAttackSpecs(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ClrAttackSpecs", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2574,7 +2575,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ClrAttackSpecs(AMX *pAMX, cell *aPara
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetAttackSpecs( AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetAttackSpecs( AMX *pAMX, const cell *aParams)
 {
 	CBot *pBot = (CBot *)(aParams[1]);
 	if(pBot == NULL ||  pBot->AIBrain()==NULL)
@@ -2595,7 +2596,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SetAttackSpecs( AMX *pAMX, cell *aPar
 	return (cell) 0;
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadAnim(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadAnim(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_LoadAnim", 1 );
 	char szAnimName[100];
@@ -2623,7 +2624,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_LoadAnim(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PlayAnim(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PlayAnim(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_PlayAnim", 1 );
 	SCRIPT_ERROR( "Scripts should not be using Bot_LoadAnim or Bot_PlayAnim!" );
@@ -2646,13 +2647,13 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PlayAnim(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GetAnimPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_GetAnimPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_GetAnimPos", 0 );
 	return(ConvertF32ToCell(m_pAnimInst->GetUnitTime()));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FreezePlayer(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FreezePlayer(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_FreezePlayer", 0 );
 	CBot *pPlayer = (CBot *)(CPlayer::m_pCurrent->m_pEntityCurrent);
@@ -2663,7 +2664,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_FreezePlayer(AMX *pAMX, cell *aParams
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UnfreezePlayer(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UnfreezePlayer(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_UnfreezePlayer", 0 );
 	CBot *pPlayer = (CBot *)(CPlayer::m_pCurrent->m_pEntityCurrent);
@@ -2676,7 +2677,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_UnfreezePlayer(AMX *pAMX, cell *aPara
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AttachAnim(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AttachAnim(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_AttachAnim", 3 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2709,7 +2710,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_AttachAnim(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_DetachAnim(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_DetachAnim(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_DetachAnim", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2735,7 +2736,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_DetachAnim(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskUBody(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskUBody(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_MaskUBody", 3 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2761,7 +2762,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskUBody(AMX *pAMX, cell *aParams)
 }
 
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskLBody(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskLBody(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_MaskLBody", 3 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2790,7 +2791,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_MaskLBody(AMX *pAMX, cell *aParams)
 // This is used in preparation to play back a BTR.
 // The first parameter is a handle to Blink.  Use Bot_GetPlayer() to get a handle to the Blink character
 // The second parameter should be TRUE to turn Blink backwards, and FALSE to turn him back forwards.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnAround( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnAround( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_TurnAround", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2825,7 +2826,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_TurnAround( AMX *pAMX, cell *aParams 
 // This function returns TRUE when the bot is fully turned around facing backwards,
 // otherwise it returns FALSE.
 // The first parameter is a handle to the Bot.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsTurnedAround( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsTurnedAround( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsTurnedAround", 1 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2853,7 +2854,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_IsTurnedAround( AMX *pAMX, cell *aPar
 // turns on or off the spotlight on a bot.
 // first parameter is a handle to a bot.
 // second parameter is true or false.  True = light on, false = light off.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SpotLightOn( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SpotLightOn( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_SpotLightOn", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2886,7 +2887,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_SpotLightOn( AMX *pAMX, cell *aParams
 // Returns TRUE if successful.
 //
 // Bot_ZomStartForming( Bot )
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomStartForming( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomStartForming( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ZomStartForming", 1 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2922,7 +2923,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomStartForming( AMX *pAMX, cell *aPa
 // Returns TRUE if successful.
 //
 // Bot_ZomFloatPieces( Bot )
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomFloatPieces( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomFloatPieces( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ZomFloatPieces", 1 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2958,7 +2959,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomFloatPieces( AMX *pAMX, cell *aPar
 // Returns TRUE if successful.
 //
 // Bot_ZomCollapse( Bot )
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomCollapse( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomCollapse( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_ZomCollapse", 1 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -2995,7 +2996,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_ZomCollapse( AMX *pAMX, cell *aParams
 // not just when it is possessed.
 // First parameter is handle to the bot.
 // Second parameter is true or false.  true = bot can be exited, false = can't be exited.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PossessExit( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PossessExit( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_PossessExit", 2 );
 	CBot *pBot = (CBot *)(aParams[1]);
@@ -3023,7 +3024,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::Bot_PossessExit( AMX *pAMX, cell *aParams
 // acquire a handle to a bot talk instance.
 // no parameters.
 // returns a handle to a bot talk instance, or NULL if failure.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_AcquireBTI( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_AcquireBTI( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_AcquireBTI", 0 );
 	CBotTalkInst *pBotTalk = fnew CBotTalkInst;
@@ -3038,7 +3039,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_AcquireBTI( AMX *pAMX, cell *aParams 
 
 // free a handle to a bot talk instance.
 // first parameter is handle to instance.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_ReleaseBTI( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_ReleaseBTI( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_ReleaseBTI", 1 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3058,7 +3059,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_ReleaseBTI( AMX *pAMX, cell *aParams 
 // first parameter is handle to bot talk instance.
 // second parameter is handle to the bot to which bot talk will be applied.
 // third parameter is name of bot talk file.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_InitBTI( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_InitBTI( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_InitBTI", 3 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3093,7 +3094,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_InitBTI( AMX *pAMX, cell *aParams )
 // This function plays a bot talk animation on a bot.
 // The first parameter is a handle to the bot talk instance.
 // second parameter is handle to the bot to which bot talk will be applied.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_PlayBTI( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_PlayBTI( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_PlayBTI", 2 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3119,7 +3120,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_PlayBTI( AMX *pAMX, cell *aParams )
 
 // returns TRUE if bot talk instance is current animating, false otherwise.
 // The first parameter is a handle to the bot talk instance.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_IsBTIPlaying( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_IsBTIPlaying( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_IsBTIPlaying", 1 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3136,7 +3137,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_IsBTIPlaying( AMX *pAMX, cell *aParam
 // Sets BTI audio to play in 2D.  
 // Must be called before calling BTI_PlayBTI().
 // First parameter is a handle to a bot talk instance.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudio2D( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudio2D( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_SetAudio2D", 1 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3157,7 +3158,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudio2D( AMX *pAMX, cell *aParams 
 // First parameter is a handle to a bot talk instance.
 // Second parameter is audible radius.
 // Second parameter is floating point value, scripters must use f32_SetFromString() or f32_SetFromInt().
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudioRadius( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudioRadius( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_SetAudioRadius", 2 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3178,7 +3179,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_SetAudioRadius( AMX *pAMX, cell *aPar
 // Must be called before calling BTI_PlayBTI().
 // First parameter is a handle to a bot talk instance.
 // Second parameter BOOL flag: TRUE = Duck audio -- FALSE = Don't Duck Audio.
-cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_DuckAudWhenPlay( AMX *pAMX, cell *aParams )
+cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_DuckAudWhenPlay( AMX *pAMX, const cell *aParams )
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BTI_DuckAudWhenPly", 2 );
 	CBotTalkInst *pBotTalk = (CBotTalkInst*) aParams[1];
@@ -3199,7 +3200,7 @@ cell AMX_NATIVE_CALL CMAST_BTIWrapper::BTI_DuckAudWhenPlay( AMX *pAMX, cell *aPa
 
 /////////////////////////////////////////////////////////////
 // CBotGlitch functions.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Acquire(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotBlink_Acquire", 0 );
 	CBotGlitch *pBot = fnew CBotGlitch;
@@ -3212,7 +3213,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Acquire(AMX *pAMX, cell *aParams
 	return((cell)(pBot));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Release(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Release(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotBlink_Release", 1 );
 	CBotGlitch *pBot = (CBotGlitch *)(aParams[1]);
@@ -3221,7 +3222,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Release(AMX *pAMX, cell *aParams
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Init1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Init1(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotBlink_Init1", 2 );
 	CBotGlitch *pBot = (CBotGlitch *)(aParams[1]);
@@ -3240,7 +3241,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_Init1(AMX *pAMX, cell *aParams)
 
 // aborts the scope zoom mode for all players
 // first parameter is boolean, TRUE = abort immediately.
-cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_AbortScope(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_AbortScope(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotBlink_AbortScope", 0 );
 	BOOL bImmediate = (BOOL) aParams[1];
@@ -3248,7 +3249,7 @@ cell AMX_NATIVE_CALL CMAST_BotWrapper::BotBlink_AbortScope(AMX *pAMX, cell *aPar
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_BotWrapper::BotGlitch_FallDown(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BotWrapper::BotGlitch_FallDown(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "BotGlitch_FallDown", 0 );
 	FASSERT(CPlayer::m_nCurrent < MAX_PLAYERS);
@@ -3282,7 +3283,7 @@ void CMAST_DoorWrapper::UninitLevel()
 {
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_Find(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_Find", 1 );
 	char szEntityName[100];
@@ -3304,13 +3305,13 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_Find(AMX *pAMX, cell *aParams)
 	return((cell)(pDE));
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_IsValid(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_IsValid(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_IsValid", 1 );
 	return((cell)(aParams[1] != NULL));
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GotoPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GotoPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_GotoPos", 2 );
 	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
@@ -3325,7 +3326,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GotoPos(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_GetUnitPos", 1 );
 	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
@@ -3338,7 +3339,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPos(AMX *pAMX, cell *aParams
 	return(ConvertF32ToCell(pDE->GetUnitPos()));
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPosMap(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPosMap(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_GetUnitPosMap", 1 );
 	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
@@ -3351,7 +3352,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_GetUnitPosMap(AMX *pAMX, cell *aPar
 	return(ConvertF32ToCell(pDE->GetUnitPosMapped()));
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SetLock(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SetLock(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_SetLock", 2 );
 	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
@@ -3366,7 +3367,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SetLock(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SnapToPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SnapToPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Door_SnapToPos", 2 );
 	CDoorEntity *pDE = (CDoorEntity *)(aParams[1]);
@@ -3389,7 +3390,7 @@ cell AMX_NATIVE_CALL CMAST_DoorWrapper::Door_SnapToPos(AMX *pAMX, cell *aParams)
 /////////////////////////////////////////////////////////////
 // Special CFVec3Obj functions... (they require knowledge of entities)
 
-cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points1_Init1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points1_Init1(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FV3Points1_Init1", 4 );
 	char szPathName[20];
@@ -3424,7 +3425,7 @@ cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points1_Init1(AMX *pAMX, cell *aPa
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points2_Init1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points2_Init1(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FV3Points2_Init1", 4 );
 	char szPathName[20];
@@ -3464,7 +3465,7 @@ cell AMX_NATIVE_CALL CMAST_Vec3ObjWrapper::FV3Points2_Init1(AMX *pAMX, cell *aPa
 
 /////////////////////////////////////////////////////////////
 // Special CFQuatObj functions... (they require knowledge of entities)
-cell AMX_NATIVE_CALL CMAST_QuatObjWrapper::FQuatSLERP_Init1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_QuatObjWrapper::FQuatSLERP_Init1(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FQuatSLERP_Init1", 5 );
 	// Get 
@@ -3550,7 +3551,7 @@ void CMAST_CamWrapper::UninitLevel()
 	m_bCamInitted = FALSE;
 }
 
-cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Init(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Init(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Cam_Init", 3 );
 
@@ -3568,7 +3569,7 @@ cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Init(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Activate(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Activate(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Cam_Activate", 0 );
 	if(!m_bCamInitted)
@@ -3582,7 +3583,7 @@ cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Activate(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Deactivate(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Deactivate(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Cam_Deactivate", 0 );
 	if(!m_bCamInitted)
@@ -3601,7 +3602,7 @@ cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Deactivate(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Shake(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamWrapper::Cam_Shake(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Cam_Shake", 2 );
 	f32 fIntensity = ConvertCellToF32(aParams[1]);
@@ -3659,7 +3660,7 @@ void CMAST_CamAnimWrapper::Work() {
 	}
 }
 
-cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_GetHandle(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_GetHandle(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_GetHandle", 1 );
 
@@ -3679,7 +3680,7 @@ cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_GetHandle(AMX *pAMX, cell *aP
 
 
 
-cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_Start(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_Start(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_Start", 1 );
 
@@ -3701,7 +3702,7 @@ cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_Start(AMX *pAMX, cell *aParam
 
 // This call is identical to the one above, except that you can specify is you want
 // the letterboxes to scroll on immediately
-cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_Start", 2 );
 
@@ -3723,7 +3724,7 @@ cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx(AMX *pAMX, cell *aPar
 
 // This call is identical to the one above, except that you can specify if you want
 // the letterboxes to scroll on immediately, and WHETHER OR NOT TO DISABLE THE AI ATTACK LOGIC
-cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx2(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_StartEx2(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_Start", 3 );
 
@@ -3769,7 +3770,7 @@ void CMAST_CamAnimWrapper::CamAnim_Start( CFCamAnimInst* pCamAnimInst, BOOL bLet
 }
 
 
-cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_End(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_CamAnimWrapper::CamAnim_End(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "CamAnim_End", 0 );
 
@@ -3898,7 +3899,7 @@ void CMAST_Timer::Work()
 	}
 }
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_Set(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_Set(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_Set", 1 );
 	m_fTimer = ConvertCellToF32(aParams[1]);
@@ -3906,14 +3907,14 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_Set(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_IsDone(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_IsDone(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_IsDone", 0 );
 	return(m_fTimer <= 0.0f);
 }
 
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_AcquireETimer( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_AcquireETimer( AMX *pAMX, const cell *aParams ) {
 	u32 uCurETimerIdx;
 	CMAST_ETimer_t *pTimerToAllocate = NULL;
 	for(uCurETimerIdx = 0; uCurETimerIdx < NUM_MA_ETIMERS; ++uCurETimerIdx) {
@@ -3937,7 +3938,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_AcquireETimer( AMX *pAMX, cell *aParams 
 }
 
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_ReleaseETimer( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_ReleaseETimer( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_ReleaseETimer", 1 );
 	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *) aParams[1];
 
@@ -3956,7 +3957,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_ReleaseETimer( AMX *pAMX, cell *aParams 
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_SetETimer( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_SetETimer( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_SetETimer", 2 );
 	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *) aParams[1];
 	f32 fDuration = ConvertCellToF32(aParams[2]);
@@ -3975,7 +3976,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_SetETimer( AMX *pAMX, cell *aParams ) {
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_ShowIcon( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_ShowIcon( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Timer_ShowIcon", 1 );
 	CMAST_ETimer_t *pETimer = ( CMAST_ETimer_t *) aParams[1];
 
@@ -3993,7 +3994,7 @@ cell AMX_NATIVE_CALL CMAST_Timer::Timer_ShowIcon( AMX *pAMX, cell *aParams ) {
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL CMAST_Timer::Timer_HideIcon( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Timer::Timer_HideIcon( AMX *pAMX, const cell *aParams ) {
 	m_pIconTimer = NULL;
 	CPlayer::m_pCurrent->m_Hud.SetIconTimerDraw( CHud2::ICON_TIMER_TYPE_RACE, FALSE );
 	return((cell)(0));
@@ -4040,7 +4041,7 @@ void CMAST_Timer::CheckPointRestore( void ) {
 /////////////////////////////////////////////////////////////////
 // CGoodieBag functions.
 // goodie bag functions don't appear to be exposed to scripters... -cjm
-cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4059,7 +4060,7 @@ cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4078,7 +4079,7 @@ cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4089,7 +4090,7 @@ cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4100,7 +4101,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4111,7 +4112,7 @@ cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4122,7 +4123,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4133,7 +4134,7 @@ cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4144,7 +4145,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4155,7 +4156,7 @@ cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4166,7 +4167,7 @@ cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, cell *aParams)
 	return((cell)(0));
 }
 
-cell AMX_NATIVE_CALL GB_SetGoodieProb(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL GB_SetGoodieProb(AMX *pAMX, const cell *aParams)
 {
 	CEntity *pE = (CEntity *)(aParams[1]);
 	if(pE == NULL)
@@ -4194,7 +4195,7 @@ void CMAST_Hud::UninitSystem()
 {
 }
 
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_StartCAMsg(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_StartCAMsg(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_StartCAMsg", 1 );
 	FSndFx_FxHandle_t hWave = (FSndFx_FxHandle_t)(aParams[1]);
@@ -4208,7 +4209,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_StartCAMsg(AMX *pAMX, cell *aParams)
 // HUD_RadioStartBank SoundHandle, nAuthorCode, fUnitVolume, bAbortWithCutScene
 //
 // Returns 1 if successful, or 0 if not.
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStartBank(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStartBank(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_RadioStartBank", 4 );
 
@@ -4240,7 +4241,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStartBank(AMX *pAMX, cell *aParams)
 // HUD_RadioStartStrm pszStreamingFileName, nAuthorCode, fUnitVolume, bAbortWithCutScene
 //
 // Returns 1 if successful, or 0 if not.
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStartStrm(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStartStrm(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_RadioStartStrm", 4 );
 
@@ -4271,7 +4272,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStartStrm(AMX *pAMX, cell *aParams)
 
 
 // HUD_RadioStop bFadeOut
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStop(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStop(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_RadioStop", 1 );
 
@@ -4286,7 +4287,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioStop(AMX *pAMX, cell *aParams)
 // HUD_RadioIsPlaying
 //
 // Returns 1 if the radio is playing, or 0 otherwise.
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioIsPlaying(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioIsPlaying(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_RadioIsPlaying", 0 );
 
@@ -4299,7 +4300,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_RadioIsPlaying(AMX *pAMX, cell *aParams)
 // Sets the mission text displayed in the pause info screen.
 // Returns TRUE if successful.
 // Returns FALSE if an invalid index was passed in (in this case, the current mission will not change).
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_SetMissionText( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_SetMissionText( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_SetMissionText", 1 );
 
 	return (cell)level_SetCurrentMissionTextIndex( (BOOL)aParams[1] );
@@ -4310,7 +4311,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_SetMissionText( AMX *pAMX, cell *aParams ) {
 //
 // Returns the index of the current mission text entry (0 is the first entry, 1 is the next, etc.).
 // If there are no entries, returns 0.
-cell AMX_NATIVE_CALL CMAST_Hud::HUD_GetMissionIndex( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_Hud::HUD_GetMissionIndex( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "HUD_GetMissionIndex", 0 );
 
 	return (cell)level_GetCurrentMissionTextIndex();
@@ -4322,7 +4323,7 @@ cell AMX_NATIVE_CALL CMAST_Hud::HUD_GetMissionIndex( AMX *pAMX, cell *aParams ) 
 /////////////////////////////////////////////////////////////////
 // Music functions
 
-cell AMX_NATIVE_CALL CMAST_Music::Music_Play(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Music::Music_Play(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Music_Play", 1 );
 	char szSongName[64];
@@ -4333,7 +4334,7 @@ cell AMX_NATIVE_CALL CMAST_Music::Music_Play(AMX *pAMX, cell *aParams)
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::Music_PlayEx(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Music::Music_PlayEx(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Music_PlayEx", 3 );
 	char szSongName[64];
@@ -4346,7 +4347,7 @@ cell AMX_NATIVE_CALL CMAST_Music::Music_PlayEx(AMX *pAMX, cell *aParams)
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::Music_PlayDefault(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Music::Music_PlayDefault(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Music_PlayDefault", 0 );
 	level_PlayDefaultStreamingTrack( 1.0f, FALSE );
@@ -4354,7 +4355,7 @@ cell AMX_NATIVE_CALL CMAST_Music::Music_PlayDefault(AMX *pAMX, cell *aParams)
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::Music_PlayDefaultEx(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Music::Music_PlayDefaultEx(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Music_PlayDefaultEx", 1 );
 	u32 uVol = (u32) (aParams[1]);
@@ -4365,14 +4366,14 @@ cell AMX_NATIVE_CALL CMAST_Music::Music_PlayDefaultEx(AMX *pAMX, cell *aParams)
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::Music_Stop(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Music::Music_Stop(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Music_Stop", 0 );
 	level_StopMusic();
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::StreamingSfx_Play(AMX *pAMX, cell *aParams) {
+cell AMX_NATIVE_CALL CMAST_Music::StreamingSfx_Play(AMX *pAMX, const cell *aParams) {
 	SCRIPT_CHECK_NUM_PARAMS( "StreamingSfx_Play", 1 );
 	char szSongName[64];
 	FillStringFromCell(szSongName, 63, pAMX, aParams[1]);
@@ -4382,7 +4383,7 @@ cell AMX_NATIVE_CALL CMAST_Music::StreamingSfx_Play(AMX *pAMX, cell *aParams) {
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::StreamingSfx_PlayEx(AMX *pAMX, cell *aParams) {
+cell AMX_NATIVE_CALL CMAST_Music::StreamingSfx_PlayEx(AMX *pAMX, const cell *aParams) {
 	SCRIPT_CHECK_NUM_PARAMS( "StreamingSfx_PlayEx", 3 );
 	char szSongName[64];
 	u32 uVol = (u32) (aParams[2]);
@@ -4394,7 +4395,7 @@ cell AMX_NATIVE_CALL CMAST_Music::StreamingSfx_PlayEx(AMX *pAMX, cell *aParams) 
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::Speech_Play(AMX *pAMX, cell *aParams) {
+cell AMX_NATIVE_CALL CMAST_Music::Speech_Play(AMX *pAMX, const cell *aParams) {
 	SCRIPT_CHECK_NUM_PARAMS( "Speech_Play", 3 );
 	
 	char szSongName[64];
@@ -4407,7 +4408,7 @@ cell AMX_NATIVE_CALL CMAST_Music::Speech_Play(AMX *pAMX, cell *aParams) {
 	return( (cell) 0 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Music::Speech_Stop(AMX *pAMX, cell *aParams) {
+cell AMX_NATIVE_CALL CMAST_Music::Speech_Stop(AMX *pAMX, const cell *aParams) {
 	SCRIPT_CHECK_NUM_PARAMS( "Speech_Stop", 0 );
 	
 	// assumes that StreamingSfx plays within the speech channel;
@@ -4424,7 +4425,7 @@ cell AMX_NATIVE_CALL CMAST_Music::Speech_Stop(AMX *pAMX, cell *aParams) {
 // Audio functions
 
 //gets a SFX handle from a character string
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetSFXHandle(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetSFXHandle(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetSFXHandle", 1 );
 
@@ -4439,7 +4440,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetSFXHandle(AMX *pAMX, cell *aParams)
 }
 
 //sets an entities Ambient sound SFX handle to the passed in handle
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientSFX(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientSFX(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_SetAmbientSFX", 2 );
 
@@ -4462,7 +4463,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientSFX(AMX *pAMX, cell *aParams)
 }
 
 //Gets an entities Ambient sound SFX handle
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientSFX(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientSFX(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetAmbientSFX", 1 );
 
@@ -4479,7 +4480,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientSFX(AMX *pAMX, cell *aParams)
 //set the volume of an Entities ambient sound
 //first parameter is entity
 //second parameter is integer volume from 0 to 100
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientVol(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientVol(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_SetAmbientVol", 2 );
 
@@ -4499,7 +4500,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientVol(AMX *pAMX, cell *aParams)
 
 //Gets an entities Ambient sound volume
 //first parameter is entity
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientVol(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientVol(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetAmbientVol", 1 );
 
@@ -4517,7 +4518,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientVol(AMX *pAMX, cell *aParams)
 //set the radius of an Entities ambient sound
 //first parameter is entity
 //second parameter is f32 radius from 0.0 to Whatever
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientRad(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientRad(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_SetAmbientRad", 2 );
 
@@ -4537,7 +4538,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_SetAmbientRad(AMX *pAMX, cell *aParams)
 
 //Gets an entities f32 Ambient sound radius
 //first parameter is entity
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientRad(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientRad(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_GetAmbientRad", 1 );
 
@@ -4553,7 +4554,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_GetAmbientRad(AMX *pAMX, cell *aParams)
 
 // Starts the ambient sound for the indicated entity.
 // First parameter is handle to entity.
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_PlayAmbient(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_PlayAmbient(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_PlayAmbient", 1 );
 
@@ -4570,7 +4571,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_PlayAmbient(AMX *pAMX, cell *aParams)
 }
 
 // stops the ambient sound for the indicated entity
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_StopAmbient(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_StopAmbient(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_StopAmbient", 1 );
 
@@ -4590,7 +4591,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_StopAmbient(AMX *pAMX, cell *aParams)
 // Plays a fire and forget 2D sound at the specified volume
 // First parameter is the handle to the sfx to be played
 // Second parameter is an integer volume level ranging from 0 (silence) to 100 (Full Vol)
-cell AMX_NATIVE_CALL CMAST_Audio::Audio_Play2DSound(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Audio::Audio_Play2DSound(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Audio_Play2DSound", 2 );
 
@@ -4616,7 +4617,7 @@ cell AMX_NATIVE_CALL CMAST_Audio::Audio_Play2DSound(AMX *pAMX, cell *aParams)
 // Movie functions
 
 //gets a movie handle from a character string
-cell AMX_NATIVE_CALL CMAST_Movie::Movie_GetHandle(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Movie::Movie_GetHandle(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Movie_GetHandle", 1 );
 
@@ -4632,7 +4633,7 @@ cell AMX_NATIVE_CALL CMAST_Movie::Movie_GetHandle(AMX *pAMX, cell *aParams)
 
 
 //plays a movie from a handle aquired by Movie_GetHandle()
-cell AMX_NATIVE_CALL CMAST_Movie::Movie_Play(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Movie::Movie_Play(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Movie_Play", 1 );
 
@@ -4648,7 +4649,7 @@ cell AMX_NATIVE_CALL CMAST_Movie::Movie_Play(AMX *pAMX, cell *aParams)
 
 
 //plays a movie from a handle aquired by Movie_GetHandle()
-cell AMX_NATIVE_CALL CMAST_Movie::Movie_PlayEx(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Movie::Movie_PlayEx(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Movie_Play", 2 );
 
@@ -4668,7 +4669,7 @@ cell AMX_NATIVE_CALL CMAST_Movie::Movie_PlayEx(AMX *pAMX, cell *aParams)
 
 
 //stops a movie thats currently being played
-cell AMX_NATIVE_CALL CMAST_Movie::Movie_Stop(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Movie::Movie_Stop(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Movie_Stop", 0 );
 
@@ -4680,7 +4681,7 @@ cell AMX_NATIVE_CALL CMAST_Movie::Movie_Stop(AMX *pAMX, cell *aParams)
 /////////////////////////////////////////////////////////////////
 // Particle functions
 
-cell AMX_NATIVE_CALL CMAST_Particle::Particle_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Particle::Particle_Find(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Particle_Find", 1 );
 	char szEntityName[100];
@@ -4702,7 +4703,7 @@ cell AMX_NATIVE_CALL CMAST_Particle::Particle_Find(AMX *pAMX, cell *aParams)
 	return((cell)(pEntity));
 }
 
-cell AMX_NATIVE_CALL CMAST_Particle::Particle_Start(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Particle::Particle_Start(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Particle_Start", 1 );
 	CEntity *pEntity = (CEntity *)(aParams[1]);
@@ -4725,7 +4726,7 @@ cell AMX_NATIVE_CALL CMAST_Particle::Particle_Start(AMX *pAMX, cell *aParams)
 	return( (cell) 1 );
 }
 
-cell AMX_NATIVE_CALL CMAST_Particle::Particle_Stop(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Particle::Particle_Stop(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Particle_Stop", 1 );
 	CEntity *pEntity = (CEntity *)(aParams[1]);
@@ -4780,7 +4781,7 @@ void CMAST_PCPort::CheckPointRestore( void ) {
 
 // Console_Enable( hConsole, bEnable ) - turns a console back on (or off). A
 // console that has been used once reads "Out of Order" until it is enabled again.
-cell AMX_NATIVE_CALL CMAST_PCPort::Console_Enable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Console_Enable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Console_Enable", 2 );
 
@@ -4802,7 +4803,7 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Console_Enable(AMX *pAMX, cell *aParams)
 // the player stands and how far buddies may be put around him on a restore
 // (checkpoint_Save always took one; no native passed it). Retail's scripts hand
 // it E_Find( "safecheck01" ) and E_Find( "savepoint1" ).
-cell AMX_NATIVE_CALL CMAST_PCPort::Checkpoint_Save2(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Checkpoint_Save2(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Checkpoint_Save2", 1 );
 
@@ -4821,7 +4822,7 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Checkpoint_Save2(AMX *pAMX, cell *aParams)
 }
 
 // Bot_IsPosessed( hBot ) - retail's spelling. TRUE while a player is inside the bot.
-cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsPosessed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsPosessed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsPosessed", 1 );
 
@@ -4835,7 +4836,7 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsPosessed(AMX *pAMX, cell *aParams)
 }
 
 // Bot_IsRecruited( hBot ) - TRUE while the bot is a recruited buddy.
-cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsRecruited(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsRecruited(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_IsRecruited", 1 );
 
@@ -4851,7 +4852,7 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Bot_IsRecruited(AMX *pAMX, cell *aParams)
 // Bot_Recruit( hRecruiter, hBot ) - recruits hBot for hRecruiter, as a recruiter
 // grenade does. The order is retail's: the wastes script passes
 // ( Bot_GetPlayer(), Bot_Find( "pipezom1" ) ) once it has broken the cage.
-cell AMX_NATIVE_CALL CMAST_PCPort::Bot_Recruit(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Bot_Recruit(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Bot_Recruit", 2 );
 
@@ -4885,7 +4886,7 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Bot_Recruit(AMX *pAMX, cell *aParams)
 
 // Audio_Play2DSoundEx( hSFX, nVolume, ... ) - Audio_Play2DSound with extra
 // arguments the source's version doesn't take; the volume is honoured.
-cell AMX_NATIVE_CALL CMAST_PCPort::Audio_Play2DSoundEx(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Audio_Play2DSoundEx(AMX *pAMX, const cell *aParams)
 {
 	u32 nParams = (u32)( aParams[0] / sizeof( cell ) );
 	if( nParams < 1 ) {
@@ -4910,21 +4911,21 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Audio_Play2DSoundEx(AMX *pAMX, cell *aParams)
 }
 
 // Misc_GetDifficulty() - 0 is the easiest setting.
-cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetDifficulty(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetDifficulty(AMX *pAMX, const cell *aParams)
 {
 	return (cell)CDifficulty::GetLevel();
 }
 
 // Misc_GetValue() / Misc_SetValue( nValue ) - one number a level's script keeps
 // outside its own variables (see _nPCPortScriptValue). Starts at 0 each level.
-cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetValue(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Misc_GetValue(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Misc_GetValue", 0 );
 
 	return _nPCPortScriptValue;
 }
 
-cell AMX_NATIVE_CALL CMAST_PCPort::Misc_SetValue(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PCPort::Misc_SetValue(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Misc_SetValue", 1 );
 
@@ -4935,7 +4936,7 @@ cell AMX_NATIVE_CALL CMAST_PCPort::Misc_SetValue(AMX *pAMX, cell *aParams)
 
 // FX_StompRing( hEntity [, fAmplitude [, fSpeed ]] ) - the expanding ring a
 // heavy bot's stomp throws out, centred on the entity.
-cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_StompRing(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_StompRing(AMX *pAMX, const cell *aParams)
 {
 	u32 nParams = (u32)( aParams[0] / sizeof( cell ) );
 	if( nParams < 1 ) {
@@ -4964,7 +4965,7 @@ cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_StompRing(AMX *pAMX, cell *aParams)
 
 // Checkpoint functions
 
-cell AMX_NATIVE_CALL CMAST_Checkpoint::Checkpoint_Save(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_Checkpoint::Checkpoint_Save(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Checkpoint_Save", 0 );
 	BOOL bResult;
@@ -4976,7 +4977,7 @@ cell AMX_NATIVE_CALL CMAST_Checkpoint::Checkpoint_Save(AMX *pAMX, cell *aParams)
 /////////////////////////////////////////////////////////////////
 // destruct entity functions
 
-cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_BeginCutScene(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_BeginCutScene(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Game_BeginCutScene", 1 );
 	char szTitle[100] = "";
@@ -4994,7 +4995,7 @@ cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_BeginCutScene(AMX *pAMX, cell *aPar
 }
 
 
-cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_EndCutScene(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_EndCutScene(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Game_EndCutScene", 0 );
 
@@ -5004,7 +5005,7 @@ cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_EndCutScene(AMX *pAMX, cell *aParam
 }
 
 // exits current level and loads the level named in the first parameter.
-cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_WinLevel(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_WinLevel(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Game_WinLevel", 1 );
 	char szCommand[100] = "";
@@ -5020,7 +5021,7 @@ cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_WinLevel(AMX *pAMX, cell *aParams)
 
 
 // Enters pause mode -- USED ONLY FOR THE CREATION OF CUTSCENES!
-cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_DoPauseMode(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_DoPauseMode(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Game_DoPauseMode", 0 );
 	Game_bEnterPauseModeImmediatelyForCutsceneCreation = TRUE;
@@ -5038,7 +5039,7 @@ cell AMX_NATIVE_CALL CMAST_GameWrapper::Game_DoPauseMode(AMX *pAMX, cell *aParam
 // If found, returns a tack handle. If not, returns NULL.
 //
 // Tack_Find entity_handle, sName
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Find(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_Find", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5070,7 +5071,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Find(AMX *pAMX, cell *aParams)
 // Health typically ranges from 0 to 1, but can go beyond if desired.
 //
 // Tack_GetHealth tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetHealth(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetHealth(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetHealth", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5088,7 +5089,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetHealth(AMX *pAMX, cell *aParams)
 // Health typically ranges from 0 to 1, but can go beyond if desired.
 //
 // Tack_SetHealth tack_handle health
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetHealth(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetHealth(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_SetHealth", 2 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5107,7 +5108,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetHealth(AMX *pAMX, cell *aParams)
 // Sets the armor profile of the tack specified by the given handle.
 //
 // Tack_SetArmorProf tack_handle, sArmorProfileName
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetArmorProf(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetArmorProf(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_SetArmorProf", 2 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5135,7 +5136,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetArmorProf(AMX *pAMX, cell *aPara
 // 1 to enable, 0 to disable.
 //
 // Tack_Enable tack_handle, bool
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Enable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Enable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_Enable", 2 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5154,7 +5155,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Enable(AMX *pAMX, cell *aParams)
 // Removes a tack's anchor.
 //
 // Tack_Remove tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Remove(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Remove(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_Remove", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5175,7 +5176,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_Remove(AMX *pAMX, cell *aParams)
 // The entity does not need to be a physics object.
 //
 // Tack_ToEntityStat tack_handle, entity_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityStat(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityStat(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_ToEntityStat", 2 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5203,7 +5204,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityStat(AMX *pAMX, cell *aPara
 // The entity does not need to be a physics object.
 //
 // Tack_ToEntityDyn tack_handle, entity_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityDyn(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityDyn(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_ToEntityDyn", 2 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5229,7 +5230,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToEntityDyn(AMX *pAMX, cell *aParam
 // Anchors the tack to the XYZ world point.
 //
 // Tack_ToPos tack_handle, x, y, z
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToPos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToPos(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_ToPos", 4 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5254,7 +5255,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_ToPos(AMX *pAMX, cell *aParams)
 // Sets the min/max range of the tack's anchor.
 //
 // Tack_SetRange tack_handle, min, max
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetRange(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetRange(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_SetRange", 3 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5276,7 +5277,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_SetRange(AMX *pAMX, cell *aParams)
 // Returns 1 if the tack is anchored, or 0 if it's not.
 //
 // Tack_IsEnabled tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_IsEnabled(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_IsEnabled(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_IsEnabled", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5293,7 +5294,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_IsEnabled(AMX *pAMX, cell *aParams)
 // Returns the current minimum anchor range of the tack.
 //
 // Tack_GetRangeMin tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMin(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMin(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetRangeMin", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5310,7 +5311,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMin(AMX *pAMX, cell *aParam
 // Returns the current maximum anchor range of the tack.
 //
 // Tack_GetRangeMax tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMax(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMax(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetRangeMax", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5328,7 +5329,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetRangeMax(AMX *pAMX, cell *aParam
 // Will return NULL if nothing is anchored to the specified tack.
 //
 // Tack_GetSnapped2Me tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetSnapped2Me(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetSnapped2Me(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetSnapped2Me", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5345,7 +5346,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetSnapped2Me(AMX *pAMX, cell *aPar
 // Returns the entity that this tack belongs to.
 //
 // Tack_GetPhysEntity tack_handle
-cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetPhysEntity(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetPhysEntity(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Tack_GetPhysEntity", 1 );
 	CFVerletTack *pTack = (CFVerletTack *)aParams[1];
@@ -5369,7 +5370,7 @@ cell AMX_NATIVE_CALL CMAST_TackWrapper::Tack_GetPhysEntity(AMX *pAMX, cell *aPar
 // Resets the specified physics object to a motionless state.
 // Also updates position and orientation of physics object based on position of entity
 // Phys_Reset entity_handle bool
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Reset(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Reset(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Reset", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5394,7 +5395,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Reset(AMX *pAMX, cell *aParams)
 // Freezes/unfreezes the specified physics object.
 //
 // Phys_Freeze entity_handle bool
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Freeze(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Freeze(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Freeze", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5421,7 +5422,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Freeze(AMX *pAMX, cell *aParams)
 // to sleep.
 //
 // Phys_Kickstart entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Kickstart(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Kickstart(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Kickstart", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5447,7 +5448,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Kickstart(AMX *pAMX, cell *aParams)
 // that might make it move (explosion nearby, etc.).
 //
 // Phys_Sleep entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Sleep(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Sleep(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_Sleep", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5474,7 +5475,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_Sleep(AMX *pAMX, cell *aParams)
 // 0.02 or 0.03.
 //
 // Phys_SetDampening entity_handle dampen
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetDampening(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetDampening(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_SetDampening", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5506,7 +5507,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetDampening(AMX *pAMX, cell *aPara
 // you may need a larger value like 5 seconds, but try to avoid this.
 //
 // Phys_SetPrimeSecs entity_handle seconds
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetPrimeSecs(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetPrimeSecs(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_SetPrimeSecs", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5535,7 +5536,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetPrimeSecs(AMX *pAMX, cell *aPara
 // something being blown upward by a steam vent.
 //
 // Phys_SetGravity entity_handle gravity
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetGravity(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetGravity(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_SetGravity", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5561,7 +5562,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_SetGravity(AMX *pAMX, cell *aParams
 // Otherwise, returns 0.
 //
 // Phys_IsFrozen entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsFrozen(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsFrozen(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_IsFrozen", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5585,7 +5586,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsFrozen(AMX *pAMX, cell *aParams)
 // Otherwise, returns 0.
 //
 // Phys_IsSleeping entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsSleeping(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsSleeping(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_IsSleeping", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5608,7 +5609,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_IsSleeping(AMX *pAMX, cell *aParams
 // Returns the current dampening value.
 //
 // Phys_GetDampening entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetDampening(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetDampening(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetDampening", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5631,7 +5632,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetDampening(AMX *pAMX, cell *aPara
 // Returns the current prime seconds value.
 //
 // Phys_GetPrimeSecs entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetPrimeSecs(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetPrimeSecs(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetPrimeSecs", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5654,7 +5655,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetPrimeSecs(AMX *pAMX, cell *aPara
 // Returns the current gravity value.
 //
 // Phys_GetDampening entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetGravity(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetGravity(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetGravity", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5677,7 +5678,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetGravity(AMX *pAMX, cell *aParams
 // Returns the number of tacks on the specified physics object.
 //
 // Phys_GetTackCount entity_handle
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTackCount(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTackCount(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetTackCount", 1 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5700,7 +5701,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTackCount(AMX *pAMX, cell *aPara
 // Returns the tack handle of the specified tack index.
 //
 // Phys_GetTack entity_handle tack_index
-cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTack(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTack(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Phys_GetTack", 2 );
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -5724,7 +5725,7 @@ cell AMX_NATIVE_CALL CMAST_PhysWrapper::Phys_GetTack(AMX *pAMX, cell *aParams)
 // Spline Wrappers
 //----------------------------------------------------------------------------------------------------------------------------
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Init(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Init(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "SActor_Init", 5);
@@ -5765,7 +5766,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Init(AMX *pAMX, cell *aPar
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_SetTimePos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_SetTimePos(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "SActor_SetTimePos", 2);
@@ -5790,7 +5791,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_SetTimePos(AMX *pAMX, cell
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_GetTimePos(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_GetTimePos(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "SActor_GetTimePos", 1);
@@ -5807,7 +5808,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_GetTimePos(AMX *pAMX, cell
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Reset(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Reset(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Reset", 2);
@@ -5829,7 +5830,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Reset(AMX *pAMX, cell *aPa
 
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Start(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Start(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Start", 1);
@@ -5849,7 +5850,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Start(AMX *pAMX, cell *aPa
 
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Stop(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Stop(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Stop", 1);
@@ -5869,7 +5870,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_Stop(AMX *pAMX, cell *aPar
 
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_IsDone(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_IsDone(AMX *pAMX, const cell *aParams)
 {
 
 	SCRIPT_CHECK_NUM_PARAMS( "HSActor_Start", 1);
@@ -5887,7 +5888,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SActor_IsDone(AMX *pAMX, cell *aP
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::GSActor_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::GSActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CGeneralSplineActor* pGSA = CGeneralSplineActor::Acquire();
 	if( !pGSA ) {
@@ -5899,7 +5900,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::GSActor_Acquire(AMX *pAMX, cell *
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::HSActor_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::HSActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CHorizontalSplineActor* pHSA = CHorizontalSplineActor::Acquire();
 	if( !pHSA ) {
@@ -5911,7 +5912,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::HSActor_Acquire(AMX *pAMX, cell *
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SSActor_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SSActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CSwingingSplineActor* pSSA = CSwingingSplineActor::Acquire();
 	if( !pSSA ) {
@@ -5923,7 +5924,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SSActor_Acquire(AMX *pAMX, cell *
 }
 
 
-cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SOSActor_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SOSActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CStaticOrientationSplineActor* pSOSA = CStaticOrientationSplineActor::Acquire();
 	if( !pSOSA ) {
@@ -5940,7 +5941,7 @@ cell AMX_NATIVE_CALL CMAST_SplineActorWrapper::SOSActor_Acquire(AMX *pAMX, cell 
 //----------------------------------------------------------------------------------------------------------------------------
 
 
-cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_MoveToPoint(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_MoveToPoint(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Barter_MoveToPoint", 1 );
 	char szPointName[100];
@@ -5956,7 +5957,7 @@ cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_MoveToPoint(AMX *pAMX, cell *aP
 
 
 // Barter_Remove( BOOL bFadeMusic )
-cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_Remove(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_Remove(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Barter_Remove", 1 );
 
@@ -5966,7 +5967,7 @@ cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_Remove(AMX *pAMX, cell *aParams
 }
 
 // Barter_SetAttractRadius(u32 uWhichTable, f32 fAttractMusicRadius, f32 fAttractSpeechRadius)
-cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_SetAttract(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_SetAttract(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Barter_SetAttract", 3 );
 	s32 uTable = (s32)aParams[1];
@@ -5992,7 +5993,7 @@ cell AMX_NATIVE_CALL CMAST_BarterWrapper::Barter_SetAttract(AMX *pAMX, cell *aPa
 // First parameter is handle to vehicle.
 // Second parameter is handle to spline.
 // Returns true on success, false otherwise.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPath(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPath(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_SetPath", 2 );
 
@@ -6030,7 +6031,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPath(AMX *pAMX, cell *aPar
 
 // clears a vehicle's path.  Vehicle will stop if it is currently travelling on a path.
 // First parameter is handle to vehicle.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_ClearPath(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_ClearPath(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_ClearPath", 1 );
 
@@ -6056,7 +6057,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_ClearPath(AMX *pAMX, cell *aP
 // puts player into vehicle for the duration of a level (i.e. racing level)
 // First parameter is handle to vehicle.
 // Second parameter is handle to player (from Bot_GetPlayer()).
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPlayer(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPlayer(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_SetPlayer", 2 );
 
@@ -6100,7 +6101,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_SetPlayer(AMX *pAMX, cell *aP
 // puts player into gunner position for the duration of a level (i.e. racing level)
 // First parameter is handle to vehicle.
 // Second parameter is handle to player (from Bot_GetPlayer()).
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerGun(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerGun(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_PlayerGun", 2 );
 
@@ -6145,7 +6146,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerGun(AMX *pAMX, cell *aP
 // Sets vehicle as player-driveable, or not-player-driveable.  AI driving is not affected.
 // First parameter is handle to vehicle.
 // Second parameter is TRUE for driveable, FALSE for not-driveable.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerDrive(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerDrive(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_PlayerDrive", 2 );
 
@@ -6171,7 +6172,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_PlayerDrive(AMX *pAMX, cell *
 // Sets vehicle as driveable or not driveable by any bot, player or AI controlled.
 // First parameter is handle to vehicle.
 // Second parameter is TRUE for driveable, FALSE for not-driveable.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_Driveable(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_Driveable(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_Driveable", 2 );
 
@@ -6197,7 +6198,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_Driveable(AMX *pAMX, cell *aP
 // Sets the maximum speed of the vehicle as a percentage of its normal maximum speed.
 // First parameter is handle to vehicle.
 // Second parameter is speed percentage, from 1 to 100 (ordinary number, not floating point)
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_MaxSpeed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_MaxSpeed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_MaxSpeed", 2 );
 
@@ -6230,7 +6231,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_MaxSpeed(AMX *pAMX, cell *aPa
 
 // causes the vehicle's driver to jump out.
 // first parameter is handle to vehicle.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectDriver(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectDriver(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_EjectDriver", 1 );
 	CVehicle::StationStatus_e eStatus;
@@ -6268,7 +6269,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectDriver(AMX *pAMX, cell *
 
 // causes the vehicle's Gunner to jump out.
 // first parameter is handle to vehicle.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectGunner(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectGunner(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_EjectGunner", 1 );
 	CVehicle::StationStatus_e eStatus;
@@ -6306,7 +6307,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_EjectGunner(AMX *pAMX, cell *
 // returns the speed of the vehicle as a percentage of its maximum speed.
 // return value range is 0 to 100 (integer, not floating point)
 // first parameter is handle to vehicle.
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GetSpeed(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GetSpeed(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_GetSpeed", 1 );
 
@@ -6334,7 +6335,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GetSpeed(AMX *pAMX, cell *aPa
 // sets a vehicle's driving station as being exitable
 // first parameter is handle to vehicle
 // second parameter is "true" for exitable, "false" for not-exitable
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_DriverExit(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_DriverExit(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_DriverExit", 2 );
 
@@ -6359,7 +6360,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_DriverExit(AMX *pAMX, cell *a
 // sets a vehicle's gunning station as being exitable
 // first parameter is handle to vehicle
 // second parameter is "true" for exitable, "false" for not-exitable
-cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GunnerExit(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GunnerExit(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "Vehicle_GunnerExit", 2 );
 
@@ -6392,7 +6393,7 @@ cell AMX_NATIVE_CALL CMAST_VehicleWrapper::Vehicle_GunnerExit(AMX *pAMX, cell *a
 // Usage: FX_Explosion_Find sExplosionName
 //
 // sExplosionName is the name of the explosion group in the explosion group CSV.
-cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion_Find(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion_Find(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FX_Explosion_Find", 1 );
 	char szExplosionGroupName[100];
@@ -6412,7 +6413,7 @@ cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion_Find(AMX *pAMX, cell *aParams
 //
 // ExplosionHandle is handle of the explosion returned by FX_Explosion_Find.
 // EntityHandle is the handle of the entity returned by E_Find.
-cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "FX_Explosion", 2 );
 
@@ -6456,7 +6457,7 @@ cell AMX_NATIVE_CALL CMAST_FXWrapper::FX_Explosion(AMX *pAMX, cell *aParams)
 // Usage: G_NotifyGoodieUsed sGoodieName
 //
 // sGoodie name is the name of the goodie from CSV/GOODIES/goodies.csv.
-cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_NotifyGoodieUsed(AMX *pAMX, cell *aParams) 
+cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_NotifyGoodieUsed(AMX *pAMX, const cell *aParams) 
 {
 	SCRIPT_CHECK_NUM_PARAMS( "G_NotifyGoodieUsed", 1 );
 	char szGoodieName[100];
@@ -6474,7 +6475,7 @@ cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_NotifyGoodieUsed(AMX *pAMX, cell *aP
 // Usage: G_GiveToGlitch sGoodieName
 //
 // sGoodie name is the name of the goodie from CSV/GOODIES/goodies.csv.
-cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_GiveToGlitch(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_GiveToGlitch(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "G_GiveToGlitch", 1 );
 	char szGoodieName[100];
@@ -6507,7 +6508,7 @@ cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_GiveToGlitch(AMX *pAMX, cell *aParam
 // Usage: G_IsInInventory sGoodieName
 //
 // sGoodie name is the name of an item from the itemlist.csv.
-cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_IsInInventory(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_IsInInventory(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_CHECK_NUM_PARAMS( "G_IsInInventory", 1 );
 	char szGoodieName[100];
@@ -6552,7 +6553,7 @@ cell AMX_NATIVE_CALL CMAST_GoodieWrapper::G_IsInInventory(AMX *pAMX, cell *aPara
 //
 // If bEnableRumbleShake is TRUE, the debris entity will shake when it receives rumble.
 // If bEnableRumbleShake is FALSE, the debris entity will not shake when it receives rumble.
-cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_RumbleShake( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_RumbleShake( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_RumbleShake", 2 );
 
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -6577,7 +6578,7 @@ cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_RumbleShake( AMX *pAMX, cell *aPar
 //
 // Returns TRUE if rumble shake is enabled.
 // Returns FALSE if rumble shake is disabled.
-cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_GetRumbleShake( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_GetRumbleShake( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_GetRumbleShake", 1 );
 
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -6600,7 +6601,7 @@ cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_GetRumbleShake( AMX *pAMX, cell *a
 //
 // If fAutoShakeSecondsMin or Max is 0, auto-shaking is disabled.
 // Otherwise, the two parameters specify a time range in which auto-spawing will occur.
-cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_SetAutoShake( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_SetAutoShake( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_SetAutoShake", 3 );
 
 	CEntity *pE = (CEntity *)(aParams[1]);
@@ -6624,7 +6625,7 @@ cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_SetAutoShake( AMX *pAMX, cell *aPa
 // BOOL Deb_Shake( hDebrisEntity, fUnitIntensity )
 //
 // Shakes the debris entity at the given unit intensity.
-cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_Shake( AMX *pAMX, cell *aParams ) {
+cell AMX_NATIVE_CALL CMAST_DebrisWrapper::Deb_Shake( AMX *pAMX, const cell *aParams ) {
 	SCRIPT_CHECK_NUM_PARAMS( "Deb_Shake", 2 );
 
 	CEntity *pE = (CEntity *)(aParams[1]);

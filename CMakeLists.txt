@@ -78,7 +78,7 @@ endif()
 
 add_subdirectory(port/shasm)        # shader assembler, runs during the build
 add_subdirectory(port/scriptconv)   # script converter, runs during the build
-add_subdirectory(Lib/SmallAMX)      # script VM
+add_subdirectory(port/pawn)         # script VM
 add_subdirectory(Lib/Canine)        # our engine, taking over from Fang2
 add_subdirectory(Lib/Fang2)         # original engine
 add_subdirectory(App/ma)            # game and Windows shell

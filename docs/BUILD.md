@@ -14,6 +14,9 @@ Bink for movies.
   the build stops at `Cannot open include file: 'afxwin.h'`.
 - CMake 4.2 or newer, the first version that knows Visual Studio 2026. The copy
   that comes with Visual Studio will do.
+- The source of Pawn 4.2, the script VM. The build looks for it in
+  `..\dep_src\pawn-4.2.7707\`, or in the folder that you set `MAGGOT_PAWN_DIR` to.
+  Don't change it: [its licence](PORT_PLAN.md#pawn) is more permissive for an unmodified copy.
 - Windows 10/11 SDK (d3d9, dsound, dinput headers ship with it).
 - **No legacy DirectX SDK.** The DX8 API is mapped onto DX9 by
   `port\dx9shim\`, which also reimplements the small D3DX subset used.
@@ -30,6 +33,7 @@ any name:
 <parent>\
   maggot\    <- this repository
   assets\    <- mettlearms_xb.mst and the rest of the Xbox files
+  dep_src\   <- source of other projects: pawn-4.2.7707\
   build\     <- created by the build
 ```
 
@@ -76,11 +80,11 @@ do.
    shader is assembled again by the next build.
 
    So are the scripts. `port\scriptconv\` converts the 200 in the master file to
-   [Pawn's format](PORT_PLAN.md#pawn), in `data\scripts\` beside the exe. The game
-   doesn't use them yet. They are retail data, so don't hand them out with a build.
+   [Pawn's format](PORT_PLAN.md#pawn), in `data\scripts\` beside the exe, where the
+   game reads them. They are retail data, so don't hand them out with a build.
    CMake looks for the master file in `..\assets\`, or in the folder that you set
-   `MAGGOT_ASSETS_DIR` to. Without one, it says so and leaves the scripts out. Once the
-   file is there, run the `cmake --preset` command again.
+   `MAGGOT_ASSETS_DIR` to. Without one, it warns and leaves the scripts out, and levels
+   then run without them. Once the file is there, run the `cmake --preset` command again.
 
 3. After editing a shader, also run it past the real Direct3D 9 runtime - the
    game creates shaders at startup and a rejected one fails silently:
@@ -130,7 +134,7 @@ places that cut a pointer to 32 bits. They are all in the script code, for
 
 - `CMakeLists.txt` - compiler settings shared by the engine and the game, with
   the reason for each
-- `Lib\SmallAMX\`, `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\shasm\`,
+- `Lib\Canine\`, `Lib\Fang2\`, `App\ma\`, `port\pawn\`, `port\shasm\`,
   `port\scriptconv\` - one `CMakeLists.txt` each. To add or remove a source
   file, edit the list in the one it belongs to.
   Windows-only sources are in a list of their own
@@ -138,6 +142,7 @@ places that cut a pointer to 32 bits. They are all in the script code, for
 - `port\dx9shim\` - DX8-on-DX9 compatibility layer, until step 4
 - `port\shasm\` - shader assembler (`shvalid` checks all 123 shaders)
 - `port\scriptconv\` - script converter
+- `port\pawn\` - builds Pawn from `dep_src`
 - `port\crashlog\` - crash/hang capture
 - `port\menuart\` - the menu's "Quit Game" art and the script that builds it
 - `port\xbevocab\` - retail-data tools (see [`retail-data-audit.md`](retail-data-audit.md))

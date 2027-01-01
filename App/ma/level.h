@@ -154,6 +154,7 @@ extern BOOL level_IsInitialized( void );
 // loading functions:
 extern s32 level_Find( cchar *pszLevelTitle );
 extern s32 level_Find( Level_e nLevel );
+extern s32 level_FindByWorld( cchar *pszWorldResName );
 extern BOOL level_Load( cchar *pszLevelTitle, BOOL bShowLoadingScreen, cwchar *pwszLoadScreenHeading=NULL );
 extern BOOL level_LoadGenericLevel( cchar *pszWorldResName );
 extern void level_Unload( void );
@@ -200,6 +201,7 @@ extern void level_UnduckAudio( void ); //decrements the nDuckCount variable
 // movie functions:
 extern void level_SetIntroMovieHandle( cutscene_Handle_t hCutscene );
 extern void level_PlayIntroMovie();
+extern void level_SkipIntroMovie( void );
 
 // checkpoint functions:
 extern void level_CheckpointSave( void );

@@ -672,9 +672,23 @@ static BOOL _StartQuickSkipLevel( BOOL bLoadTestMode ) {
 		playerprofile_Set( i, NULL );
 	}
 	
-	// load the selected level...
-	if( !game_LoadGenericDebugLevel( pszLevelName ) ) {
-		return FALSE;
+	// PC port: load the level that the world belongs to, as the level select does, so that its scripts
+	// and other tables load too.  The generic level has none of them, and is only for worlds that
+	// no level uses.
+	s32 nLevelIndex = level_FindByWorld( pszLevelName );
+
+	if( nLevelIndex != -1 ) {
+		if( !game_LoadLevel( Level_aInfo[nLevelIndex].pszTitle, FALSE, NULL ) ) {
+			return FALSE;
+		}
+
+		level_SkipIntroMovie();
+	} else {
+		DEVPRINTF( "launcher: No level uses the world '%s'. Loading it without scripts.\n", pszLevelName );
+
+		if( !game_LoadGenericDebugLevel( pszLevelName ) ) {
+			return FALSE;
+		}
 	}
 	gameloop_ShowFPS( TRUE );
 

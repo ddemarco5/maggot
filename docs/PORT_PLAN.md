@@ -120,7 +120,7 @@ easy ones to begin with are described in
 | Module | Files | Why | Where |
 |---|---|---|---|
 | Maths | `fmath*`, `dx/fdx8math*`, `dx/fdx8gcmath_*`, `fsintbl` | Held most of the engine's inline assembly | Canine. **Done**, see [STATUS.md](STATUS.md#canine-maths) |
-| Script VM | `Lib/SmallAMX/`, `FScript*` | Keeps pointers in 32-bit cells, and the VM dates from 2002 | Canine: [current Pawn](#pawn), a converter for retail's scripts, and the handle table |
+| Script VM | SmallAMX, `FScript*` | Keeps pointers in 32-bit cells, and the VM dated from 2002 | Canine: [current Pawn](#pawn) and a converter for retail's scripts, both **done**, and the handle table |
 | Data loaders | `dx/fdx8load`, `Fworld`, `fvis`, `fshaders`, `fanim`, `fcamanim`, `fgamedata`, `fsndfx`, `ftext` (fonts) | Use the file as the live struct, with 4-byte pointers inside | Canine: read the disc layout, build separate native structs |
 | CPU detection | `fcpu.h`, `dx/fdx8cpu.cpp` | Was inline assembly that still tested for an 8086, 286 and 386 | Canine. **Done**, see [STATUS.md](STATUS.md#step-2a) |
 | Timer | `ftimer.h`, `dx/fdx8timer.cpp` | Tied to Windows. Its assembly is gone | Canine, early |
@@ -231,11 +231,12 @@ linking. The plan for it is in [step 3](#pawn).
 
 ## Step 3: move the script VM to Pawn
 
-SmallAMX is the 2002 runtime of a language called Small, which was later renamed
+SmallAMX was the 2002 runtime of a language called Small, which was later renamed
 [Pawn](https://www.compuphase.com/pawn/pawn.htm) and is still maintained. Current
 Pawn replaces it, rather than a rewrite of the old one. The source is in
 `dep_src/pawn-4.2.7707`, beside the repository. It is built into the game, so it
-needs no DLL.
+needs no DLL. It has to stay unmodified: the exception in its licence that allows
+static linking only covers that.
 
 **The catch:** current Pawn cannot load the disc's scripts as they are. It
 accepts only compiled-file version 11. All 200 retail scripts are version 5, and
@@ -247,7 +248,7 @@ for now, like the shaders, and [later at first run](#first-run).
 | Piece | What | State |
 |---|---|---|
 | 3a | Convert the scripts during the build | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3a) |
-| [3b](#step-3b) | Run them on Pawn | Not started |
+| 3b | Run them on Pawn | **Done** (2026-12-31). See [STATUS.md](STATUS.md#step-3b) |
 | [3c](#script-pointers) | Handles instead of pointers in script cells | Not started |
 | [3d](#2gb-limit) | Lift the 2 GB limit | Not started |
 
@@ -257,25 +258,6 @@ build, and the 64-bit build plays level 1 without the 2 GB limit.
 **Left for later:** new scripts written for Pawn 4. Its compiler passes natives an
 address where retail's scripts pass an offset into script data, so natives would
 have to accept both.
-
-<a id="step-3b"></a>
-
-### 3b: run them on Pawn
-
-- Build Pawn's `amx.c` from `dep_src`, unmodified and as C. Unmodified matters: the
-  exception in its licence that allows static linking only covers that. Set
-  `PAWN_CELL_SIZE` to 32, because 64-bit builds default to 64.
-- Adapt `FScript*`, and read the converted scripts from `data\scripts\`. The game then
-  needs them, so `ma_win` has to depend on the `scripts` target:
-  - arguments are pushed one by one before `amx_Exec`;
-  - a script won't start if any native it lists is unregistered, so missing ones
-    need a stub that reports and returns 0, as today;
-  - `amx_GetAddr` is gone, so Canine supplies its own;
-  - the line number in script errors comes from the debug table;
-  - Pawn stops a script that uses a negative data address, where the old VM reads or
-    writes whatever is there. Only random values from natives led to one in the tests
-    of 3a. Log it, so that we notice if it happens in the game.
-- Take SmallAMX out of the build.
 
 <a id="script-pointers"></a>
 
@@ -288,9 +270,6 @@ need 4-byte cells, so cells cannot simply be widened.
 
 A handle table in Canine replaces them. The natives in `App/ma` stay there and
 switch from casts to handles.
-
-The old VM also keeps jump targets and the addresses of natives in 32 bits. Pawn
-doesn't, so 3b solves that part.
 
 <a id="2gb-limit"></a>
 

@@ -20,6 +20,7 @@
 #define _FSCRIPT_H_ 1
 
 #include "fang.h"
+#include "fscriptvm.h"
 
 class CFScript
 {
@@ -35,7 +36,7 @@ public:
 	BOOL Unload();
 
 	BOOL m_bIsLoaded;
-	void *m_pProgram;
+	FScriptProgram *m_pProgram;		// PC port: was the script's file in memory. See fscriptvm.h in Canine
 	char m_szScriptFileName[32];
 	u32 m_uDataAreaSize;
 private:

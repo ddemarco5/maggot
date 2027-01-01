@@ -272,7 +272,7 @@ BOOL CFScriptSystem::Reset()
 
 // =============================================================================================================
 
-BOOL CFScriptSystem::RegisterNative(char *pszFuncName, AMX_NATIVE pfcnFunction)
+BOOL CFScriptSystem::RegisterNative(cchar *pszFuncName, AMX_NATIVE pfcnFunction)
 {
 	FASSERT(m_bIsInitialized);
 
@@ -653,7 +653,7 @@ void CFScriptSystem::PrintScriptError( cchar *pszFormat, ... )
 
 	if (CFScriptSystem::m_pCurScriptInst && CFScriptSystem::m_pCurScriptInst->m_pScript && CFScriptSystem::m_pCurScriptInst->m_pScript->m_szScriptFileName )
 	{
-		sprintf( szFormat, "%s %d ", CFScriptSystem::m_pCurScriptInst->m_pScript->m_szScriptFileName, m_pCurScriptInst->m_oAMX.curline );
+		sprintf( szFormat, "%s %d ", CFScriptSystem::m_pCurScriptInst->m_pScript->m_szScriptFileName, fscriptvm_GetLine( &m_pCurScriptInst->m_oAMX ) );
 	}
 	else
 	{
@@ -702,7 +702,7 @@ void CFScriptSystem::PrintScriptMessage( cchar *pszFormat, ... )
 
 	if (CFScriptSystem::m_pCurScriptInst && CFScriptSystem::m_pCurScriptInst->m_pScript && CFScriptSystem::m_pCurScriptInst->m_pScript->m_szScriptFileName )
 	{
-		sprintf( szFormat, "%s %d ", CFScriptSystem::m_pCurScriptInst->m_pScript->m_szScriptFileName, m_pCurScriptInst->m_oAMX.curline );
+		sprintf( szFormat, "%s %d ", CFScriptSystem::m_pCurScriptInst->m_pScript->m_szScriptFileName, fscriptvm_GetLine( &m_pCurScriptInst->m_oAMX ) );
 	}
 	else
 	{
@@ -724,7 +724,7 @@ void CFScriptSystem::PrintScriptMessage( cchar *pszFormat, ... )
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_Trigger(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_Trigger(AMX *pAMX, const cell *aParams)
 {
 	TriggerEvent(aParams[1], (ucell)aParams[2], (ucell)aParams[3], (ucell)aParams[4]);
 	return(0);
@@ -732,7 +732,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_Trigger(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell CFScriptSystem::event_SetNotify(AMX *pAMX, cell *aParams)
+cell CFScriptSystem::event_SetNotify(AMX *pAMX, const cell *aParams)
 {
 	m_pCurScriptInst->m_uEventFlags |= (1 << aParams[1]);
 	return(0);
@@ -740,7 +740,7 @@ cell CFScriptSystem::event_SetNotify(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_StopNotify(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_StopNotify(AMX *pAMX, const cell *aParams)
 {
 	m_pCurScriptInst->m_uEventFlags &= ~(1 << aParams[1]);
 	return(0);
@@ -748,7 +748,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_StopNotify(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_SetWork(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_SetWork(AMX *pAMX, const cell *aParams)
 {
 	if(aParams[1] == 0)
 		m_pCurScriptInst->m_uFlags &= ~(CFSCRIPTINST_FLAG_DOWORK);
@@ -759,7 +759,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_SetWork(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintNum(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintNum(AMX *pAMX, const cell *aParams)
 {
 	SCRIPT_MESSAGE( "Script Number: %d", aParams[1] );
 	return(0);
@@ -767,7 +767,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintNum(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintStr(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintStr(AMX *pAMX, const cell *aParams)
 {
 	char szBuf[1024];
 
@@ -778,7 +778,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintStr(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintFloat(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintFloat(AMX *pAMX, const cell *aParams)
 {
 //	char szBuf[1024];
 
@@ -788,7 +788,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_DevPrintFloat(AMX *pAMX, cell *aParam
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_TranslateName(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_TranslateName(AMX *pAMX, const cell *aParams)
 {
 	char szEventName[200];
 	FillStringFromCell(szEventName, 199, pAMX, aParams[1]);
@@ -797,7 +797,7 @@ cell AMX_NATIVE_CALL CFScriptSystem::event_TranslateName(AMX *pAMX, cell *aParam
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CFScriptSystem::event_DelayWork(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CFScriptSystem::event_DelayWork(AMX *pAMX, const cell *aParams)
 {
 	m_pCurScriptInst->m_fDisabledCtdn = ConvertCellToF32(aParams[1]);
 

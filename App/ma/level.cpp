@@ -1479,6 +1479,25 @@ s32 level_Find( Level_e nLevel ) {
 }
 
 
+// PC port: returns the index of the level that uses the given world file.
+// Returns -1 if no level uses it.
+// The search is not case sensitive.
+s32 level_FindByWorld( cchar *pszWorldResName ) {
+	s32 i;
+
+	FASSERT( _bSystemInitialized );
+
+	for( i=0; i<Level_nCount; i++ ) {
+		// The generic level has no world of its own...
+		if( Level_aInfo[i].pszWorldResName && !fclib_stricmp( pszWorldResName, Level_aInfo[i].pszWorldResName ) ) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+
 // Call to load the specified level.
 // Returns TRUE if successful, or FALSE otherwise.
 // The title is not case sensative.
@@ -2372,6 +2391,11 @@ void level_SetIntroMovieHandle ( cutscene_Handle_t hIntroMovie ) {
 
 void level_PlayIntroMovie( void ) {
 	_bPlayIntroMovie = TRUE;
+}
+
+// PC port: call right after loading a level, to start it without its intro movie.
+void level_SkipIntroMovie( void ) {
+	_bPlayIntroMovie = FALSE;
 }
 
 void level_CheckpointSave( void ) {

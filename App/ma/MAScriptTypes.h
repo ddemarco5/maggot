@@ -53,42 +53,42 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL E_Find(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_FindInWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_FindOutWorld(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_Find(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_FindInWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_FindOutWorld(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL E_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsNamed(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsBot(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsDoor(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsMesh(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsSwitch(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsNamed(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsBot(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsDoor(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsMesh(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsSwitch(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL E_EnableTripwire(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_EnableTripwire(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL E_AddToWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_RemoveFromWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsInWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsTargetable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsHittable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsActionable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsTripwire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SetNormHealth(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_GetNormHealth(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SetTargetable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SnapToE(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_AddToWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_RemoveFromWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsInWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsTargetable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsHittable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsActionable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsTripwire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetNormHealth(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_GetNormHealth(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetTargetable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SnapToE(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL E_SetExplodArmor(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SetFlameArmor(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SetBulletArmor(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetExplodArmor(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetFlameArmor(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetBulletArmor(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL E_GetPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_TouchOfDeath(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SetDamageable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsDamageable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_Blast(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_GetPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_TouchOfDeath(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetDamageable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsDamageable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_Blast(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL E_DistanceBetween(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_DistanceBetween(AMX *pAMX, const cell *aParams);
 };
 const u32 CMAST_CMeshEntityWrapper_uMaxPoolSize = 100;
 
@@ -96,21 +96,21 @@ const u32 CMAST_CMeshEntityWrapper_uMaxPoolSize = 100;
 class CMAST_AlarmNetWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL E_AlarmNetFind(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_TurnOnAlarmNet(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_TurnOffAlarmNet(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_IsAlarmNetOn(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_AlarmNetFind(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_TurnOnAlarmNet(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_TurnOffAlarmNet(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_IsAlarmNetOn(AMX *pAMX, const cell *aParams);
 };
 
 
 class CMAST_SpawnSysWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL E_SpawnNetFind(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_TurnOnSpawnNet(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_TurnOffSpawnNet(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_GetSpawnNetDefCon(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL E_SetSpawnNetDefCon(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL E_SpawnNetFind(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_TurnOnSpawnNet(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_TurnOffSpawnNet(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_GetSpawnNetDefCon(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL E_SetSpawnNetDefCon(AMX *pAMX, const cell *aParams);
 };
 
 
@@ -122,25 +122,25 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL ME_Acquire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_Release(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_Find(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_AddToWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_RemoveFromWorld(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL ME_Acquire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_Release(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_Find(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_AddToWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_RemoveFromWorld(AMX *pAMX, const cell *aParams);
 	// This init takes only a mesh as a parameter.
-	static cell AMX_NATIVE_CALL ME_Init1(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_Init2(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_AnimSelect(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_SetAnimSpeed(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_GetAnimSpeed(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_SetAnimClamp(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_EnableAnim(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_GetUnitAnimPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_GetAnimPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_SetUnitAnimPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_SetAnimPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL ME_SetAlwaysWork(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL ME_Init1(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_Init2(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_AnimSelect(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_SetAnimSpeed(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_GetAnimSpeed(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_SetAnimClamp(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_EnableAnim(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_GetUnitAnimPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_GetAnimPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_SetUnitAnimPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_SetAnimPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL ME_SetAlwaysWork(AMX *pAMX, const cell *aParams);
 
 private:
 	static u32 m_uNumAcquired;
@@ -158,79 +158,79 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL Bot_Find(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_AddToWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_RemoveFromWorld(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_GetPlayer(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsDeadOrDying(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsDead(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_Find(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_AddToWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_RemoveFromWorld(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_GetPlayer(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsDeadOrDying(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsDead(AMX *pAMX, const cell *aParams);
 
 	//
 	// AI functions
 	//
-	static cell AMX_NATIVE_CALL Bot_JobWait(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_JobWaitAndLook(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_JobWander(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_JobPatrol(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_GoalGotoPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_GotoE(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_GotoEO(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_Attack(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_FacePt(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_FaceE(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_FacePlayer(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_LoadTalk(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_Talk(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_JobWait(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_JobWaitAndLook(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_JobWander(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_JobPatrol(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_GoalGotoPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_GotoE(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_GotoEO(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_Attack(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_FacePt(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_FaceE(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_FacePlayer(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_LoadTalk(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_Talk(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Bot_FollowLeader(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_SetBaseSpeed(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_ClrAttackSpecs(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_SetAttackSpecs( AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_TurnOnPercep(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_TurnOffPercep(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_UsePercep(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IgnorePercep(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsPercepOn(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsPercepInUse(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_FollowLeader(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_SetBaseSpeed(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_ClrAttackSpecs(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_SetAttackSpecs( AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_TurnOnPercep(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_TurnOffPercep(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_UsePercep(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IgnorePercep(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsPercepOn(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsPercepInUse(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Ai_EnableUnarmedPlayerRule(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Ai_DisableUnarmedPlayerRule(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Ai_IsUnarmedPlayerRuleEnabled(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Ai_CountEnemiesNear(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Ai_CountFriendsNear(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_CanSeeBot(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Ai_EnableUnarmedPlayerRule(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Ai_DisableUnarmedPlayerRule(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Ai_IsUnarmedPlayerRuleEnabled(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Ai_CountEnemiesNear(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Ai_CountFriendsNear(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_CanSeeBot(AMX *pAMX, const cell *aParams);
 
 	//
 	//  functions
 	//
-	static cell AMX_NATIVE_CALL Bot_GetAnimPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_FreezePlayer(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_UnfreezePlayer(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_GetAnimPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_FreezePlayer(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_UnfreezePlayer(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Bot_AttachAnim(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_DetachAnim(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_MaskUBody(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_MaskLBody(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_AttachAnim(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_DetachAnim(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_MaskUBody(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_MaskLBody(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Bot_LoadAnim(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_PlayAnim(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_LoadAnim(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_PlayAnim(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Bot_TurnAround( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL Bot_IsTurnedAround( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL Bot_SpotLightOn( AMX *pAMX, cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_TurnAround( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_IsTurnedAround( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_SpotLightOn( AMX *pAMX, const cell *aParams );
 
-	static cell AMX_NATIVE_CALL Bot_ZomStartForming( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL Bot_ZomFloatPieces( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL Bot_ZomCollapse( AMX *pAMX, cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_ZomStartForming( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_ZomFloatPieces( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_ZomCollapse( AMX *pAMX, const cell *aParams );
 
-	static cell AMX_NATIVE_CALL Bot_PossessExit( AMX *pAMX, cell *aParams );
+	static cell AMX_NATIVE_CALL Bot_PossessExit( AMX *pAMX, const cell *aParams );
 
-	static cell AMX_NATIVE_CALL BotBlink_Acquire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotBlink_Release(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotBlink_Init1(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotBlink_AbortScope(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotGlitch_FallDown(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL BotBlink_Acquire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotBlink_Release(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotBlink_Init1(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotBlink_AbortScope(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotGlitch_FallDown(AMX *pAMX, const cell *aParams);
 
 private:
 	static CFAnimInst *m_pAnimInst;
@@ -242,14 +242,14 @@ private:
 class CMAST_BTIWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL BTI_AcquireBTI( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_ReleaseBTI( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_InitBTI( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_PlayBTI( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_IsBTIPlaying( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_SetAudio2D( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_SetAudioRadius( AMX *pAMX, cell *aParams );
-	static cell AMX_NATIVE_CALL BTI_DuckAudWhenPlay( AMX *pAMX, cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_AcquireBTI( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_ReleaseBTI( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_InitBTI( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_PlayBTI( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_IsBTIPlaying( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_SetAudio2D( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_SetAudioRadius( AMX *pAMX, const cell *aParams );
+	static cell AMX_NATIVE_CALL BTI_DuckAudWhenPlay( AMX *pAMX, const cell *aParams );
 };
 
 class CMAST_DoorWrapper
@@ -260,13 +260,13 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL Door_Find(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Door_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Door_GotoPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Door_GetUnitPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Door_GetUnitPosMap(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Door_SetLock(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Door_SnapToPos(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Door_Find(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Door_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Door_GotoPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Door_GetUnitPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Door_GetUnitPosMap(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Door_SetLock(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Door_SnapToPos(AMX *pAMX, const cell *aParams);
 };
 
 
@@ -278,8 +278,8 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL FV3Points1_Init1(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL FV3Points2_Init1(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL FV3Points1_Init1(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL FV3Points2_Init1(AMX *pAMX, const cell *aParams);
 };
 
 class CMAST_QuatObjWrapper
@@ -290,7 +290,7 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL FQuatSLERP_Init1(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL FQuatSLERP_Init1(AMX *pAMX, const cell *aParams);
 };
 
 //This is a spline based wrapper system
@@ -302,10 +302,10 @@ public:
 	static BOOL InitLevel();
 	static void UninitLevel();
 
-	static cell AMX_NATIVE_CALL Cam_Init(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Cam_Activate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Cam_Deactivate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Cam_Shake(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Cam_Init(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Cam_Activate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Cam_Deactivate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Cam_Shake(AMX *pAMX, const cell *aParams);
 
 private:
 	static CCamManualInfo *m_pCamInfo;
@@ -323,12 +323,12 @@ public:
 	static void UninitLevel();
 	static void Work();
 
-	static cell AMX_NATIVE_CALL CamAnim_GetHandle(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamAnim_Start(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamAnim_StartEx(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamAnim_StartEx2(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamAnim_End(AMX *pAMX, cell *aParams);
-//	static cell AMX_NATIVE_CALL CamAnim_Shake(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL CamAnim_GetHandle(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamAnim_Start(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamAnim_StartEx(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamAnim_StartEx2(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamAnim_End(AMX *pAMX, const cell *aParams);
+//	static cell AMX_NATIVE_CALL CamAnim_Shake(AMX *pAMX, const cell *aParams);
 
 private:
 	static void CamAnim_EndCutscene();
@@ -354,14 +354,14 @@ public:
 	static void CheckPointSave( void );
 	static void CheckPointRestore( void );
 
-	static cell AMX_NATIVE_CALL Timer_Set(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Timer_IsDone(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Timer_Set(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Timer_IsDone(AMX *pAMX, const cell *aParams);
 	//new functions for multiple event driver timers
-	static cell AMX_NATIVE_CALL Timer_AcquireETimer( AMX *pAMX, cell *aparams );
-	static cell AMX_NATIVE_CALL Timer_ReleaseETimer( AMX *pAMX, cell *aparams );
-	static cell AMX_NATIVE_CALL Timer_SetETimer( AMX *pAMX, cell *aparams );
-	static cell AMX_NATIVE_CALL Timer_ShowIcon( AMX *pAMX, cell *aparams );
-	static cell AMX_NATIVE_CALL Timer_HideIcon( AMX *pAMX, cell *aparams );
+	static cell AMX_NATIVE_CALL Timer_AcquireETimer( AMX *pAMX, const cell *aparams );
+	static cell AMX_NATIVE_CALL Timer_ReleaseETimer( AMX *pAMX, const cell *aparams );
+	static cell AMX_NATIVE_CALL Timer_SetETimer( AMX *pAMX, const cell *aparams );
+	static cell AMX_NATIVE_CALL Timer_ShowIcon( AMX *pAMX, const cell *aparams );
+	static cell AMX_NATIVE_CALL Timer_HideIcon( AMX *pAMX, const cell *aparams );
 	
 private:
 
@@ -385,14 +385,14 @@ public:
 	static BOOL InitSystem();
 	static void UninitSystem();
 
-	static cell AMX_NATIVE_CALL HUD_StartCAMsg(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_StartCAMsg(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL HUD_RadioStartBank(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL HUD_RadioStartStrm(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL HUD_RadioStop(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL HUD_RadioIsPlaying(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL HUD_SetMissionText(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL HUD_GetMissionIndex(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_RadioStartBank(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_RadioStartStrm(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_RadioStop(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_RadioIsPlaying(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_SetMissionText(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL HUD_GetMissionIndex(AMX *pAMX, const cell *aParams);
 
 private:
 };
@@ -407,35 +407,35 @@ public:
 
 	// GI stands for goodie instance.
 	// These operate on the goodie bag as a whole.
-	static cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL GB_GetNumGIs(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_GetProb(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_SetProb(AMX *pAMX, const cell *aParams);
 
 	// These operate on specific goodie instances.
-	static cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL GB_SetGoodieProb(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL GB_GetGoodieType(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_SetGoodieType(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_GetGoodieQuant1(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_SetGoodieQuant1(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_GetGoodieQuant2(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_SetGoodieQuant2(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_GetGoodieProb(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL GB_SetGoodieProb(AMX *pAMX, const cell *aParams);
 };
 
 class CMAST_Music
 {
 public:
-	static cell AMX_NATIVE_CALL Music_Play(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Music_PlayEx(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Music_PlayDefault(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Music_PlayDefaultEx(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Music_Stop(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Music_Play(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Music_PlayEx(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Music_PlayDefault(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Music_PlayDefaultEx(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Music_Stop(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL StreamingSfx_Play(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL StreamingSfx_PlayEx(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL StreamingSfx_Play(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL StreamingSfx_PlayEx(AMX *pAMX, const cell *aParams);	
 	
-	static cell AMX_NATIVE_CALL Speech_Play(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Speech_Stop(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL Speech_Play(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Speech_Stop(AMX *pAMX, const cell *aParams);	
 };
 
 //These functions operate on an entity, so I would think they should reside 
@@ -445,104 +445,104 @@ public:
 class CMAST_Audio
 {
 public:
-	static cell AMX_NATIVE_CALL Audio_GetSFXHandle(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_SetAmbientSFX(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_GetAmbientSFX(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_SetAmbientVol(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_GetAmbientVol(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_SetAmbientRad(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_GetAmbientRad(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_PlayAmbient(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_StopAmbient(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_Play2DSound(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_GetSFXHandle(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_SetAmbientSFX(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_GetAmbientSFX(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_SetAmbientVol(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_GetAmbientVol(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_SetAmbientRad(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_GetAmbientRad(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_PlayAmbient(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_StopAmbient(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_Play2DSound(AMX *pAMX, const cell *aParams);
 };
 
 
 class CMAST_Movie
 {
 public:
-	static cell AMX_NATIVE_CALL Movie_GetHandle(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Movie_Play(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Movie_PlayEx(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Movie_Stop(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Movie_GetHandle(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Movie_Play(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Movie_PlayEx(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Movie_Stop(AMX *pAMX, const cell *aParams);
 };
 
 
 class CMAST_Particle
 {
 public:
-	static cell AMX_NATIVE_CALL Particle_Find(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Particle_Start(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Particle_Stop(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Particle_Find(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Particle_Start(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Particle_Stop(AMX *pAMX, const cell *aParams);
 };
 
 class CMAST_Checkpoint
 {
 public:
-	static cell AMX_NATIVE_CALL Checkpoint_Save(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Checkpoint_Save(AMX *pAMX, const cell *aParams);
 };
 
 #if 0
 class CMAST_DestructEntityWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL DE_StartDestruct(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL DE_StartDestruct(AMX *pAMX, const cell *aParams);
 };
 #endif
 
 class CMAST_GameWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL Game_BeginCutScene(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Game_EndCutScene(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Game_WinLevel(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Game_DoPauseMode(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Game_BeginCutScene(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Game_EndCutScene(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Game_WinLevel(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Game_DoPauseMode(AMX *pAMX, const cell *aParams);
 };
 
 class CMAST_TackWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL Tack_Find(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_Find(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Tack_GetHealth(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_SetHealth(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_GetHealth(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_SetHealth(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Tack_SetArmorProf(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_SetArmorProf(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Tack_Enable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_Remove(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_ToEntityStat(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_ToEntityDyn(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_ToPos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_SetRange(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_Enable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_Remove(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_ToEntityStat(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_ToEntityDyn(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_ToPos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_SetRange(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Tack_IsEnabled(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_GetRangeMin(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_GetRangeMax(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Tack_GetSnapped2Me(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_IsEnabled(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_GetRangeMin(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_GetRangeMax(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_GetSnapped2Me(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Tack_GetPhysEntity(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Tack_GetPhysEntity(AMX *pAMX, const cell *aParams);
 };
 
 class CMAST_PhysWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL Phys_Reset(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_Freeze(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_Kickstart(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_Sleep(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_SetDampening(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_SetPrimeSecs(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_SetGravity(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_Reset(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_Freeze(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_Kickstart(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_Sleep(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_SetDampening(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_SetPrimeSecs(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_SetGravity(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Phys_IsFrozen(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_IsSleeping(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_GetDampening(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_GetPrimeSecs(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_GetGravity(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_IsFrozen(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_IsSleeping(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_GetDampening(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_GetPrimeSecs(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_GetGravity(AMX *pAMX, const cell *aParams);
 
-	static cell AMX_NATIVE_CALL Phys_GetTackCount(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Phys_GetTack(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_GetTackCount(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Phys_GetTack(AMX *pAMX, const cell *aParams);
 };
 
 
@@ -550,73 +550,73 @@ class CMAST_SplineActorWrapper
 {
 public:
 	//Spline Actor support functions -- These work on all Spline Actor types
-	static cell AMX_NATIVE_CALL SActor_Init(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL SActor_SetTimePos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL SActor_GetTimePos(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL SActor_Reset(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL SActor_Start(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL SActor_Stop(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL SActor_IsDone(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_Init(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_SetTimePos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_GetTimePos(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_Reset(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_Start(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_Stop(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL SActor_IsDone(AMX *pAMX, const cell *aParams);
 	//GSActor (General Spline Actor) specific functions
-	static cell AMX_NATIVE_CALL GSActor_Acquire(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL GSActor_Acquire(AMX *pAMX, const cell *aParams);
 	//HSActor (Horizontal Spline Actor) specific functions
-	static cell AMX_NATIVE_CALL HSActor_Acquire(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL HSActor_Acquire(AMX *pAMX, const cell *aParams);
 	//SSActor (Swinging Spline Actor) specific functions
-	static cell AMX_NATIVE_CALL SSActor_Acquire(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL SSActor_Acquire(AMX *pAMX, const cell *aParams);
 	//SOSActor (Static Orientation Spline Actor) specific functions
-	static cell AMX_NATIVE_CALL SOSActor_Acquire(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL SOSActor_Acquire(AMX *pAMX, const cell *aParams);
 };
 
 class CMAST_BarterWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL Barter_MoveToPoint(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Barter_Remove(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Barter_SetAttract(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL Barter_MoveToPoint(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Barter_Remove(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Barter_SetAttract(AMX *pAMX, const cell *aParams);	
 };
 
 class CMAST_VehicleWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL Vehicle_SetPath(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_ClearPath(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_SetPlayer(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_PlayerDrive(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_Driveable(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_MaxSpeed(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_PlayerGun(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_EjectDriver(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_EjectGunner(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_GetSpeed(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_DriverExit(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Vehicle_GunnerExit(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_SetPath(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_ClearPath(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_SetPlayer(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_PlayerDrive(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_Driveable(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_MaxSpeed(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_PlayerGun(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_EjectDriver(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_EjectGunner(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_GetSpeed(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_DriverExit(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Vehicle_GunnerExit(AMX *pAMX, const cell *aParams);	
 };
 
 class CMAST_FXWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL FX_Explosion_Find(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL FX_Explosion(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL FX_StompRing(AMX *pAMX, cell *aParams);		// PC port
+	static cell AMX_NATIVE_CALL FX_Explosion_Find(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL FX_Explosion(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL FX_StompRing(AMX *pAMX, const cell *aParams);		// PC port
 };
 
 // PC port: natives retail's scripts call that this source never had. Without
-// them the interpreter called a null pointer (see amx_Callback); the list came
+// them the interpreter called a null pointer (now Canine reports it, see fscriptvm.cpp); the list came
 // from port/xbevocab/scriptnatives.pl. Their signatures are not in the source,
 // so each one reads what it can and is written to do nothing harmful if a
 // script passes something else.
 class CMAST_PCPort
 {
 public:
-	static cell AMX_NATIVE_CALL Console_Enable(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Checkpoint_Save2(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsPosessed(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_IsRecruited(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Bot_Recruit(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Audio_Play2DSoundEx(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Misc_GetDifficulty(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Misc_GetValue(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL Misc_SetValue(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL Console_Enable(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Checkpoint_Save2(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsPosessed(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_IsRecruited(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Bot_Recruit(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Audio_Play2DSoundEx(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Misc_GetDifficulty(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Misc_GetValue(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL Misc_SetValue(AMX *pAMX, const cell *aParams);
 	static void ResetValues( void );	// called when a level starts
 	static void CheckPointSave( void );
 	static void CheckPointRestore( void );
@@ -625,18 +625,18 @@ public:
 class CMAST_GoodieWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL G_GiveToGlitch(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL G_NotifyGoodieUsed(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL G_IsInInventory(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL G_GiveToGlitch(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL G_NotifyGoodieUsed(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL G_IsInInventory(AMX *pAMX, const cell *aParams);	
 };
 
 class CMAST_DebrisWrapper
 {
 public:
-	static cell AMX_NATIVE_CALL Deb_RumbleShake(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Deb_GetRumbleShake(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Deb_SetAutoShake(AMX *pAMX, cell *aParams);	
-	static cell AMX_NATIVE_CALL Deb_Shake(AMX *pAMX, cell *aParams);	
+	static cell AMX_NATIVE_CALL Deb_RumbleShake(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Deb_GetRumbleShake(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Deb_SetAutoShake(AMX *pAMX, const cell *aParams);	
+	static cell AMX_NATIVE_CALL Deb_Shake(AMX *pAMX, const cell *aParams);	
 };
 
 #endif

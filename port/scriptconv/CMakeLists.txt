@@ -1,6 +1,5 @@
 # Converts the game's compiled scripts, which Pawn 4.2 can't load as they are, and puts
-# the results in data/scripts beside the executable. The game doesn't read them yet
-# (step 3b in docs/PORT_PLAN.md).
+# the results in data/scripts beside the executable, where the game reads them.
 #
 # TODO: The game will do this itself the first time it runs, and keep the results in a
 # cache. The scripts are retail data, so a build that other people get can't come with
@@ -38,6 +37,7 @@ if(EXISTS ${master_file})
         VERBATIM)
     add_custom_target(scripts ALL DEPENDS ${script_dir}/scripts.txt)
 else()
-    message(STATUS "The scripts won't be converted: there is no ${master_file}. "
+    message(WARNING "There is no ${master_file}, so the build can't convert the scripts, "
+        "and levels will run without them. "
         "Set MAGGOT_ASSETS_DIR to the folder that has it.")
 endif()

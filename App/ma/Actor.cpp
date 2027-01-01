@@ -406,7 +406,7 @@ void CMeshActor::LevelUninit()
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = CMeshActor::Acquire();
 
@@ -415,7 +415,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Acquire(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_Release(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_Release(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -431,14 +431,14 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Release(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_IsValid(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_IsValid(AMX *pAMX, const cell *aParams)
 {
 	return(((CMeshActor *)(aParams[1])) != NULL);
 }
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_Init(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_Init(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -475,7 +475,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Init(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_Activate(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_Activate(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -503,7 +503,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Activate(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_Deactivate(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_Deactivate(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -519,7 +519,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_Deactivate(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetPosObj(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetPosObj(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -542,7 +542,7 @@ cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetPosObj(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetQuatObj(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CMeshActor::MeshActor_SetQuatObj(AMX *pAMX, const cell *aParams)
 {
 	CMeshActor *pMA = (CMeshActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -893,7 +893,7 @@ void CBotActor::LevelUninit()
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_Acquire(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_Acquire(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pMA = CBotActor::Acquire();
 
@@ -902,7 +902,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Acquire(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_Release(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_Release(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pMA = (CBotActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -918,14 +918,14 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Release(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_IsValid(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_IsValid(AMX *pAMX, const cell *aParams)
 {
 	return(((CBotActor *)(aParams[1])) != NULL);
 }
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_Init1(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_Init1(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pMA = (CBotActor *)(aParams[1]);
 	if(pMA == NULL)
@@ -963,7 +963,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Init1(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_Init2(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_Init2(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pBA = (CBotActor *)(aParams[1]);
 	if(pBA == NULL)
@@ -999,7 +999,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Init2(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_Activate(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_Activate(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pBA = (CBotActor *)(aParams[1]);
 	if(pBA == NULL)
@@ -1021,7 +1021,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Activate(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_Deactivate(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_Deactivate(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pBA = (CBotActor *)(aParams[1]);
 	if(pBA == NULL)
@@ -1037,7 +1037,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_Deactivate(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_SetPosObj(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_SetPosObj(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pBA = (CBotActor *)(aParams[1]);
 	if(pBA == NULL)
@@ -1060,7 +1060,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_SetPosObj(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_SetQuatObj(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_SetQuatObj(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pBA = (CBotActor *)(aParams[1]);
 	if(pBA == NULL)
@@ -1084,7 +1084,7 @@ cell AMX_NATIVE_CALL CBotActor::BotActor_SetQuatObj(AMX *pAMX, cell *aParams)
 
 // =============================================================================================================
 
-cell AMX_NATIVE_CALL CBotActor::BotActor_SetAnimMult(AMX *pAMX, cell *aParams)
+cell AMX_NATIVE_CALL CBotActor::BotActor_SetAnimMult(AMX *pAMX, const cell *aParams)
 {
 	CBotActor *pBA = (CBotActor *)(aParams[1]);
 	if(pBA == NULL)

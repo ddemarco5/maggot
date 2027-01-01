@@ -72,7 +72,7 @@ public:
 
 	// This resets the system to be as if it had just been started up.
 	static BOOL Reset();
-	static BOOL RegisterNative(char *pszFuncName, AMX_NATIVE pfcnFunction);
+	static BOOL RegisterNative(cchar *pszFuncName, AMX_NATIVE pfcnFunction);
 
 	// Use this method to translate a string into an event number (do this
 	//   at init time and save it).
@@ -126,15 +126,15 @@ private:
 
 	static BOOL m_bIsInitialized, m_bLevelInitted;
 
-	static cell AMX_NATIVE_CALL event_Trigger(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_SetNotify(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_StopNotify(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_SetWork(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_DevPrintNum(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_DevPrintStr(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_DevPrintFloat(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_TranslateName(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL event_DelayWork(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL event_Trigger(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_SetNotify(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_StopNotify(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_SetWork(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_DevPrintNum(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_DevPrintStr(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_DevPrintFloat(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_TranslateName(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL event_DelayWork(AMX *pAMX, const cell *aParams);
 
 //----------------------------------------------------------------------------------------------------------------------------------
 // Private Data:

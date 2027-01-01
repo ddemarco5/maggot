@@ -97,14 +97,14 @@ private:
 	// This clears the pool.
 	static void ClearPool();
 
-	static cell AMX_NATIVE_CALL MeshActor_Acquire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_Release(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_Init(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_Activate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_Deactivate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_SetPosObj(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL MeshActor_SetQuatObj(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_Acquire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_Release(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_Init(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_Activate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_Deactivate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_SetPosObj(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL MeshActor_SetQuatObj(AMX *pAMX, const cell *aParams);
 
 	// These get registered in the script system by InitSystem().
 	static AMX_NATIVE_INFO m_aNatives[];
@@ -157,16 +157,16 @@ private:
 	// This clears the pool.
 	static void ClearPool();
 
-	static cell AMX_NATIVE_CALL BotActor_Acquire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_Release(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_Init1(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_Init2(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_Activate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_Deactivate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_SetPosObj(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_SetQuatObj(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL BotActor_SetAnimMult(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_Acquire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_Release(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_Init1(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_Init2(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_Activate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_Deactivate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_SetPosObj(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_SetQuatObj(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL BotActor_SetAnimMult(AMX *pAMX, const cell *aParams);
 
 	// These get registered in the script system by InitSystem().
 	static AMX_NATIVE_INFO m_aNatives[];
@@ -203,14 +203,14 @@ public:
 private:
 //	CCamMan *m_pCamMan;
 
-	static cell AMX_NATIVE_CALL CamActor_Acquire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Release(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Init(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Activate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Deactivate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_SetPosObj(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_SetQuatObj(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Acquire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Release(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Init(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Activate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Deactivate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_SetPosObj(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_SetQuatObj(AMX *pAMX, const cell *aParams);
 
 	// These get registered in the script system by InitSystem().
 	static AMX_NATIVE_INFO m_aNatives[];

@@ -20,10 +20,8 @@
 #include <stdio.h>
 //#include <stdlib.h>		// For malloc()
 #include <string.h>		// For strcpy()
-#include "FFile.h"
 #include "FScript.h"
-#include "fres.h"
-#include "amx.h"
+#include "FScriptSystem.h"
 
 // =============================================================================================================
 // Private definitions:
@@ -58,54 +56,15 @@ BOOL CFScript::LoadFromFile(const char *pszFileName)
 {
 	Unload();
 
-	AMX_HEADER hdr;
-
-	FFileHandle hInFile;
-
-	hInFile = ffile_Open(pszFileName, FFILE_OPEN_RONLY);
-	if(!FFILE_IS_VALID_HANDLE(hInFile))
-	{
-		return(FALSE);
-	}
-
-	if(ffile_Read(hInFile, sizeof(AMX_HEADER), &hdr) < 0)
-	{
-		return(FALSE);
-	}
-
-	u32 uBufferSize = hdr.stp;
-	m_uDataAreaSize = (s32)(hdr.hea) - (s32)(hdr.dat);
-#if FANG_PLATFORM_GC
-	uBufferSize = fang_ConvertEndian( (s32)hdr.stp );
-	m_uDataAreaSize = fang_ConvertEndian( (s32)(hdr.hea) ) - fang_ConvertEndian( (s32)(hdr.dat) );
-#endif
-	
-	FResFrame_t Frame = fres_GetFrame();
-	m_pProgram = fres_Alloc( uBufferSize );
+	// PC port: Canine loads the script, which the build has converted for Pawn.
+	m_pProgram = fscriptvm_Load(pszFileName, CFScriptSystem::m_paNativeFunc, CFScriptSystem::m_uNumNatives);
 	if(m_pProgram == NULL)
 	{
 		return(FALSE);
 	}
 
-	ffile_Seek(hInFile, 0, FFILE_SEEK_SET);
-	
-	if(ffile_Read(hInFile, hdr.size, m_pProgram) < 0)
-	{
-		fres_ReleaseFrame( Frame );
-		return(FALSE);
-	}
-	if(ffile_Close(hInFile) < 0)
-	{
-		fres_ReleaseFrame( Frame );
-		return(FALSE);
-	};
-
-
-#if FANG_PLATFORM_GC
-	m_pDataArea = (u8 *)(m_pProgram) + fang_ConvertEndian( (s32)(hdr.dat) );
-#else
-	m_pDataArea = (u8 *)(m_pProgram) + (s32)(hdr.dat);
-#endif
+	m_pDataArea = m_pProgram->pData;
+	m_uDataAreaSize = m_pProgram->nDataBytes;
 
 	strcpy(m_szScriptFileName, pszFileName);
 

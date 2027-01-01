@@ -45,7 +45,7 @@ if (defined($verbose) && $verbose eq "--calls") {
 my %registered;     # native name -> implementing function (as written in the table)
 my %funcinfo;       # function name (last component) -> { check => N, maxidx => N, variadic => 0/1 }
 my @sources;
-for my $dir ("$srcdir/App/ma", "$srcdir/App/ma/Ai", "$srcdir/Lib/Fang2", "$srcdir/Lib/SmallAMX") {
+for my $dir ("$srcdir/App/ma", "$srcdir/App/ma/Ai", "$srcdir/Lib/Fang2") {
     opendir(my $D, $dir) or next;
     push @sources, map { "$dir/$_" } grep { /\.(cpp|c)$/i } readdir($D);
     closedir($D);
@@ -55,7 +55,7 @@ for my $file (@sources) {
     my $text = do { local $/; <$F> };
     close($F);
 
-    # { "name", &function }, inside AMX_NATIVE_INFO tables (and core/console tables in amx)
+    # { "name", &function }, inside AMX_NATIVE_INFO tables
     while ($text =~ /"([A-Za-z_][A-Za-z0-9_]*)"\s*,\s*&?([A-Za-z_][A-Za-z0-9_:]*)\s*[,}]/g) {
         $registered{$1} = $2;
     }

@@ -148,7 +148,7 @@ endif()
 add_library(fang2win STATIC ${FANG2_SOURCES})
 
 target_include_directories(fang2win PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(fang2win PRIVATE maggot_settings PUBLIC canine smallamx)
+target_link_libraries(fang2win PRIVATE maggot_settings PUBLIC canine pawn)
 
 set_target_properties(fang2win PROPERTIES
     CXX_STANDARD 14

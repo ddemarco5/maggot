@@ -57,14 +57,14 @@ public:
 private:
 	CCamManualInfo m_oCamData;
 
-	static cell AMX_NATIVE_CALL CamActor_Acquire(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Release(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_IsValid(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Init(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Activate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_Deactivate(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_SetPosObj(AMX *pAMX, cell *aParams);
-	static cell AMX_NATIVE_CALL CamActor_SetQuatObj(AMX *pAMX, cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Acquire(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Release(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_IsValid(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Init(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Activate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_Deactivate(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_SetPosObj(AMX *pAMX, const cell *aParams);
+	static cell AMX_NATIVE_CALL CamActor_SetQuatObj(AMX *pAMX, const cell *aParams);
 
 	// These get registered in the script system by InitSystem().
 	static AMX_NATIVE_INFO m_aNatives[];

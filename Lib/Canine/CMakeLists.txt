@@ -37,9 +37,10 @@ set(CANINE_SOURCES
     # And for levels
     world/fworldload.cpp
 
-    # Scripts, from the disc's format to the one of Pawn 4.2. port/scriptconv compiles this
-    # too, and for now it is the only user.
+    # Scripts, from the disc's format to the one of Pawn 4.2 (port/scriptconv compiles that
+    # too, and for now it is the only user), and running them
     script/fscriptconv.cpp
+    script/fscriptvm.cpp
 )
 
 add_library(canine STATIC ${CANINE_SOURCES})
