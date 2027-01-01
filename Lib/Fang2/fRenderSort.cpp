@@ -34,9 +34,7 @@
 	#include "gc\fgcsh.h"
 #endif
 #if FANG_PLATFORM_DX
-	#include "dx\fdx8tex.h"
-	#include "dx\fdx8xfm.h"
-	#include "dx\fdx8vb.h"
+	#include "frenderback.h"	// PC port: was fdx8tex.h, fdx8xfm.h and fdx8vb.h
 #endif
 //ARG - >>>>>
 #if FANG_PLATFORM_PS2
@@ -1485,7 +1483,7 @@ void frs_FlushRenderLists( void )
 	fsh_TexOverride_ResetList();
 	
 	#if FANG_PLATFORM_DX
-		fdx8xfm_SetViewDXMatrix( TRUE );
+		frenderback_UpdateView();
 //ARG - >>>>>
 	#elif FANG_PLATFORM_PS2
 		fps2xfm_SetViewPS2Matrix();
@@ -1638,12 +1636,12 @@ void frs_FlushRenderLists( void )
 	}
 
 	#if FANG_PLATFORM_DX
-		fdx8tex_UncacheSelected();
+		frenderback_ForgetTextures();
 	#endif
 
 	#if FANG_PLATFORM_DX
 	//Uncache selected vertex buffer
-	fdx8vb_UncacheSelected();
+	frenderback_ForgetVertexBuffer();
 	#endif
 	
 	#if FANG_PLATFORM_GC
@@ -1844,7 +1842,7 @@ void frs_FlushRenderLists( void )
 
 	#if FANG_PLATFORM_DX
 	//Uncache selected vertex buffer
-	fdx8vb_UncacheSelected();
+	frenderback_ForgetVertexBuffer();
 	#endif
 
 	if ( FRS_bRenderFlags & FRS_RENDER_TRANSLUCENCIES )

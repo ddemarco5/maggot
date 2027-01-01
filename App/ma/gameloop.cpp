@@ -21,7 +21,7 @@
 #include "gameloop.h"
 #include "fresload.h"
 #if FANG_PLATFORM_WIN
-	#include "dx/fdx8vid.h"
+	#include "fwindow.h"
 	#include "win/screenshot.h"
 #endif
 #include "fcpu.h"
@@ -673,7 +673,7 @@ static BOOL _GameInit( void *pParameter ) {
 	fang_MemZero( &oPadioInit, sizeof( oPadioInit ) );
 
 #if FANG_PLATFORM_WIN
-	oPadioInit.DX8ONLY_ohWnd = (uintptr_t)fdx8vid_GetWindowHandle();
+	oPadioInit.DX8ONLY_ohWnd = (uintptr_t)fwindow_GetHandle();
 	oPadioInit.DX8ONLY_ohInstance = (uintptr_t)FVid_Win.hInstance;
 	oPadioInit.DX8ONLY_pauInputEmulationMap = pParm->pauInputEmulationMap;
 	switch( Gameloop_nPlatform ) {
@@ -994,7 +994,7 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 			return FALSE;
 		}
 
-		if( fdx8vid_HaveFocus() ) {
+		if( fwindow_HaveFocus() ) {
 			// Our 3D window has the focus...
 
 			if( _IsEscKeyHit() ) {

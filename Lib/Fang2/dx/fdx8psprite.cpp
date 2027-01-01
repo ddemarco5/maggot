@@ -315,7 +315,7 @@ FViewportPlanesMask_t CFPSpriteGroup::Render( BOOL bPerformFrustumTest, FViewpor
 	}
 
 	// Set fill mode...
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	// Compute point scale factor...
 	if( !(m_nPSFlags & FPSPRITE_FLAG_SIZE_IN_PIXELS) ) {
@@ -514,7 +514,7 @@ FViewportPlanesMask_t CFPSpriteGroup::_RenderEmulatedGroup( BOOL bPerformFrustum
 	}
 
 	// Set fill mode...
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	// Set up fog..
 	if( !FRenderer_bFogEnabled || (m_nPSFlags & FPSPRITE_FLAG_NO_FOG) ) {
@@ -759,7 +759,7 @@ FViewportPlanesMask_t CFPSpriteGroup::_RenderEmulatedGroup( BOOL bPerformFrustum
 	}
 
 	// Set fill mode...
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	// Set up fog..
 	if( !FRenderer_bFogEnabled || (m_nPSFlags & FPSPRITE_FLAG_NO_FOG) ) 

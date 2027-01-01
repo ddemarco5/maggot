@@ -151,7 +151,7 @@ void ftext_DrawTexturePageCharacters( FDataFntFile_Font_t *pFont, u32 nTexturePa
 	fdraw_SetTexture( &pFont->paoTexInsts[ nTexturePageIdx ] );
 
 	// Set fill mode...
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	fdx8xfm_SetDXMatrices( FALSE );
 

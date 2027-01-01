@@ -21,7 +21,7 @@
 #include "fvid.h"
 #include "screengrab.h"
 #if FANG_PLATFORM_WIN
-	#include "dx/fdx8vid.h"
+	#include "fwindow.h"
 #endif
 
 //====================
@@ -96,7 +96,7 @@ void screenshot_Work( void ) {
 #if FANG_PLATFORM_WIN
 		// PC port: F12, which is what the comments here always claimed. SPACE
 		// is a gameplay button on a keyboard scheme, so it cannot stay bound.
-		BOOL bKeyDown = fdx8vid_HaveFocus() && ( GetAsyncKeyState( VK_F12 ) < 0 );
+		BOOL bKeyDown = fwindow_HaveFocus() && ( GetAsyncKeyState( VK_F12 ) < 0 );
 #else
 		BOOL bKeyDown = FALSE;// ADD SOME WAY OF CLICKING A SCREENSHOT ON OTHER PLATFORMS	
 #endif

@@ -34,45 +34,25 @@
 #define _MAX_DEV_LINES		128
 
 #if FANG_PLATFORM_DX
-	// DX:
-	extern void fdx8draw_Renderer_Open( void );
-	extern void fdx8draw_Renderer_Close( void );
+	// PC port: every renderer for the PC has these. They were fdx8draw_* of dx/fdx8draw.cpp
+	#include "frenderback.h"
 
-	extern BOOL fdx8draw_IsColorMaskSupported( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue );
-	extern BOOL fdx8draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawStencilOp_e nStencilFailOp, FDrawStencilOp_e nDepthFailOp, FDrawStencilOp_e nDepthPassOp );
-	extern void fdx8draw_SetCullDir( FDrawCullDir_e nCullDir );
-	extern void fdx8draw_EnableClipping( BOOL bEnable );
-	extern void fdx8draw_Color_SetFunc( FDrawColorFunc_e nColorFunc );
-	extern void fdx8draw_SetTexture( CFTexInst *pTexInst );
-	extern void fdx8draw_SetTexCoordXfmMode( FDrawTexCoordXfmMode_e nTexCoordXfmMode );
-	extern void fdx8draw_SetTexCoordXfmMtx( const CFMtx43A *pMtx43A );
-	extern void fdx8draw_Color_SetMask( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue );
-	extern void fdx8draw_Color_EnableDither( BOOL bEnable );
-	extern void fdx8draw_Alpha_SetTest( FDrawAlphaTest_e nAlphaTest, float fReference );
-	extern void fdx8draw_Alpha_SetBlendOp( FDrawBlendOp_e nBlendOp );
-	extern void fdx8draw_Depth_EnableWriting( BOOL bEnable );
-	extern void fdx8draw_Depth_SetTest( FDrawDepthTest_e nDepthTest );
-	extern void fdx8draw_Depth_SetBiasLevel( u32 nNewLevel );
-	extern void fdx8draw_Stencil_SetMode( FDrawStencilTest_e nStencilTest, u32 nReference, u32 nTestMask, u32 nWriteMask,
-										  FDrawStencilOp_e nStencilFailOp, FDrawStencilOp_e nDepthFailOp,
-										  FDrawStencilOp_e nDepthPassOp );
-
-	#define _IS_IsColorMaskSupported	fdx8draw_IsColorMaskSupported
-	#define _IS_IsStencilModeSupported	fdx8draw_IsStencilModeSupported
-	#define _IS_SetCullDir				fdx8draw_SetCullDir
-	#define _IS_EnableClipping			fdx8draw_EnableClipping
-	#define _IS_Color_SetFunc			fdx8draw_Color_SetFunc
-	#define _IS_SetTexture				fdx8draw_SetTexture
-	#define _IS_SetTexCoordXfmMode		fdx8draw_SetTexCoordXfmMode
-	#define _IS_SetTexCoordXfmMtx		fdx8draw_SetTexCoordXfmMtx
-	#define _IS_Color_SetMask			fdx8draw_Color_SetMask
-	#define _IS_Color_EnableDither		fdx8draw_Color_EnableDither
-	#define _IS_Alpha_SetTest			fdx8draw_Alpha_SetTest
-	#define _IS_Alpha_SetBlendOp		fdx8draw_Alpha_SetBlendOp
-	#define _IS_Depth_EnableWriting		fdx8draw_Depth_EnableWriting
-	#define _IS_Depth_SetTest			fdx8draw_Depth_SetTest
-	#define _IS_Depth_SetBiasLevel		fdx8draw_Depth_SetBiasLevel
-	#define _IS_Stencil_SetMode			fdx8draw_Stencil_SetMode
+	#define _IS_IsColorMaskSupported	frenderback_Draw_IsColorMaskSupported
+	#define _IS_IsStencilModeSupported	frenderback_Draw_IsStencilModeSupported
+	#define _IS_SetCullDir				frenderback_Draw_SetCullDir
+	#define _IS_EnableClipping			frenderback_Draw_EnableClipping
+	#define _IS_Color_SetFunc			frenderback_Draw_Color_SetFunc
+	#define _IS_SetTexture				frenderback_Draw_SetTexture
+	#define _IS_SetTexCoordXfmMode		frenderback_Draw_SetTexCoordXfmMode
+	#define _IS_SetTexCoordXfmMtx		frenderback_Draw_SetTexCoordXfmMtx
+	#define _IS_Color_SetMask			frenderback_Draw_Color_SetMask
+	#define _IS_Color_EnableDither		frenderback_Draw_Color_EnableDither
+	#define _IS_Alpha_SetTest			frenderback_Draw_Alpha_SetTest
+	#define _IS_Alpha_SetBlendOp		frenderback_Draw_Alpha_SetBlendOp
+	#define _IS_Depth_EnableWriting		frenderback_Draw_Depth_EnableWriting
+	#define _IS_Depth_SetTest			frenderback_Draw_Depth_SetTest
+	#define _IS_Depth_SetBiasLevel		frenderback_Draw_Depth_SetBiasLevel
+	#define _IS_Stencil_SetMode			frenderback_Draw_Stencil_SetMode
 
 #elif FANG_PLATFORM_GC
 	// GC:
@@ -1715,7 +1695,7 @@ void fdraw_Renderer_Open( void )
 	#if FANG_PLATFORM_PS2
 		fps2draw_Renderer_Open();
 	#elif FANG_PLATFORM_DX
-		fdx8draw_Renderer_Open();
+		frenderback_Draw_Open();
 	#elif FANG_PLATFORM_GC
 		fgcdraw_Renderer_Open();
 	#else
@@ -1734,7 +1714,7 @@ void fdraw_Renderer_Close( void )
 	#if FANG_PLATFORM_PS2
 		fps2draw_Renderer_Close();
 	#elif FANG_PLATFORM_DX
-		fdx8draw_Renderer_Close();
+		frenderback_Draw_Close();
 	#elif FANG_PLATFORM_GC
 		fgcdraw_Renderer_Close();
 	#else

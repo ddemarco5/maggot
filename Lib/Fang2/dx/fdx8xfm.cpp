@@ -22,6 +22,7 @@
 #include "fdx8.h"
 #include "fdx8xfm.h"
 #include "fdx8vid.h"
+#include "frenderback.h"	// PC port
 
 #include "fdx8vshader_const.h"
 
@@ -202,6 +203,13 @@ void fdx8xfm_SetModelDXMatrix(  BOOL bUsingVertexShaders )
 	{
 		FDX8_pDev->SetTransform( D3DTS_WORLDMATRIX(0), &Mtx );
 	}
+}
+
+
+// PC port: what fRenderSort.cpp calls
+void frenderback_UpdateView( void )
+{
+	fdx8xfm_SetViewDXMatrix( TRUE );
 }
 
 

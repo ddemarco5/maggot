@@ -22,6 +22,7 @@
 
 #include "fang.h"
 #include "fmath.h"
+#include "frenderer.h"
 #include "fdx8vshader_const.h"
 
 
@@ -319,6 +320,17 @@ FINLINE HRESULT FDX8_SetProjMatrix( D3DXMATRIX *pD3DProjMatrix )
 		hResult = FDX8_pDev->SetVertexShaderConstant( CV_VIEWPROJ_0, &matViewProj(0, 0), 4 );
 	}
 	return hResult;
+}
+
+// PC port: the fill mode of frenderer.h for Direct3D. It was FRenderer_nD3DFillMode in frenderer.cpp.
+FINLINE DWORD fdx8_GetFillMode( void )
+{
+	switch( FRenderer_nFillMode )
+	{
+		case FRENDERER_FILLMODE_WIREFRAME:	return D3DFILL_WIREFRAME;
+		case FRENDERER_FILLMODE_POINT:		return D3DFILL_POINT;
+		default:							return D3DFILL_SOLID;
+	}
 }
 
 //

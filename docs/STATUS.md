@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), and [the first of three parts](#step-5b-1) of [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), and two of three parts of [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), and [names and calls](#step-5b-2) |
 
 <a id="step-1-cmake"></a>
 
@@ -788,6 +788,35 @@ What was checked:
   `fang.cpp`, `frenderer.cpp` and `fRenderSort.cpp` in the engine, and `game.cpp`, `gameloop.cpp` and
   `screenshot.cpp` in the game. The launcher's files read Direct3D 10 headers, but those come from MFC.
 - **Not checked:** other levels, and running out of memory while a mesh loads.
+
+<a id="step-5b-2"></a>
+
+### Step 5b, part 2: names and calls (2026-12-31)
+
+**The shared code no longer calls Direct3D by name, and the game no longer includes it.** There are two new headers
+in Canine. For now, both are implemented in `Lib/Fang2/dx/`.
+
+| Header | What is in it |
+|---|---|
+| `render/frenderback.h` | What a renderer has to provide and no other header has: the 16 state functions of `fdraw` with an open and a close, and three for `fRenderSort.cpp` |
+| `window/fwindow.h` | The window handle and the focus, for the game. [5c](PORT_PLAN.md#step-5c) moves the window itself there |
+
+- **`Fdraw.cpp`** had its own prototypes of `fdx8draw_*`. The functions are the same, with the new names.
+- **`frenderer.cpp`** kept the fill mode as a Direct3D value. The old renderer now works that out itself, in
+  `fdx8_GetFillMode()`.
+- **The fog colour for Direct3D is gone.** It was worked out each time, but only lines that were commented out
+  used it.
+
+What was checked:
+
+- **The pictures of 5a:** all 13 scenes, and mines 1 at frames 1, 2, 60, 300, 600 and 1800, are identical in 32-bit
+  and 64-bit Release. The scenes use wireframe and points too, so they cover the fill mode.
+- **64-bit Debug:** the scenes, and mines 1 at frames 60 and 600, are the same as in Debug before. No asserts.
+- **A normal start** of the 64-bit game gets to mines 1, with sound and pads, which get the window handle.
+- **Who still reads `d3d9.h`**, from the compiler's records: nothing in the game, and outside `dx/` only
+  `fang.cpp`, the shim and the movie drawing.
+- **Not checked:** switching away from the game and back. The two functions for the focus and the handle only pass
+  on what the old ones return.
 
 <a id="screenshots"></a>
 

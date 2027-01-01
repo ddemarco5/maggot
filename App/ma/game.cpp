@@ -40,7 +40,7 @@
 #include "fshadow.h"
 #include "fmovie2.h"
 #if FANG_PLATFORM_WIN
-	#include "dx/fdx8vid.h"
+	#include "fwindow.h"
 #endif
 
 #include "eboomer.h"
@@ -592,7 +592,7 @@ void game_ControlModeWork() {
 #if FANG_PLATFORM_WIN
 	{
 		static BOOL _bHadFocus = FALSE;	// only a loss after focus was seen counts
-		BOOL bHaveFocus = fdx8vid_HaveFocus();
+		BOOL bHaveFocus = fwindow_HaveFocus();
 		bFocusLost = _bHadFocus && !bHaveFocus && !picturerun_IsActive();
 		_bHadFocus = bHaveFocus;
 	}
@@ -2453,7 +2453,7 @@ BOOL game_InitLocalizedResources( void ) {
 	oAudioInit.uPriorityLimits    = 0;
 	oAudioInit.paoPriorityLimits  = NULL;
 	#if FANG_PLATFORM_WIN
-	oAudioInit.DX8ONLY_ohWnd      = (uintptr_t)fdx8vid_GetWindowHandle();
+	oAudioInit.DX8ONLY_ohWnd      = (uintptr_t)fwindow_GetHandle();
 	oAudioInit.DX8ONLY_ohInstance = (uintptr_t)FVid_Win.hInstance;
 	#endif
 

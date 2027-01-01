@@ -23,6 +23,7 @@
 #include "fdx8vb.h"
 #include "fdx8vid.h"
 #include "fmeshbuffers.h"	// PC port
+#include "frenderback.h"
 
 #include "fperf.h"
 
@@ -586,6 +587,11 @@ void fdx8vb_UncacheSelected( void ) {
 	FASSERT( _bWindowCreated );
 
 	_pSelectedVB = NULL;
+}
+
+// PC port: what fRenderSort.cpp calls
+void frenderback_ForgetVertexBuffer( void ) {
+	fdx8vb_UncacheSelected();
 }
 
 void fdx8vb_AttachToVertexShader( FDX8VB_t *pVB, DWORD hVertexShader ) {

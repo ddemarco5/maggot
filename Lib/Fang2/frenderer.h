@@ -75,11 +75,7 @@ extern CFColorMotif FRenderer_FogMotif;			// Fog motif
 extern CFColorRGB FRenderer_FogColorRGB;		// Computed fog color (set by calling frenderer_Fog_ComputeColor)
 extern u32 FRenderer_nFogChangedKey;			// Incremented each time start, end, or motif is changed
 
-#if FANG_PLATFORM_DX
-	extern u32 FRenderer_FogD3DColor;
-	extern u32 FRenderer_nD3DFillMode;
-	extern const u32 FRenderer_anD3DFillMode[FRENDERER_FILLMODE_COUNT];
-#endif
+// PC port: the fill mode for Direct3D is fdx8_GetFillMode() in dx/fdx8.h. Nothing used the fog color for it.
 
 
 

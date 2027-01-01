@@ -476,7 +476,7 @@ BOOL CFMeshInst::DrawMaterialLight_P( FViewportPlanesMask_t nCrossesPlanesMask, 
 		fdx8_SetRenderState_CLIPPING( nCrossesPlanesMask != 0 );
 	#endif
 
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 	_SetCullDir_P( (FMeshCullDir_e)m_nCullDirection );
 	FDX8Mesh_t *pMeshIS = m_pMesh->pMeshIS;
 	u32 nMeshBoneCount = m_pMesh->nBoneCount;
@@ -748,7 +748,7 @@ void CFMeshInst::DrawMaterialSurface_P( FViewportPlanesMask_t nCrossesPlanesMask
 		fdx8_SetRenderState_CLIPPING( nCrossesPlanesMask != 0 );
 	#endif
 
-//	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+//	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 	_SetCullDir_P( (FMeshCullDir_e)m_nCullDirection );
 	FDX8Mesh_t *pMeshIS = m_pMesh->pMeshIS;
 	u32 nMeshBoneCount = m_pMesh->nBoneCount;
@@ -1003,7 +1003,7 @@ void CFMeshInst::DrawMaterialSpecular_P( FViewportPlanesMask_t nCrossesPlanesMas
 		fdx8_SetRenderState_CLIPPING( nCrossesPlanesMask != 0 );
 	#endif
 
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 	_SetCullDir_P( (FMeshCullDir_e)m_nCullDirection );
 	FDX8Mesh_t *pMeshIS = m_pMesh->pMeshIS;
 	u32 nMeshBoneCount = m_pMesh->nBoneCount;
@@ -1231,7 +1231,7 @@ void CFMeshInst::DrawMaterialTranslucency_P( FViewportPlanesMask_t nCrossesPlane
 		fdx8_SetRenderState_CLIPPING( nCrossesPlanesMask != 0 );
 	#endif
 
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 	_SetCullDir_P( (FMeshCullDir_e)m_nCullDirection );
 	FDX8Mesh_t *pMeshIS = m_pMesh->pMeshIS;
 	u32 nMeshBoneCount = m_pMesh->nBoneCount;
@@ -1497,7 +1497,7 @@ void CFMeshInst::DrawAllMaterials_P( FViewportPlanesMask_t nCrossesPlanesMask )
 		fdx8_SetRenderState_CLIPPING( nCrossesPlanesMask != 0 );
 	#endif
 
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	_SetCullDir_P( (FMeshCullDir_e)m_nCullDirection );
 
@@ -1911,7 +1911,7 @@ void CFMeshInst::DrawShadow_P( FViewportPlanesMask_t nCrossesPlanesMask, FMeshMa
 		fdx8_SetRenderState_CLIPPING( nCrossesPlanesMask != 0 );
 	#endif
 
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	_SetCullDir_P( (FMeshCullDir_e)m_nCullDirection );
 

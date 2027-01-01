@@ -458,10 +458,16 @@ Direct3D header. Three parts, which can be reviewed on their own:
 - *The structs of meshes and vertex buffers.* **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5b-1). They have
   a neutral header in Canine, `mesh/fmeshbuffers.h`, with an opaque pointer to `FRenderMesh`, which each renderer
   defines for itself. Textures already worked like that: only the renderer knows what is in `FTexData_t`.
-- *Names and calls.* The fill mode and fog colour in `frenderer`, the calls to `fdx8xfm`, `fdx8tex` and `fdx8vb`
-  in `fRenderSort.cpp`, and the macros in `Fdraw.cpp` that lead to `fdx8draw_*`.
+- *Names and calls.* **Done** (2026-12-31), see [STATUS.md](STATUS.md#step-5b-2). What the shared code calls in a
+  renderer, and had no header for, is in `render/frenderback.h` in Canine. The game asks `window/fwindow.h` for the
+  window handle and the focus.
 - *The build.* The old backend, `fmoviedraw_dx9.cpp` and `dx9shim.cpp` become a library of their own.
-  `fdx8.cpp` is split: the list of modules to start stays shared, and the Direct3D state goes.
+  `fdx8.cpp` is split: the list of modules to start stays shared, and the Direct3D state goes. `fang.cpp` calls it,
+  and is the last shared file outside `dx/` that reads a Direct3D header.
+  Some files in `dx/` aren't part of the renderer and stay shared: sound, pads, keyboard and mouse, files, storage,
+  the timer, system info and mesh collisions. Five of them include `fdx8.h` and need nothing from it but a macro.
+  The keyboard and mouse need the cursor functions of `fdx8vid.h` too, which go to `fwindow.h`. The crash screen
+  (`fxbexception.cpp`) resets the Direct3D state before it draws, which needs a function in `frenderback.h`.
 
 *Test:* the pictures of 5a don't change, in both builds. The compiler's records (`*CL.read.1.tlog`, in the
 build folder) show no `d3d9.h` outside that library. A search in the sources isn't enough, because one header

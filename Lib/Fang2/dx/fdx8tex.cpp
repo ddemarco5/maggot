@@ -21,6 +21,7 @@
 
 #include "fdx8tex.h"
 #include "fdx8vid.h"
+#include "frenderback.h"	// PC port
 
 #include "fmath.h"
 #include "fresload.h"
@@ -2981,6 +2982,12 @@ void fdx8tex_UncacheSelected( void )
 
 		_aSetTexState[nStageNum].bStateCached = FALSE;
 	}
+}
+
+// PC port: what fRenderSort.cpp calls
+void frenderback_ForgetTextures( void )
+{
+	fdx8tex_UncacheSelected();
 }
 
 void ftex_SetTexAddress( u32 nStageNum, BOOL bWrapU, BOOL bWrapV, BOOL bWrapW )

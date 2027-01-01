@@ -34,6 +34,7 @@
 #include "fres.h"
 #include "fperf.h"
 #include "fsysinfo.h"
+#include "fwindow.h"	// PC port
 #include "fkbm.h"	// PC port: WM_CHAR for text entry
 
 #include "sas_user.h"
@@ -1070,6 +1071,12 @@ HWND fdx8vid_GetWindowHandle( void )
 	return _hWnd;
 }
 
+// PC port: what the game calls
+void *fwindow_GetHandle( void )
+{
+	return fdx8vid_GetWindowHandle();
+}
+
 
 //
 //
@@ -1516,6 +1523,12 @@ BOOL fdx8vid_HaveFocus( void )
 	FASSERT( _bModuleInitialized );
 	FASSERT( FVid_bOnline );
 	return _bHaveFocus && !_bMinimized;
+}
+
+// PC port: what the game calls
+BOOL fwindow_HaveFocus( void )
+{
+	return fdx8vid_HaveFocus();
 }
 
 

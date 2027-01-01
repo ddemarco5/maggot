@@ -59,9 +59,11 @@ target_include_directories(canine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/mesh
     ${CMAKE_CURRENT_SOURCE_DIR}/movie
     ${CMAKE_CURRENT_SOURCE_DIR}/particle
+    ${CMAKE_CURRENT_SOURCE_DIR}/render
     ${CMAKE_CURRENT_SOURCE_DIR}/script
     ${CMAKE_CURRENT_SOURCE_DIR}/sound
     ${CMAKE_CURRENT_SOURCE_DIR}/system
+    ${CMAKE_CURRENT_SOURCE_DIR}/window
     ${CMAKE_CURRENT_SOURCE_DIR}/world)
 
 # Canine and Fang2 use each other's modules. CMake allows such a cycle between

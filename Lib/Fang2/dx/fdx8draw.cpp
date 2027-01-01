@@ -24,6 +24,7 @@
 #include "fclib.h"
 
 #include "fdx8draw.h"
+#include "frenderback.h"	// PC port: declares the functions for Fdraw.cpp
 #include "fdx8viewport.h"
 #include "fdx8tex.h"
 #include "fdx8xfm.h"
@@ -404,14 +405,14 @@ void fdraw_SetLineWidth(f32 fWidth)
 #endif
 }
 
-void fdx8draw_SetCullDir( FDrawCullDir_e nCullDir ) {
+void frenderback_Draw_SetCullDir( FDrawCullDir_e nCullDir ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nCullDir>=0 && nCullDir<FDRAW_CULLDIR_COUNT );
 	fdx8_SetRenderState_CULLMODE( _aMap_CullDir_D3DCULL[nCullDir].nD3DValue );
 }
 
-void fdx8draw_EnableClipping( BOOL bEnable ) {
+void frenderback_Draw_EnableClipping( BOOL bEnable ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	#if FANG_PLATFORM_WIN
@@ -421,7 +422,7 @@ void fdx8draw_EnableClipping( BOOL bEnable ) {
 
 static FDrawColorFunc_e _nCurrentColorFunc;
 
-void fdx8draw_Color_SetFunc( FDrawColorFunc_e nColorFunc ) {
+void frenderback_Draw_Color_SetFunc( FDrawColorFunc_e nColorFunc ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nColorFunc>=0 && nColorFunc<FDRAW_COLORFUNC_COUNT );
@@ -466,14 +467,14 @@ void fdx8draw_Color_SetFunc( FDrawColorFunc_e nColorFunc ) {
 	}
 }
 
-void fdx8draw_SetTexture( CFTexInst *pTexInst ) {
+void frenderback_Draw_SetTexture( CFTexInst *pTexInst ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 
 	fdx8tex_SetTexture( 0, pTexInst, _nD3DTexCoordIndex );
 }
 
-void fdx8draw_SetTexCoordXfmMode( FDrawTexCoordXfmMode_e nTexCoordXfmMode ) {
+void frenderback_Draw_SetTexCoordXfmMode( FDrawTexCoordXfmMode_e nTexCoordXfmMode ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nTexCoordXfmMode>=0 && nTexCoordXfmMode<FDRAW_TEXCOORDXFMMODE_COUNT );
@@ -506,14 +507,14 @@ void fdx8draw_SetTexCoordXfmMode( FDrawTexCoordXfmMode_e nTexCoordXfmMode ) {
 	}
 }
 
-void fdx8draw_SetTexCoordXfmMtx( const CFMtx43A *pMtx43A ) {
+void frenderback_Draw_SetTexCoordXfmMtx( const CFMtx43A *pMtx43A ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 
 	fdx8xfm_SetCustomDXMatrix( D3DTS_TEXTURE0, pMtx43A, FALSE );
 }
 
-void fdx8draw_Color_SetMask( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue ) {
+void frenderback_Draw_Color_SetMask( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue ) {
 	DWORD nD3DColorMaskFlags;
 	BOOL bDisable;
 
@@ -587,13 +588,13 @@ void fdx8draw_Color_SetMask( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOff
 	}
 }
 
-void fdx8draw_Color_EnableDither( BOOL bEnable ) {
+void frenderback_Draw_Color_EnableDither( BOOL bEnable ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	fdx8_SetRenderState_DITHERENABLE( bEnable );
 }
 
-void fdx8draw_Alpha_SetTest( FDrawAlphaTest_e nAlphaTest, float fReference ) {
+void frenderback_Draw_Alpha_SetTest( FDrawAlphaTest_e nAlphaTest, float fReference ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nAlphaTest>=0 && nAlphaTest<FDRAW_ALPHATEST_COUNT );
@@ -606,7 +607,7 @@ void fdx8draw_Alpha_SetTest( FDrawAlphaTest_e nAlphaTest, float fReference ) {
 	fdx8_SetRenderState_ALPHAREF( (DWORD)(fReference * 255.0f) );
 }
 
-void fdx8draw_Alpha_SetBlendOp( FDrawBlendOp_e nBlendOp ) {
+void frenderback_Draw_Alpha_SetBlendOp( FDrawBlendOp_e nBlendOp ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nBlendOp>=0 && nBlendOp<FDRAW_BLENDOP_COUNT );
@@ -616,14 +617,14 @@ void fdx8draw_Alpha_SetBlendOp( FDrawBlendOp_e nBlendOp ) {
 	fdx8_SetRenderState_DESTBLEND( (D3DBLEND)_aMap_BlendOp_D3DBLENDDST[nBlendOp].nD3DValue );
 }
 
-void fdx8draw_Depth_EnableWriting( BOOL bEnable ) {
+void frenderback_Draw_Depth_EnableWriting( BOOL bEnable ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( bEnable || FDraw_bCanDisableDepthWrites );
 	fdx8_SetRenderState_ZWRITEENABLE( bEnable );
 }
 
-void fdx8draw_Depth_SetTest( FDrawDepthTest_e nDepthTest ) {
+void frenderback_Draw_Depth_SetTest( FDrawDepthTest_e nDepthTest ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nDepthTest>=0 && nDepthTest<FDRAW_DEPTHTEST_COUNT );
@@ -634,14 +635,14 @@ void fdx8draw_Depth_SetTest( FDrawDepthTest_e nDepthTest ) {
 	}
 }
 
-void fdx8draw_Depth_SetBiasLevel( u32 nNewLevel ) {
+void frenderback_Draw_Depth_SetBiasLevel( u32 nNewLevel ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 	FASSERT( nNewLevel <= 16 );
 	fdx8_SetRenderState_ZBIAS( nNewLevel );
 }
 
-void fdx8draw_Stencil_SetMode( FDrawStencilTest_e nStencilTest, u32 nReference, u32 nTestMask, u32 nWriteMask,
+void frenderback_Draw_Stencil_SetMode( FDrawStencilTest_e nStencilTest, u32 nReference, u32 nTestMask, u32 nWriteMask,
 							   FDrawStencilOp_e nStencilFailOp, FDrawStencilOp_e nDepthFailOp,
 							   FDrawStencilOp_e nDepthPassOp ) {
 	FASSERT( _bWindowCreated );
@@ -685,7 +686,7 @@ void fdx8draw_Stencil_SetMode( FDrawStencilTest_e nStencilTest, u32 nReference, 
 	}
 }
 
-BOOL fdx8draw_IsColorMaskSupported( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue ) {
+BOOL frenderback_Draw_IsColorMaskSupported( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL bMaskOffBlue ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
 
@@ -710,7 +711,7 @@ BOOL fdx8draw_IsColorMaskSupported( BOOL bMaskOffRed, BOOL bMaskOffGreen, BOOL b
 	return FALSE;
 }
 
-BOOL fdx8draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawStencilOp_e nStencilFailOp,
+BOOL frenderback_Draw_IsStencilModeSupported( FDrawStencilTest_e nStencilTest, FDrawStencilOp_e nStencilFailOp,
 									  FDrawStencilOp_e nDepthFailOp, FDrawStencilOp_e nDepthPassOp ) {
 	FASSERT( _bWindowCreated );
 	FASSERT( frenderer_GetActive() == FRENDERER_DRAW );
@@ -971,7 +972,7 @@ static void _DrawIndexedPrim( FDrawPrimType_e nPrimType, const FDrawVtx_t *paSrc
 	}
 
 	// Set fill mode...
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	fdx8xfm_SetDXMatrices( FALSE );
 
@@ -1265,7 +1266,7 @@ static void _DrawPrim( FDrawPrimType_e nPrimType, const FDrawVtx_t *paSrcVertice
 	}
 
 	// Set fill mode...
-	fdx8_SetRenderState_FILLMODE( FRenderer_nD3DFillMode );
+	fdx8_SetRenderState_FILLMODE( fdx8_GetFillMode() );
 
 	fdx8xfm_SetDXMatrices( FALSE );
 
@@ -1516,7 +1517,7 @@ static void _DrawPrim( FDrawPrimType_e nPrimType, const FDrawVtx_t *paSrcVertice
 #endif
 }
 
-void fdx8draw_Renderer_Open( void ) {
+void frenderback_Draw_Open( void ) {
 	// Init render states...
 	fdx8_SetRenderState_ALPHABLENDENABLE( TRUE );
 	fdx8_SetRenderState_ALPHATESTENABLE( TRUE );
@@ -1561,7 +1562,7 @@ void fdx8draw_Renderer_Open( void ) {
 	_nFogChangedKey = FRenderer_nFogChangedKey - 1;
 }
 
-void fdx8draw_Renderer_Close( void ) {
+void frenderback_Draw_Close( void ) {
 	fdx9_SetPixelShader( FDX8_pDev,0);
 }
 
@@ -1979,17 +1980,17 @@ void fdraw_RenderScrQuad(const CFMtx43A *pCamera, CFVec3 *pLoc, CFTexInst *pTex,
 	
 	ZAxis.x = pCamera->aa[0][2]; ZAxis.y = pCamera->aa[1][2]; ZAxis.z = pCamera->aa[2][2];
 
-	fdx8draw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AI );
+	frenderback_Draw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AI );
 	if (pTex)
 	{
-		fdx8draw_SetTexture(pTex);
+		frenderback_Draw_SetTexture(pTex);
 	}
 	else
 	{
 		FDX8_pDev->SetTexture(0, (LPDIRECT3DTEXTURE8)fsh_GetAttenMap());
 	}
-	//fdx8draw_Alpha_SetBlendOp(FDRAW_BLENDOP_SRC_PLUS_DST);
-	fdx8draw_Alpha_SetBlendOp(FDRAW_BLENDOP_SRC);
+	//frenderback_Draw_Alpha_SetBlendOp(FDRAW_BLENDOP_SRC_PLUS_DST);
+	frenderback_Draw_Alpha_SetBlendOp(FDRAW_BLENDOP_SRC);
 
 	color.fRed = 1.0f;
 	color.fGreen = 1.0f;
@@ -2075,16 +2076,16 @@ void fdraw_RenderCorona(const CFMtx43A *pCamera, CFLight *pLight, float fCamDist
 
 	fScaleDelta *= pLight->m_fCoronaScale;
 
-	fdx8draw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AI );
+	frenderback_Draw_Color_SetFunc( FDRAW_COLORFUNC_DIFFUSETEX_AI );
 	if (pLight->m_pCoronaTex)
 	{
-		fdx8draw_SetTexture(pLight->m_pCoronaTex);
+		frenderback_Draw_SetTexture(pLight->m_pCoronaTex);
 	}
 	else
 	{
 		FDX8_pDev->SetTexture(0, (LPDIRECT3DTEXTURE8)fsh_GetAttenMap());
 	}
-	fdx8draw_Alpha_SetBlendOp(FDRAW_BLENDOP_SRC_PLUS_DST);
+	frenderback_Draw_Alpha_SetBlendOp(FDRAW_BLENDOP_SRC_PLUS_DST);
 
 	pLight->ComputeColor();
 

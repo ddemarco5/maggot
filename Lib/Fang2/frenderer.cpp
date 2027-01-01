@@ -22,10 +22,6 @@
 #include "fres.h"
 #include "fmath.h"
 
-#if FANG_PLATFORM_DX
-	#include "dx\\fdx8.h"
-#endif
-
 
 FRendererFillMode_e FRenderer_nFillMode;
 
@@ -39,17 +35,6 @@ f32 FRenderer_fOOFogEndMinusFogStartZ;
 CFColorMotif FRenderer_FogMotif;
 CFColorRGB FRenderer_FogColorRGB;
 u32 FRenderer_nFogChangedKey;
-
-#if FANG_PLATFORM_DX
-	u32 FRenderer_FogD3DColor;
-	u32 FRenderer_nD3DFillMode;
-
-	const u32 FRenderer_anD3DFillMode[FRENDERER_FILLMODE_COUNT] = {
-		D3DFILL_SOLID,
-		D3DFILL_WIREFRAME,
-		D3DFILL_POINT
-	};
-#endif
 
 
 
@@ -219,11 +204,6 @@ BOOL frenderer_ModuleStartup( void ) {
 	FRenderer_FogColorRGB = FRenderer_FogMotif.ColorRGB;
 	FRenderer_nFogChangedKey = 1;
 
-	#if FANG_PLATFORM_DX
-		FRenderer_FogD3DColor = 0x00ffffff;
-		FRenderer_nD3DFillMode = FRenderer_anD3DFillMode[FRenderer_nFillMode];
-	#endif
-
 	_bModuleInitialized = TRUE;
 
 	return TRUE;
@@ -343,10 +323,6 @@ FRendererFillMode_e frenderer_FillMode_Set( FRendererFillMode_e nFillMode ) {
 	nPrevFillMode = FRenderer_nFillMode;
 	FRenderer_nFillMode = nFillMode;
 
-	#if FANG_PLATFORM_DX
-		FRenderer_nD3DFillMode = FRenderer_anD3DFillMode[FRenderer_nFillMode];
-	#endif
-
 	return nPrevFillMode;
 }
 
@@ -460,31 +436,7 @@ void frenderer_Fog_GetState( FRendererFogState_t *pDestFogState ) {
 
 // Computes FRenderer_FogColorRGB
 void frenderer_Fog_ComputeColor( void ) {
-	#if FANG_PLATFORM_DX
-		CFColorRGB FogColorRGB;
-
-		FRenderer_FogMotif.ComputeColor( &FogColorRGB );
-
-		if( FogColorRGB != FRenderer_FogColorRGB ) {
-			u32 nR, nG, nB;
-
-			// We need to compute the D3D fog color...
-
-			FRenderer_FogColorRGB = FogColorRGB;
-
-			nR = fmath_FloatToU32( FogColorRGB.fRed * 255.0f);
-			nG = fmath_FloatToU32( FogColorRGB.fGreen * 255.0f);
-			nB = fmath_FloatToU32( FogColorRGB.fBlue * 255.0f);
-
-			FASSERT( nR < 256 );
-			FASSERT( nG < 256 );
-			FASSERT( nB < 256 );
-
-			FRenderer_FogD3DColor = (nR<<16) | (nG<<8) | nB;
-		}
-	#else
-		FRenderer_FogMotif.ComputeColor( &FRenderer_FogColorRGB );
-	#endif
+	FRenderer_FogMotif.ComputeColor( &FRenderer_FogColorRGB );
 }
 
 
