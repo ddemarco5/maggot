@@ -18,7 +18,7 @@
 #include "fres.h"
 #include "ftex.h"
 #include "fvid.h"
-#include "fvk.h"
+#include "fvk_frame.h"
 #include "fxfm.h"
 
 
@@ -243,6 +243,12 @@ void _InitOrtho( FViewport_t *pViewport, FViewportType_e nType, f32 fNearZ, f32 
 	Projection.fOffsetZ = -fNearZ * fOODepth;
 }
 
+
+// Vulkan rounds a colour to the nearest of the 256 steps. Direct3D 9 was always given the one below.
+f32 _RoundColorDown( f32 fUnit ) {
+	return (f32)(u32)( 255.0f * fUnit ) / 255.0f;
+}
+
 }	// namespace
 
 
@@ -317,8 +323,23 @@ FViewport_t *fviewport_GetActive( void ) {
 }
 
 
+// TODO: Render targets (step 5j in docs/PORT_PLAN.md).
 void fviewport_Clear( u32 nClearFlags, f32 fUnitRed, f32 fUnitGreen, f32 fUnitBlue, f32 fDepthValue, u32 nStencilValue ) {
-	FVK_NOT_DRAWN_YET();
+	FASSERT( _pActive );
+	if( _pActive->pTexDef ) {
+		FVK_NOT_DRAWN_YET();
+		return;
+	}
+
+	FVkClear_t Clear = {};
+	Clear.bColor = ( nClearFlags & FVIEWPORT_CLEARFLAG_COLOR ) != 0;
+	Clear.bDepth = ( nClearFlags & FVIEWPORT_CLEARFLAG_DEPTH ) != 0;
+	Clear.bStencil = ( nClearFlags & FVIEWPORT_CLEARFLAG_STENCIL ) != 0;
+	Clear.Color = { { _RoundColorDown( fUnitRed ), _RoundColorDown( fUnitGreen ), _RoundColorDown( fUnitBlue ), 0.0f } };
+	Clear.DepthStencil = { FMATH_MAX( 0.0f, FMATH_MIN( 1.0f, fDepthValue ) ), nStencilValue & 0xff };
+
+	const VkRect2D Area = { { (s32)_pActive->nScreenLeftX, (s32)_pActive->nScreenTopY }, { _pActive->nWidth, _pActive->nHeight } };
+	fvk_frame_Clear( Clear, Area );
 }
 
 

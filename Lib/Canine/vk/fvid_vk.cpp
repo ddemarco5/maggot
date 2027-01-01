@@ -1,15 +1,11 @@
 //////////////////////////////////////////////////////////////////////////////////////
 // fvid_vk.cpp - Canine's video module (fvid.h), for the Vulkan renderer.
 //
-// It has the window and the frames, but there is no Vulkan in it yet. The window stays
-// empty, and screenshots are black.
-//
-// TODO: The device and the swap chain (step 5d, part 2, in docs/PORT_PLAN.md).
+// This is the window and the order of things in a frame. What Vulkan does for it is in
+// fvk_device.cpp and fvk_frame.cpp.
 //////////////////////////////////////////////////////////////////////////////////////
 
 #include "fvid.h"
-
-#include <cstring>
 
 #include "fcolor.h"
 #include "floop.h"
@@ -19,7 +15,8 @@
 #include "fres.h"
 #include "ftext.h"
 #include "fvidmode.h"
-#include "fvk.h"
+#include "fvk_device.h"
+#include "fvk_frame.h"
 #include "fwindow.h"
 
 
@@ -34,35 +31,13 @@ u32 FVid_nSwapCounter;
 
 namespace {
 
-// Each pixel of a screenshot is 4 bytes: blue, green, red, alpha.
+// See fvk_frame_ReadPicture.
 constexpr u32 _SCREENSHOT_PIXEL_BYTES = 4;
 
 bool _bInFrame;					// Between fvid_Begin and fvid_End
 bool _bFrameDrawn;				// fvid_End was called, and fvid_Swap not yet
 FVidDrawOverlayFcn_t *_pDrawOverlay;
 FResFrame_t _WindowResFrame;	// All that is released together with the window
-
-
-// The picture is as large as it can be in the window without changing its shape.
-void _PlacePicture( void ) {
-	u32 nWindowWidth, nWindowHeight;
-	fwindow_GetSize( &nWindowWidth, &nWindowHeight );
-
-	const u32 nWidth = FVid_Mode.nPixelsAcross;
-	const u32 nHeight = FVid_Mode.nPixelsDown;
-	const f32 fScale = FMATH_MIN( (f32)nWindowWidth / (f32)nWidth, (f32)nWindowHeight / (f32)nHeight );
-
-	FWindowPicture_t Picture = {};
-	Picture.nBackWidth = nWindowWidth;
-	Picture.nBackHeight = nWindowHeight;
-	Picture.nWidth = FMATH_MIN( (u32)( (f32)nWidth * fScale + 0.5f ), nWindowWidth );
-	Picture.nHeight = FMATH_MIN( (u32)( (f32)nHeight * fScale + 0.5f ), nWindowHeight );
-	Picture.nLeft = (s32)( nWindowWidth - Picture.nWidth ) / 2;
-	Picture.nTop = (s32)( nWindowHeight - Picture.nHeight ) / 2;
-	Picture.nRenderWidth = nWidth;
-	Picture.nRenderHeight = nHeight;
-	fwindow_SetPicture( &Picture );
-}
 
 
 bool _MakeWindow( void *hMonitor ) {
@@ -79,6 +54,23 @@ bool _MakeWindow( void *hMonitor ) {
 	Desc.hInstance = FVid_Win.hInstance;
 	Desc.nIconID = FVid_Win.nIconIDI;
 	return fwindow_Create( &Desc ) != FALSE;
+}
+
+
+bool _StartVulkan( void ) {
+	if( !fvk_device_Create() ) {
+		return false;
+	}
+	if( !fvk_frame_Create( FVid_Win.nSwapInterval != 0 ) ) {
+		fvk_device_Destroy();
+		return false;
+	}
+	return true;
+}
+
+void _StopVulkan( void ) {
+	fvk_frame_Destroy();
+	fvk_device_Destroy();
 }
 
 
@@ -131,6 +123,7 @@ BOOL fvid_ModuleStartup( void ) {
 void fvid_ModuleShutdown( void ) {
 	FASSERT( !FVid_bOnline );
 	fvid_EnumerateReset();
+	fvk_device_Shutdown();
 }
 
 
@@ -147,23 +140,26 @@ BOOL fvid_CreateWindow( const FVidWin_t *pWinInfo ) {
 	FVid_Mode = Choice.Mode;
 	FVid_Win.VidMode = Choice.Mode;
 
-	// TODO: MSAA and the render scale (step 5o), and vsync with the swap chain.
+	// TODO: MSAA and the render scale (step 5o in docs/PORT_PLAN.md).
 	FVid_Win.fUnitFSAA = 0.0f;
 
-	if( !_MakeWindow( Choice.hMonitor ) ) {
+	// Vulkan can't wait for every second refresh.
+	FVid_Win.nSwapInterval = FVid_Win.nSwapInterval ? 1 : 0;
+
+	if( !_MakeWindow( Choice.hMonitor ) || !_StartVulkan() ) {
 		_CloseWindow();
 		return FALSE;
 	}
-	_PlacePicture();
 
 	FVid_bOnline = TRUE;
 	FVid_nFrameCounter = 1;
 	FVid_nRenderFrameCounter = 1;
-	DEVPRINTF( "fvid: the Vulkan renderer, which draws nothing yet, at %ux%u.\n", FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
+	DEVPRINTF( "fvid: the Vulkan renderer, which only clears the picture yet, at %ux%u.\n", FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown );
 
 	_WindowResFrame = fres_GetFrame();
 	if( !_TellWindowCreated() ) {
 		fres_ReleaseFrame( _WindowResFrame );
+		_StopVulkan();
 		_CloseWindow();
 		return FALSE;
 	}
@@ -177,6 +173,7 @@ void fvid_DestroyWindow( void ) {
 	}
 	fres_ReleaseFrame( _WindowResFrame );
 	_TellWindowDestroyed();
+	_StopVulkan();
 	_CloseWindow();
 }
 
@@ -238,7 +235,9 @@ BOOL fvid_Swap( void ) {
 	}
 	_bFrameDrawn = false;
 	++FVid_nSwapCounter;
-	return TRUE;
+
+	// The game ends if this fails. Nothing could be drawn any more.
+	return fvk_frame_Show();
 }
 
 
@@ -259,6 +258,5 @@ BOOL fvid_ScreenGrab( void *pDestBuffer, u32 nBufferBytes ) {
 		DEVPRINTF( "fvid: a screenshot needs %u bytes, and there are only %u.\n", nBytes, nBufferBytes );
 		return FALSE;
 	}
-	std::memset( pDestBuffer, 0, nBytes );
-	return TRUE;
+	return fvk_frame_ReadPicture( pDestBuffer, nBytes );
 }

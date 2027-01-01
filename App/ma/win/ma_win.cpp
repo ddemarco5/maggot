@@ -5,6 +5,7 @@
 #include "ma_win.h"
 #include "ma_winDlg.h"
 #include "fmovie2.h"
+#include "frenderback.h"
 #include "picturerun.h"
 
 #ifdef _DEBUG
@@ -118,8 +119,16 @@ BOOL CMa_winApp::InitInstance()
 		return FALSE;
 	}
 
+	// PC port: not every PC can use both renderers.
+	// TODO: Name the setting when there is one (step 5d, part 4, in docs/PORT_PLAN.md).
+	cchar *pszProblem = frenderback_GetProblem();
+	if( pszProblem ) {
+		::MessageBox( NULL, CString( pszProblem ) + "\n\nma_win.exe draws with Direct3D 9, and doesn't need this.", "Graphics", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND );
+		return FALSE;
+	}
+
 	// PC port: the movies need FFmpeg, which the game doesn't come with.
-	cchar *pszProblem = fmovie2_GetProblem();
+	pszProblem = fmovie2_GetProblem();
 	if( pszProblem && !picturerun_IsActive() ) {
 		::MessageBox( NULL, CString( pszProblem ) + "\n\nThe game will run without movies.", "Movies", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND );
 	}

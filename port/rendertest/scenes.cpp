@@ -30,6 +30,7 @@
 
 #define _TEX_SIZE			64			// Of the textures made here
 #define _MAX_MESHES			24
+#define _CLEAR_CELLS		12
 
 static FViewport_t *_pFlatView;			// In pixels, with 0,0 in the middle of the screen and y up
 static FViewport_t *_pDeepView;			// Perspective
@@ -456,6 +457,34 @@ static void _DrawDepth( void ) {
 }
 
 
+static FViewport_t *_apClearView[_CLEAR_CELLS];
+
+static BOOL _LoadClears( void ) {
+	for( u32 i = 0; i < _CLEAR_CELLS; i++ ) {
+		_apClearView[i] = fviewport_Create();
+		if( !_apClearView[i] ) {
+			return FALSE;
+		}
+		// Each one covers a part of the one before it.
+		fviewport_InitOrtho3D( _apClearView[i], 0.1f, 10.0f, 31 + 97 * i, 17 + 45 * i, 150 + i, 101 );
+	}
+	return TRUE;
+}
+
+
+// The whole picture, and then parts of it. The colours are between two of the 256 steps.
+static void _DrawClears( void ) {
+	fviewport_Clear( FVIEWPORT_CLEARFLAG_ALL, 1.0f, 0.0f, 0.0f, 1.0f, 0 );
+	fviewport_Clear( FVIEWPORT_CLEARFLAG_ALL, 0.03f, 0.5f, 0.9f, 1.0f, 0 );
+	for( u32 i = 0; i < _CLEAR_CELLS; i++ ) {
+		const f32 fUnit = (f32)i / (f32)( _CLEAR_CELLS - 1 );
+		fviewport_SetActive( _apClearView[i] );
+		fviewport_Clear( FVIEWPORT_CLEARFLAG_ALL, fUnit, 0.777f * ( 1.0f - fUnit ), 0.1f + 0.3f * fUnit, 1.0f, 0 );
+		fviewport_Clear( FVIEWPORT_CLEARFLAG_DEPTH | FVIEWPORT_CLEARFLAG_STENCIL, 1.0f, 1.0f, 1.0f, 1.0f, 0 );
+	}
+}
+
+
 static CFTexInst *_pTargetTex;
 
 // Three crossing walls
@@ -721,6 +750,7 @@ const Scene_t Scenes_aScenes[] = {
 	{ "stencil",		FALSE,	NULL,				_DrawStencil },
 	{ "textures",		FALSE,	_LoadTextures,		_DrawTextures },
 	{ "depth",			FALSE,	NULL,				_DrawDepth },
+	{ "clears",			FALSE,	_LoadClears,		_DrawClears },
 	{ "rendertarget",	FALSE,	_LoadRenderTarget,	_DrawRenderTarget },
 	{ "pointsprites",	FALSE,	NULL,				_DrawPointSprites },
 	{ "text",			TRUE,	_LoadText,			_DrawText },

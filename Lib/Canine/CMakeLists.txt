@@ -98,8 +98,13 @@ add_library(render_vk STATIC
     vk/ftex_vk.cpp
     vk/fvid_vk.cpp
     vk/fviewport_vk.cpp
+    vk/fvk_device.cpp
+    vk/fvk_frame.cpp
+    vk/fvk_libs.cpp
+    vk/fvk_swapchain.cpp
 )
 target_include_directories(render_vk PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vk)
+target_include_directories(render_vk SYSTEM PRIVATE ${MAGGOT_VULKAN_INCLUDE_DIR})
 target_link_libraries(render_vk PRIVATE maggot_settings fang2win)
 set_target_properties(render_vk PROPERTIES
     CXX_STANDARD 23

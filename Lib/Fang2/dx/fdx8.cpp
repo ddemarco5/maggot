@@ -159,6 +159,11 @@ void frenderback_ModuleShutdown( void ) {
 }
 
 
+// PC port: fvid_CreateWindow finds out
+cchar *frenderback_GetProblem( void ) {
+	return NULL;
+}
+
 // PC port
 void frenderback_ResetState( void ) {
 	fdx8_InitD3DState();

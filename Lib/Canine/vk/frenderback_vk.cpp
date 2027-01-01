@@ -8,7 +8,7 @@
 #include "frenderback.h"
 
 #include "fpsprite.h"
-#include "fvk.h"
+#include "fvk_device.h"
 #include "fxfm.h"
 
 
@@ -17,6 +17,10 @@ BOOL frenderback_ModuleStartup( void ) {
 }
 
 void frenderback_ModuleShutdown( void ) {
+}
+
+cchar *frenderback_GetProblem( void ) {
+	return fvk_device_GetProblem();
 }
 
 void frenderback_ResetState( void ) {

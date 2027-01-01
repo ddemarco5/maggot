@@ -129,6 +129,21 @@ elseif(NOT has_bink_result EQUAL 0)
 endif()
 message(STATUS "FFmpeg's Bink decoder: found")
 
+# For the Vulkan renderer: the headers of Vulkan, volk and Vulkan Memory Allocator. All of them come with
+# the Vulkan SDK, and there is no library to link with. So its 64-bit version will do for 32-bit too.
+find_path(MAGGOT_VULKAN_INCLUDE_DIR
+    NAMES Volk/volk.h
+    HINTS ENV VULKAN_SDK
+    PATH_SUFFIXES Include include
+    DOC "Folder with vulkan/vulkan.h, Volk/volk.h and vma/vk_mem_alloc.h")
+foreach(header vulkan/vulkan.h vulkan/vk_enum_string_helper.h Volk/volk.h vma/vk_mem_alloc.h)
+    if(NOT EXISTS "${MAGGOT_VULKAN_INCLUDE_DIR}/${header}")
+        message(FATAL_ERROR "${header} wasn't found. Install the Vulkan SDK, with its Volk and Vulkan Memory "
+            "Allocator headers, and configure again. See docs/BUILD.md.")
+    endif()
+endforeach()
+message(STATUS "Vulkan SDK: ${MAGGOT_VULKAN_INCLUDE_DIR}")
+
 # ---------------------------------------------------------------------------
 
 add_subdirectory(port/shasm)        # shader assembler, runs during the build

@@ -18,6 +18,7 @@
 
 #include "ffile.h"
 #include "fmath.h"
+#include "frenderback.h"
 #include "fres.h"
 #include "ftex.h"
 #include "ftext.h"
@@ -63,6 +64,9 @@ static BOOL _FileExists( cchar *pszPath ) {
 
 // pszMasterFile can be empty.
 static BOOL _StartEngine( char *pszMasterFile ) {
+	if( cchar *pszProblem = frenderback_GetProblem() ) {
+		return _Fail( pszProblem );
+	}
 	fang_Init();
 	Fang_ConfigDefs.nRes_HeapBytes = 64 * 1024 * 1024;
 	Fang_ConfigDefs.pszFile_MasterFilePathName = pszMasterFile[0] ? pszMasterFile : NULL;

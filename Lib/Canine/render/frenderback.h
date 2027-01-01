@@ -18,6 +18,10 @@
 extern BOOL frenderback_ModuleStartup( void );
 extern void frenderback_ModuleShutdown( void );
 
+// Why this PC can't use the renderer, in a few sentences for the player, or NULL if it can. This
+// can be called before the engine has started.
+extern cchar *frenderback_GetProblem( void );
+
 // Puts the graphics card in a known state, whatever was being drawn. For the crash screen.
 extern void frenderback_ResetState( void );
 
