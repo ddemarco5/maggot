@@ -962,10 +962,14 @@ What was checked:
   `fdx8data.h`, which `fdata.h` includes for everyone. That has structs of the game's files.
 - **Not checked:** playing with the controls, split screen, and Alt+Tab.
 
-**Found on the way, and not fixed:** both Debug programs stop at the start, before the logo movies, with an assert in
-`wpr_languageselect.cpp`, line 394. They only get past it with `SKIP LEVEL SELECT=1`. The port draws more often than
-the game updates, and here a screen is drawn before its first update. Release got past it in our runs, but the same
-could happen there, and then the code would read from a null pointer.
+<a id="first-draw"></a>
+
+**Found on the way, and fixed afterwards:** both Debug programs stopped at the start, before the logo movies, with an
+assert in `wpr_languageselect.cpp`. The port draws more often than the game updates, so a screen could be drawn
+before its first update. The language screen isn't ready for that. Release got past it in our runs, but there it
+could have read from a null pointer. The game loop (`App/ma/gameloop.cpp`) now keeps the last picture until a new
+screen has been updated once, as on the Xbox. Checked in 64-bit Debug, in both programs: the movies run, and the main
+menu loads, without an assert. Mines 1 has the same pictures as before, in both widths.
 
 <a id="screenshots"></a>
 

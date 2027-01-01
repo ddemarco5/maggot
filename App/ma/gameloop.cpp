@@ -218,6 +218,7 @@ static BOOL8 _bDrawBoundingSphere = GAMELOOP_DEFAULT_VIEW_BOUNDS;
 static BOOL8 _bDisplayFPS = GAMELOOP_DEFAULT_SHOW_FPS;
 static BOOL8 _bDisplayScreenSafeArea = GAMELOOP_DEFAULT_DRAW_SCREEN_SAFE_AREA;
 static BOOL8 _bSwitchFunctions;
+static BOOL8 _bHandlersWorked;			// PC port: a tick has finished since the last switch
 
 static GameloopFcn_t *_pFcnWork;		// Work function (NULL=none)
 static GameloopFcn_t *_pFcnDraw;		// Draw function (NULL=none)
@@ -447,6 +448,7 @@ BOOL gameloop_Start( GameloopInitParm_t *pParms ) {
 	_pFcnDraw = NULL;
 	_pFcnInit = NULL;
 	_bSwitchFunctions = FALSE;
+	_bHandlersWorked = FALSE;	// PC port
 	_pFcnNewWork = NULL;
 	_pFcnNewDraw = NULL;
 	_pFcnNewInit = NULL;
@@ -982,6 +984,9 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 		_pFcnInit = _pFcnNewInit;
 		_bSwitchFunctions = FALSE;			
 
+		// PC port: see where it is read, below
+		_bHandlersWorked = FALSE;
+
 		// PC port: loads release meshes, fonts and text areas
 		finterp_Forget();
 		ftext_ForgetTickText();
@@ -1104,12 +1109,15 @@ static BOOL _GameMain( BOOL bExitRequest, void *pParameter ) {
 	floop_EndTicks();
 
 	if( nTick ) {
+		_bHandlersWorked = TRUE;
 		ftext_SaveTickText();
-	} else if( finterp_IsEnabled() ) {
+	} else if( finterp_IsEnabled() && _bHandlersWorked ) {
 		// PC port: a frame between ticks - draw the last tick's world, blended
 		ftext_RestoreTickText();
 	} else {
-		// PC port: no tick was due (only when drawing between ticks is off)
+		// PC port: no tick was due, and drawing between ticks is off, or these handlers
+		// are new. A draw function counts on the work function having run before it, as on
+		// the Xbox (wpr_languageselect.cpp does), so keep the last picture until it has.
 		return TRUE;
 	}
 
