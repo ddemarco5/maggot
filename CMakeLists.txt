@@ -1,10 +1,10 @@
 # maggot - see docs/BUILD.md for how to build, docs/PORT_PLAN.md for where this
 # is going.
 #
-#   cmake --preset win32                  32-bit, the one to play
+#   cmake --preset win32                  32-bit
 #   cmake --build --preset release
 #
-#   cmake --preset x64                    64-bit, starts but is not playable yet
+#   cmake --preset x64                    64-bit, no movies yet
 #   cmake --build --preset x64-release
 #
 # CMake 4.2 is the first version that knows Visual Studio 2026.
@@ -20,13 +20,6 @@ project(maggot LANGUAGES C CXX)
 # libraries), but nothing replaces them yet. See "After step 4" in the plan.
 if(NOT MSVC)
     message(FATAL_ERROR "maggot can only be built with MSVC on Windows for now.")
-endif()
-
-# Remove once step 2b is done.
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(NOTICE
-        "This is a 64-bit build. It starts, but it is not playable yet: "
-        "use 'cmake --preset win32' to play.")
 endif()
 
 set(CMAKE_CONFIGURATION_TYPES Debug Release CACHE STRING "" FORCE)

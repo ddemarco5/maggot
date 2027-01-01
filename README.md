@@ -25,7 +25,7 @@ The first four steps, in this order:
 | # | Step | State |
 |---|---|---|
 | 1 | Set up CMake and compile successfully with it | Done |
-| 2 | Compile as 64-bit | In progress: it compiles and starts, but does not reach the game yet |
+| 2 | Compile as 64-bit | Done: it runs, without movies for now |
 | 3 | Move the script VM to Pawn | Not started |
 | 4 | Install a DirectX 8 -> Vulkan shim | Not started |
 
@@ -36,8 +36,8 @@ interfaces, removing the old Fang2 code and bringing the rest of the code up to
 C++23 come later.
 
 Apart from the build and the modules Canine has replaced, the code is still what
-was forked: a 32-bit Windows program that draws through Direct3D 9. A 64-bit
-build exists, but does not reach the game yet.
+was forked: a Windows program that draws through Direct3D 9. It builds and runs as
+32-bit and 64-bit. The 64-bit build has no movies yet.
 
 ## What works
 

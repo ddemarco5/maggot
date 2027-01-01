@@ -1,11 +1,10 @@
 # Building maggot
 
-The build is CMake, for Windows. The 32-bit build is the one to play. The 64-bit
-one [starts but doesn't reach the game yet](#64-bit); making it run is step 2b of
-[`PORT_PLAN.md`](PORT_PLAN.md). There are
-two engine libraries, linked together: Fang2, the original, and Canine, which is
-taking over from it module by module. FFmpeg is planned to replace Bink for
-movies, also in step 2.
+The build is CMake, for Windows. The 32-bit build is the complete one. The
+[64-bit build](#64-bit) runs too, but without movies. There are two engine
+libraries, linked together: Fang2, the original, and Canine, which is taking over
+from it module by module. FFmpeg is [planned](PORT_PLAN.md#libraries) to replace
+Bink for movies.
 
 ## Prerequisites
 
@@ -67,8 +66,8 @@ do.
    `data\quitword.tga` (the menu's Quit row) beside the exe. Without
    `soft_oal.dll` the game still runs, on the DirectSound path.
 
-   Expect about 12,700 warnings from a full build, nearly all C5208 and C4091
-   from the 2003 headers.
+   Expect about 3,000 warnings from a full build, nearly all C4091 from the
+   2003 headers.
 
    Shaders are part of the build. It compiles `port\shasm\shasm.cpp` (a
    ps.1.1/vs.1.1 assembler replacing NVIDIA's nvasm), then assembles 123 shaders
@@ -96,9 +95,9 @@ do.
 
 ## The 64-bit build
 
-It compiles and links, but **you can't play it yet**: most of the data loaders
-still assume 4-byte pointers. Release and Debug start and then crash while loading
-the game's data. It goes in its own folder, so it doesn't touch the 32-bit one:
+It runs the game, but has been played much less than the 32-bit build.
+[`STATUS.md`](STATUS.md#step-2b-8) has what was checked. It goes in its own folder, so it
+doesn't touch the 32-bit one:
 
 ```powershell
 cmake --preset x64
@@ -113,11 +112,12 @@ cmake --build --preset x64-debug
 ```
 
 Output lands in `..\build-x64\<Configuration>\`. No DLLs are copied beside the exe,
-because Bink and the OpenAL Soft in the tree are 32-bit. The build plays no movies
-and saves screenshots as TGA.
+because Bink and the OpenAL Soft in the tree are 32-bit. The build plays no movies,
+uses DirectSound for sound, and saves screenshots as TGA.
 
-Expect about 31,000 warnings. Most of the extra ones are C4311, C4302 and C4312,
-which mark places that cut a pointer to 32 bits: the to-do list for step 2b.
+Expect about 3,500 warnings. About 400 of them are C4311, C4302 and C4312, which mark
+places that cut a pointer to 32 bits. They are all in the script code, for
+[step 3](PORT_PLAN.md#pawn). A new one anywhere else is a bug.
 
 ## Project structure
 
