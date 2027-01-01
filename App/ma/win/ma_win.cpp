@@ -7,6 +7,7 @@
 #include "fmovie2.h"
 #include "frenderback.h"
 #include "picturerun.h"
+#include "rendererswitch.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -35,6 +36,9 @@ END_MESSAGE_MAP()
 
 CMa_winApp::CMa_winApp()
 {
+	m_hMutex = NULL;			// PC port
+	m_bOtherStarted = FALSE;	// PC port
+	m_nOtherExitCode = 0;		// PC port
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -52,7 +56,8 @@ BOOL CMa_winApp::InitInstance()
 	AfxEnableControlContainer();
 
 	// Standard initialization
-	Mawin_pszExeName = m_pszExeName;
+	// PC port: the same for the programs of both renderers, so that only one of them can run
+	Mawin_pszExeName = "ma_win";
 	Mawin_bAutoRun = FALSE;
 
 	// grab the full module filename
@@ -99,6 +104,13 @@ BOOL CMa_winApp::InitInstance()
 		Mawin_bPlayerMode = FALSE;
 	}
 
+	// PC port: the other program may have the renderer that the player wants. A picture run
+	// waits for it, because whoever started it wants to know how it went.
+	if( rendererswitch_StartOther( m_lpCmdLine, picturerun_IsActive(), &m_nOtherExitCode ) ) {
+		m_bOtherStarted = TRUE;
+		return FALSE;
+	}
+
 	// limit this app to 1 instance, if it is already running bring it forward
 	// PC port: but a picture run can go on beside the game, or beside another run
 	m_hMutex = ::CreateMutex( NULL, TRUE, Mawin_pszExeName );
@@ -120,10 +132,9 @@ BOOL CMa_winApp::InitInstance()
 	}
 
 	// PC port: not every PC can use both renderers.
-	// TODO: Name the setting when there is one (step 5d, part 4, in docs/PORT_PLAN.md).
 	cchar *pszProblem = frenderback_GetProblem();
 	if( pszProblem ) {
-		::MessageBox( NULL, CString( pszProblem ) + "\n\nma_win.exe draws with Direct3D 9, and doesn't need this.", "Graphics", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND );
+		::MessageBox( NULL, CString( pszProblem ) + "\n\nTo play with Direct3D 9 instead, set RENDERER=dx9 under [VIDEO] in ma_win.ini.", "Graphics", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND );
 		return FALSE;
 	}
 
@@ -149,7 +160,12 @@ BOOL CMa_winApp::InitInstance()
 }
 
 int CMa_winApp::ExitInstance() {
-	CloseHandle( m_hMutex );
+	if( m_hMutex ) {
+		CloseHandle( m_hMutex );
+	}
 	const int nExitCode = CWinApp::ExitInstance();
+	if( m_bOtherStarted ) {
+		return m_nOtherExitCode;	// PC port
+	}
 	return picturerun_IsActive() ? !picturerun_IsDone() : nExitCode;	// PC port
 }

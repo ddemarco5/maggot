@@ -159,6 +159,11 @@ void frenderback_ModuleShutdown( void ) {
 }
 
 
+// PC port
+cchar *frenderback_GetName( void ) {
+	return "dx9";
+}
+
 // PC port: fvid_CreateWindow finds out
 cchar *frenderback_GetProblem( void ) {
 	return NULL;

@@ -6,6 +6,7 @@
 
 #include "fang.h"
 #include "picturerun.h"
+#include "rendererswitch.h"
 
 #if FANG_PLATFORM_WIN
 
@@ -126,8 +127,8 @@ BOOL picturerun_ReadCommandLine( s32 nArgs, char **apszArgs, cchar **ppszProblem
 			if( !_ReadCamera( pszValue ) ) {
 				*ppszProblem = "camera= needs five numbers: X,Y,Z,YAW,PITCH.";
 			}
-		} else if( _stricmp( apszArgs[i], "pictures" ) != 0 ) {
-			*ppszProblem = "A picture run only knows world=, folder=, frames= and camera=.";
+		} else if( _stricmp( apszArgs[i], "pictures" ) != 0 && !rendererswitch_IsRenderer( apszArgs[i] ) ) {
+			*ppszProblem = "A picture run only knows world=, folder=, frames=, camera=, dx9 and vulkan.";
 		}
 		if( *ppszProblem ) {
 			return FALSE;

@@ -65,6 +65,8 @@ public:
 
 protected:
 	HANDLE m_hMutex;
+	BOOL m_bOtherStarted;		// PC port: this program only started the one with the other renderer
+	int m_nOtherExitCode;		// PC port
 };
 
 extern CMa_winApp theApp;

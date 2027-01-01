@@ -155,4 +155,5 @@ add_subdirectory(Lib/Fang2)         # original engine
 add_subdirectory(App/ma)            # game and Windows shell
 add_subdirectory(port/rendertest)   # draws test scenes, built when asked for
 
-set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ma_win)
+# TODO: ma_win, when Vulkan draws everything (step 5p in docs/PORT_PLAN.md).
+set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ma_win_dx9)

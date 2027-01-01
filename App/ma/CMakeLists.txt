@@ -186,6 +186,7 @@ set(MA_SOURCES
     PauseScreen.cpp
     PickLevel.cpp
     picturerun.cpp
+    rendererswitch.cpp
     player.cpp
     potmark.cpp
     ProTrack.cpp
@@ -309,8 +310,9 @@ set_target_properties(ma_game PROPERTIES
 # ScreenGrab.cpp includes stb_image_write.h.
 target_include_directories(ma_game SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/port/stb)
 
-# The game with one of the renderers, render_dx9 or render_vk.
-function(ma_add_program name renderer)
+# The game with one of the renderers, render_dx9 or render_vk. The word for it on the command line
+# keeps a program from starting the other one (rendererswitch.h), so the debugger uses it.
+function(ma_add_program name renderer word)
     add_executable(${name} WIN32 win/ma_win.rc)
     target_link_libraries(${name} PRIVATE maggot_settings ma_game fang2win ${renderer} pawn)
 
@@ -325,6 +327,7 @@ function(ma_add_program name renderer)
         # <build folder>/<Debug or Release>/ma_win.exe. The game looks for its data
         # in ../../assets from there, so don't add a level.
         RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/$<CONFIG>
+        VS_DEBUGGER_COMMAND_ARGUMENTS ${word}
         VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:${name}>)
     target_compile_definitions(${name} PRIVATE _AFXDLL)
 
@@ -359,8 +362,6 @@ add_custom_target(ma_files
     COMMENT "Staging soft_oal.dll and data/"
     VERBATIM)
 
-ma_add_program(ma_win render_dx9)
-
-# TODO: The names change with the setting that chooses between them (step 5d, part 4, in
-# docs/PORT_PLAN.md). Until then, this one is only for testing.
-ma_add_program(ma_win_vk render_vk)
+# rendererswitch.cpp has the names too.
+ma_add_program(ma_win render_vk vulkan)
+ma_add_program(ma_win_dx9 render_dx9 dx9)

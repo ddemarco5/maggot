@@ -12,6 +12,7 @@
 //                         each second. 60,300,600 if not given
 //   camera=X,Y,Z,YAW,PITCH  keeps the camera there, with the angles in degrees. Without it, the
 //                         camera is wherever the game has it
+//   dx9 or vulkan         which renderer to use. Without it, the one in ma_win.ini (see rendererswitch.h)
 //
 // The time step, the random numbers and the input are always the same: 1/60 second, a fixed
 // seed, and nobody touching the controls. Sound is off. The rest, such as the size of the

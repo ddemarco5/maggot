@@ -87,14 +87,23 @@ do.
    cmake --build --preset debug
    ```
 
-   `ma_win.exe` and its `.pdb` land in `..\build\<Configuration>\`, everything
+   `ma_win.exe`, `ma_win_dx9.exe` and their `.pdb` files land in `..\build\<Configuration>\`, everything
    else elsewhere in `..\build\`. The build also copies
    `soft_oal.dll` (OpenAL Soft, sound output) and `data\quitword.tga` (the menu's Quit row)
    beside the exe. Without `soft_oal.dll` the game still runs, but
    without sound. FFmpeg, which plays the movies, is [not copied](#ffmpeg).
 
-   `ma_win_vk.exe` is the game with the Vulkan renderer, which [only clears the picture
-   yet](STATUS.md#step-5d-2). It uses the same settings and log file.
+   <a id="renderer"></a>There are two programs because there are two renderers. `ma_win_dx9.exe` has Direct3D 9, and
+   `ma_win.exe` has Vulkan, which [only clears the picture yet](STATUS.md#step-5d-2). Start either one: if the
+   other one has the renderer to use, it [starts that](STATUS.md#step-5d-4). That is Direct3D 9, unless
+   `ma_win.ini` says something else:
+
+   ```ini
+   [VIDEO]
+   RENDERER=vulkan
+   ```
+
+   `dx9` or `vulkan` on the command line goes before the setting.
 
    Expect about 3,000 warnings from a full build, nearly all C4091 from the
    2003 headers.
@@ -200,6 +209,7 @@ takes about 10 seconds.
 
 - `world=` is the level's world file, and `folder=` is where the pictures go.
 - `frames=` counts from the level's start, 60 for each second.
+- `dx9` or `vulkan` picks [the renderer](#renderer).
 - `camera=X,Y,Z,YAW,PITCH` keeps the camera in one place. `pictures.txt` in the folder has the camera of each
   picture in this form.
 - The size and the other video settings come from `ma_win.ini`, so they have to be the same for both runs.

@@ -19,6 +19,10 @@ BOOL frenderback_ModuleStartup( void ) {
 void frenderback_ModuleShutdown( void ) {
 }
 
+cchar *frenderback_GetName( void ) {
+	return "vulkan";
+}
+
 cchar *frenderback_GetProblem( void ) {
 	return fvk_device_GetProblem();
 }
