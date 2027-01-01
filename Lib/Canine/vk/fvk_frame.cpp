@@ -11,13 +11,13 @@
 
 #include "fmath.h"
 #include "fvid.h"
+#include "fvk_memory.h"
 #include "fvk_swapchain.h"
+#include "fvk_upload.h"
 #include "fwindow.h"
 
 
 namespace {
-
-constexpr u32 _FRAMES_IN_FLIGHT = 2;
 
 // The order of the colours is the one that screenshots have.
 constexpr VkFormat _COLOR_FORMAT = VK_FORMAT_B8G8R8A8_UNORM;
@@ -34,12 +34,6 @@ struct Frame_t {
 	VkSemaphore hImageReady;		// The window's image can be written
 };
 
-struct Image_t {
-	VkImage hImage;
-	VkImageView hView;
-	VmaAllocation hMemory;
-};
-
 // What a step of the card's work does with memory. A barrier goes between two of them.
 struct Use_t {
 	VkPipelineStageFlags2 nStages;
@@ -54,16 +48,16 @@ constexpr Use_t _USE_COPY_FROM = { VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCE
 constexpr Use_t _USE_COPY_TO = { VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT };
 constexpr Use_t _USE_PROCESSOR = { VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT };
 
-Frame_t _aFrames[_FRAMES_IN_FLIGHT];
+Frame_t _aFrames[FVK_FRAMES_IN_FLIGHT];
 u32 _nFrame;
+bool _bPrepared;					// The card is done with what this frame uses
 bool _bRecording;					// The frame has commands that weren't sent yet
 bool _bDrawing;						// Between vkCmdBeginRendering and vkCmdEndRendering
 bool _bNewPicture;					// Nothing was ever drawn in it
 bool _bLost;						// An error that this doesn't recover from
 
 VkExtent2D _Size;
-Image_t _Color, _Depth;
-VkFormat _nDepthFormat;
+FVkImage_t _Color, _Depth;
 
 // Clears of the whole picture wait here until something is drawn. The card does them faster at
 // that point than on their own.
@@ -107,42 +101,6 @@ void _ImageBarrier( VkCommandBuffer hCommands, VkImage hImage, VkImageAspectFlag
 }
 
 
-bool _MakeImage( VkFormat nFormat, VkImageUsageFlags nUsage, VkImageAspectFlags nAspects, Image_t *pImage ) {
-	VkImageCreateInfo Info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
-	Info.imageType = VK_IMAGE_TYPE_2D;
-	Info.format = nFormat;
-	Info.extent = { _Size.width, _Size.height, 1 };
-	Info.mipLevels = 1;
-	Info.arrayLayers = 1;
-	Info.samples = VK_SAMPLE_COUNT_1_BIT;
-	Info.tiling = VK_IMAGE_TILING_OPTIMAL;
-	Info.usage = nUsage;
-	Info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-	Info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-
-	// Drivers like the pictures that are drawn to in memory of their own.
-	VmaAllocationCreateInfo Memory = {};
-	Memory.usage = VMA_MEMORY_USAGE_AUTO;
-	Memory.flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
-	if( !fvk_Check( vmaCreateImage( FVk_Device.hAllocator, &Info, &Memory, &pImage->hImage, &pImage->hMemory, nullptr ), "vmaCreateImage" ) ) {
-		return false;
-	}
-
-	VkImageViewCreateInfo View = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
-	View.image = pImage->hImage;
-	View.viewType = VK_IMAGE_VIEW_TYPE_2D;
-	View.format = nFormat;
-	View.subresourceRange = { nAspects, 0, 1, 0, 1 };
-	return fvk_Check( vkCreateImageView( FVk_Device.hDevice, &View, nullptr, &pImage->hView ), "vkCreateImageView" );
-}
-
-void _DestroyImage( Image_t *pImage ) {
-	vkDestroyImageView( FVk_Device.hDevice, pImage->hView, nullptr );
-	vmaDestroyImage( FVk_Device.hAllocator, pImage->hImage, pImage->hMemory );
-	*pImage = {};
-}
-
-
 // 24 bits for depth, like the Xbox and Direct3D 9, if the card has it. AMD's don't, and then 32 bits
 // are always there.
 VkFormat _PickDepthFormat( void ) {
@@ -155,9 +113,9 @@ VkFormat _PickDepthFormat( void ) {
 
 bool _MakePicture( void ) {
 	_Size = { FVid_Mode.nPixelsAcross, FVid_Mode.nPixelsDown };
-	_nDepthFormat = _PickDepthFormat();
-	if( !_MakeImage( _COLOR_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_ASPECT_COLOR_BIT, &_Color ) ||
-		!_MakeImage( _nDepthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, _DEPTH_ASPECT, &_Depth ) ) {
+	constexpr VkImageUsageFlags _COLOR_USAGE = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+	if( !fvk_memory_CreateImage( { _COLOR_FORMAT, _Size, 1, _COLOR_USAGE }, &_Color ) ||
+		!fvk_memory_CreateImage( { _PickDepthFormat(), _Size, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT }, &_Depth ) ) {
 		return false;
 	}
 	_bNewPicture = true;
@@ -213,7 +171,7 @@ bool _WaitForFrame( const Frame_t &Frame ) {
 
 // Where the commands of this frame go. NULL if the renderer can't draw any more.
 VkCommandBuffer _GetCommands( void ) {
-	if( _bLost ) {
+	if( !fvk_frame_Prepare() ) {
 		return VK_NULL_HANDLE;
 	}
 	const Frame_t &Frame = _aFrames[_nFrame];
@@ -223,8 +181,7 @@ VkCommandBuffer _GetCommands( void ) {
 
 	VkCommandBufferBeginInfo Info = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
 	Info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-	if( !_WaitForFrame( Frame ) ||
-		!_CheckOrLose( vkResetCommandPool( FVk_Device.hDevice, Frame.hPool, 0 ), "vkResetCommandPool" ) ||
+	if( !_CheckOrLose( vkResetCommandPool( FVk_Device.hDevice, Frame.hPool, 0 ), "vkResetCommandPool" ) ||
 		!_CheckOrLose( vkBeginCommandBuffer( Frame.hCommands, &Info ), "vkBeginCommandBuffer" ) ) {
 		return VK_NULL_HANDLE;
 	}
@@ -233,8 +190,8 @@ VkCommandBuffer _GetCommands( void ) {
 }
 
 
-// Sends the commands. If there is an image of the window, they wait until it can be written, and
-// signal when it is finished.
+// Sends the uploads, and then the commands. If there is an image of the window, they wait until it
+// can be written, and signal when it is finished.
 bool _Send( const FVkWindowImage_t *pImage ) {
 	const Frame_t &Frame = _aFrames[_nFrame];
 	_bRecording = false;
@@ -243,11 +200,14 @@ bool _Send( const FVkWindowImage_t *pImage ) {
 		return false;
 	}
 
-	VkCommandBufferSubmitInfo Commands = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO };
-	Commands.commandBuffer = Frame.hCommands;
+	VkCommandBufferSubmitInfo aCommands[2] = {};
 	VkSubmitInfo2 Info = { VK_STRUCTURE_TYPE_SUBMIT_INFO_2 };
-	Info.commandBufferInfoCount = 1;
-	Info.pCommandBufferInfos = &Commands;
+	Info.pCommandBufferInfos = aCommands;
+	for( VkCommandBuffer hCommands : { fvk_upload_Finish(), Frame.hCommands } ) {
+		if( hCommands ) {
+			aCommands[Info.commandBufferInfoCount++] = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, nullptr, hCommands, 0 };
+		}
+	}
 
 	VkSemaphoreSubmitInfo Wait = { VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO };
 	VkSemaphoreSubmitInfo Signal = { VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO };
@@ -386,7 +346,7 @@ void _CopyToWindow( VkCommandBuffer hCommands, const FVkWindowImage_t &Image ) {
 
 
 bool fvk_frame_Create( bool bVsync ) {
-	bool bOK = fvk_swapchain_Create( bVsync ) && _MakePicture() && _MakeReadBuffer();
+	bool bOK = fvk_swapchain_Create( bVsync ) && fvk_upload_Create() && _MakePicture() && _MakeReadBuffer();
 	for( Frame_t &Frame : _aFrames ) {
 		bOK = bOK && _MakeFrame( &Frame );
 	}
@@ -407,6 +367,7 @@ bool fvk_frame_Create( bool bVsync ) {
 
 void fvk_frame_Destroy( void ) {
 	vkDeviceWaitIdle( FVk_Device.hDevice );
+	_bPrepared = true;
 	for( Frame_t &Frame : _aFrames ) {
 		vkDestroyCommandPool( FVk_Device.hDevice, Frame.hPool, nullptr );		// And its commands
 		vkDestroyFence( FVk_Device.hDevice, Frame.hDone, nullptr );
@@ -417,14 +378,30 @@ void fvk_frame_Destroy( void ) {
 	_hReadBuffer = VK_NULL_HANDLE;
 	_hReadMemory = VK_NULL_HANDLE;
 	_pReadMemory = nullptr;
-	_DestroyImage( &_Color );
-	_DestroyImage( &_Depth );
+	fvk_memory_DestroyImage( &_Color );
+	fvk_memory_DestroyImage( &_Depth );
+	fvk_memory_Destroy();
+	fvk_upload_Destroy();
 	fvk_swapchain_Destroy();
 
 	_nFrame = 0;
-	_bRecording = _bDrawing = _bNewPicture = _bLost = false;
+	_bPrepared = _bRecording = _bDrawing = _bNewPicture = _bLost = false;
 	_Waiting = {};
 	_PlacedIn = {};
+}
+
+
+bool fvk_frame_Prepare( void ) {
+	if( _bLost || _bPrepared ) {
+		return !_bLost;
+	}
+	if( !_WaitForFrame( _aFrames[_nFrame] ) ) {
+		return false;
+	}
+	_bPrepared = true;
+	fvk_memory_BeginFrame( _nFrame );
+	fvk_upload_BeginFrame( _nFrame );
+	return true;
 }
 
 
@@ -502,7 +479,8 @@ bool fvk_frame_Show( void ) {
 		_bLost = true;
 		return false;
 	}
-	_nFrame = ( _nFrame + 1 ) % _FRAMES_IN_FLIGHT;
+	_nFrame = ( _nFrame + 1 ) % FVK_FRAMES_IN_FLIGHT;
+	_bPrepared = false;
 	return true;
 }
 

@@ -266,9 +266,9 @@ It [replaced Intel JPEG](STATUS.md#screenshots).
 
 ## Step 5: a Vulkan renderer
 
-**In progress:** 5a to 5c are done, and two of the four parts of 5d. The rendering backend is
-rewritten for Vulkan, in `Lib/Canine/vk/`, under the [rules for a swap](#canine). It takes 17 pieces. Until the last one, the Direct3D 9 renderer stays
-available, so that every piece can be compared with it.
+**In progress:** 5a to 5c are done, and three of the four parts of 5d. The rendering backend is
+rewritten for Vulkan, in `Lib/Canine/vk/`, under the [rules for a swap](#canine). It takes 17 pieces. Until the
+last one, the Direct3D 9 renderer stays available, so that every piece can be compared with it.
 
 **There is no shim.** An earlier version of this plan put a DX8 to Vulkan translation layer, such as
 DXVK, under the old code. Vulkan is the goal, so that would be work to throw away later.
@@ -497,7 +497,7 @@ Four parts, which can be reviewed on their own:
 2. *The device and the frame:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5d-2). Starting Vulkan, picking a GPU,
    the swap chain, clearing, screenshots, and the message for a PC without Vulkan 1.3. Vulkan Memory Allocator is
    in it too.
-3. *Memory and uploads:* the per-frame buffers, and uploads.
+3. *Memory and uploads:* **Done** (2027-01-01), see [STATUS.md](STATUS.md#step-5d-3). The per-frame buffers, and uploads.
 4. *The switch:* the final names of the two programs, and the setting that picks one.
 
 *Test:* both programs start from either setting. The clear colour is right on screen and in a screenshot.

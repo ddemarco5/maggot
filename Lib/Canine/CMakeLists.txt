@@ -101,7 +101,9 @@ add_library(render_vk STATIC
     vk/fvk_device.cpp
     vk/fvk_frame.cpp
     vk/fvk_libs.cpp
+    vk/fvk_memory.cpp
     vk/fvk_swapchain.cpp
+    vk/fvk_upload.cpp
 )
 target_include_directories(render_vk PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vk)
 target_include_directories(render_vk SYSTEM PRIVATE ${MAGGOT_VULKAN_INCLUDE_DIR})

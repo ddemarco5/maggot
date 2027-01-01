@@ -12,6 +12,9 @@
 #include "fvk_device.h"
 
 
+// How many frames the card can still be busy with, counting the one that is being made.
+constexpr u32 FVK_FRAMES_IN_FLIGHT = 2;
+
 struct FVkClear_t {
 	bool bColor, bDepth, bStencil;
 	VkClearColorValue Color;
@@ -21,6 +24,10 @@ struct FVkClear_t {
 // For the device of now. bVsync: wait for the monitor before showing a picture.
 extern bool fvk_frame_Create( bool bVsync );
 extern void fvk_frame_Destroy( void );
+
+// Starts the next frame if it hasn't started, which can mean waiting for the card. Everything that
+// makes or uses memory calls this first. FALSE if this renderer can't draw any more.
+extern bool fvk_frame_Prepare( void );
 
 // Clears a part of the picture.
 extern void fvk_frame_Clear( const FVkClear_t &Clear, VkRect2D Area );

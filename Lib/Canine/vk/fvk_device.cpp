@@ -258,6 +258,10 @@ bool _MakeAllocator( void ) {
 	Info.device = FVk_Device.hDevice;
 	Info.vulkanApiVersion = _VULKAN_VERSION;
 
+	// Memory comes in pieces of this size. The normal 256 MB would leave too little room in 32-bit, where
+	// whatever the processor can write to takes addresses.
+	Info.preferredLargeHeapBlockSize = 32 * 1024 * 1024;
+
 	VmaVulkanFunctions Functions;
 	if( !fvk_Check( vmaImportVulkanFunctionsFromVolk( &Info, &Functions ), "vmaImportVulkanFunctionsFromVolk" ) ) {
 		return false;

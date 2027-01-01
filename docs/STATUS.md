@@ -16,7 +16,7 @@ is still upstream's code on Direct3D 9. The game runs as 32-bit and 64-bit. **Th
 | 2 | Compile as 64-bit | **Done** (2026-12-31). See [2a, compile and link](#step-2a), and the pieces of 2b, make it run: [1](#step-2b-1), [2](#step-2b-2), [3a](#step-2b-3a), [3b](#step-2b-3b), [4](#step-2b-4), [5](#step-2b-5), [6](#step-2b-6), [7](#step-2b-7) and [8](#step-2b-8) |
 | 3 | Move the script VM to [Pawn](PORT_PLAN.md#pawn) | **Done** (2026-12-31). See [3a, converting the scripts](#step-3a), [3b, running them on Pawn](#step-3b), [3c, handles instead of pointers](#step-3c), and [3d, lifting the 2 GB limit](#step-3d) |
 | 4 | [Our own OpenAL and FFmpeg libraries](PORT_PLAN.md#step-4), in 32-bit and 64-bit, with movies played by FFmpeg | **Done** (2026-12-31). See [4a, OpenAL Soft](#step-4a), [4b, building FFmpeg](#step-4b), [4c, playing the movies](#step-4c), and [4d, removing DirectSound](#step-4d) |
-| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and two of the four parts of [5d](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), and [the device and the frame](#step-5d-2) |
+| 5 | [Vulkan renderer](PORT_PLAN.md#step-5) | In progress. Done: [5a, pictures to compare](#step-5a), [5b, Direct3D out of the shared code](PORT_PLAN.md#step-5b): [mesh structs](#step-5b-1), [names and calls](#step-5b-2), and [the build](#step-5b-3), [5c, the window](#step-5c), and three of the four parts of [5d](PORT_PLAN.md#step-5d): [a second program](#step-5d-1), [the device and the frame](#step-5d-2), and [memory and uploads](#step-5d-3) |
 
 <a id="step-1-cmake"></a>
 
@@ -995,7 +995,7 @@ it in the window, and saves it in screenshots. Everything else still draws nothi
 - **If the graphics card stops working**, the game logs it and ends. It doesn't try to start again.
 - **Debug builds check every call** with Vulkan's validation layer, if it is installed. Messages are in the log, after
   `fvk: validation`. The layer only exists for 64-bit, and it is slow enough for movies to skip some frames.
-- **Vulkan Memory Allocator came earlier** than planned, because the picture needs memory already. Part 3 has the rest.
+- **Vulkan Memory Allocator came earlier** than planned, because the picture needs memory already. [Part 3](#step-5d-3) has the rest.
 
 What was checked:
 
@@ -1014,6 +1014,40 @@ What was checked:
   game ended by itself.
 - **Direct3D 9 is unchanged:** the 13 older scenes and mines 1 are identical in both widths.
 - **Not checked:** a card that isn't from NVIDIA, a PC with two cards, playing with the controls, and Alt+Tab in the game.
+
+<a id="step-5d-3"></a>
+
+### Step 5d, part 3: memory and uploads (2027-01-01)
+
+**The Vulkan renderer can put data on the graphics card.** Nothing looks different yet: textures and shapes
+([5e](PORT_PLAN.md#step-5e)) are the first to use it.
+
+| File in `Lib/Canine/vk/` | What it does |
+|---|---|
+| `fvk_memory.cpp` | Makes and destroys buffers and images, and hands out memory for data that lasts one frame |
+| `fvk_upload.cpp` | Fills buffers and images, with all sizes of a texture |
+
+- **Data for one frame**, such as the vertices of text, goes into a buffer that each frame fills anew. It starts with 4 MB,
+  and grows if a frame needs more.
+- **Uploads work at any time**, also while a frame is being drawn. The card does them before it draws that frame. So if
+  something is drawn, changed and drawn again in one frame, both show the change.
+- **Loading a level** can upload more than fits in memory twice. Above 32 MB, the loading waits until the card has
+  copied what is there.
+- **Destroying** something takes effect when the card has finished the frames that may use it.
+- **Memory comes in pieces of 32 MB**, and not the normal 256 MB, to leave room in 32-bit.
+
+What was checked:
+
+- **Random use**, with temporary code in `rendertest_vk`: 600 frames that make, change and destroy buffers and images, some of
+  them while the card still had to read them. The images had six formats, compressed ones too, any size up to 512, and all
+  their levels. The card copied everything back, and all 14,367 comparisons were right, in both widths. One frame
+  uploaded 200 MB.
+- **Validation:** no message in 300 frames of that. When things were destroyed at once on purpose, it was reported.
+- **Real data:** temporary code uploaded all 275 texture files while mines 1 loaded, in 32-bit, and in 64-bit Debug with
+  validation.
+- **The same pictures as before:** the scene `clears` and mines 1 in the new program. Direct3D 9 draws mines 1 the same in
+  both widths.
+- **Not checked:** a card that isn't from NVIDIA, and running out of memory.
 
 <a id="screenshots"></a>
 
